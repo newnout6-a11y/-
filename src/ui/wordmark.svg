@@ -1,0 +1,21 @@
+<svg viewBox="0 0 641 127" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ливень">
+  <defs>
+    <linearGradient id="ice" x1="0" x2=".15" y1=".25" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#dbe8ef"/>
+    </linearGradient>
+    <mask id="cut">
+      <rect width="100%" height="100%" fill="white"/>
+      <path fill="#000" d="M0 95l132-3L0 98zM0 108l85-1-85 4zM641 23l-119 2 119-6zM641 34l-66 1 66-5zM138 74l112-3-76 3zM378 102l-62 3h49zm108-65 91-3-43 3z"/>
+    </mask>
+  </defs>
+  <g mask="url(#cut)" fill="url(#ice)">
+    <g transform="translate(49 3) skewX(-14)">
+      <path d="M-20 120 21 0h65v120H53V28h-9l-29 92Z"/>
+      <path d="M94 0h32v65l35-65h33v120h-32V55l-35 65H94Z"/>
+      <path fill-rule="evenodd" d="M202 0h75q20 0 20 19v21q0 13-14 18 16 3 16 19v20q0 23-22 23h-75Zm32 26v21h24q7 0 7-6v-9q0-6-7-6Zm0 46v22h25q7 0 7-7v-8q0-7-7-7Z"/>
+      <path d="M306 0h89v28h-56v18h49v26h-49v20h57v28h-90Z"/>
+      <path d="M403 0h33v45h31V0h33v120h-33V74h-31v46h-33Z"/>
+      <path fill-rule="evenodd" d="M508 0h33v39h38q25 0 25 23v34q0 24-23 24h-73Zm33 66v26h24q7 0 7-7V73q0-7-7-7Z"/>
+    </g>
+  </g>
+</svg>

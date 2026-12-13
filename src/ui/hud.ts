@@ -1,0 +1,430 @@
+import { clamp } from '../math'
+import { DRIVERS, type Mode, type Race } from '../simulation/race'
+import { LENGTH } from '../simulation/track'
+import type { Sound } from '../audio'
+import type { World } from '../render/world'
+import { H } from '../render/pane'
+import { Input } from './input'
+import { Instruments, get } from './instruments'
+import { icon, mountIcons } from './icons'
+import { clock, type Saves, type Settings } from './storage'
+import layout from './layout.html?raw'
+import wordmark from './wordmark.svg?inline'
+import './style.css'
+
+type Actions = {
+  reset: (mode: Mode, phase: 'menu' | 'intro' | 'racing') => void
+  quality: () => void
+}
+export class HUD {
+  readonly input = new Input()
+  private gauges: Instruments
+  private panel: HTMLDialogElement
+  private race: Race
+  private world: World
+  private settings: Settings
+  private sound: Sound
+  private saves: Saves
+  private call: Actions
+  private dragId = -1
+  private travel = 0
+  private offset = 0
+  private moved = false
+  private launchFrom = 0
+  private message = 0
+  private last = ''
+  private issued = false
+  progress = 0
+  get dialog() {
+    return this.panel.open
+  }
+
+  constructor(r: Race, world: World, settings: Settings, sound: Sound, saves: Saves, actions: Actions) {
+    this.race = r
+    this.world = world
+    this.settings = settings
+    this.sound = sound
+    this.saves = saves
+    this.call = actions
+    get('ui').innerHTML = layout
+    mountIcons()
+    get<HTMLImageElement>('wordmark').src = wordmark
+    this.panel = get<HTMLDialogElement>('panel')
+    this.gauges = new Instruments()
+    get('length').textContent = (LENGTH / 1000).toFixed(2).replace('.', ',') + ' км'
+    this.buttons()
+    this.slider()
+    this.options()
+    this.sync()
+    this.input.bind(
+      (code) => this.command(code),
+      () => r.active && !r.paused,
+      () => {
+        this.release()
+        if (r.active) this.pause(true)
+      },
+    )
+    this.update()
+  }
+  private buttons() {
+    for (const el of document.querySelectorAll<HTMLButtonElement>('[data-act]')) {
+      el.addEventListener('click', () => {
+        el.blur()
+        switch (el.dataset.act) {
+          case 'race':
+            this.mode('race')
+            break
+          case 'trial':
+            this.mode('trial')
+            break
+          case 'audio':
+            this.mute()
+            break
+          case 'settings':
+            this.open(true)
+            break
+          case 'help':
+            this.open(false)
+            break
+          case 'fullscreen':
+            void this.fullscreen()
+            break
+          case 'pause':
+            this.pause(true)
+            break
+          case 'resume':
+            this.pause(false)
+            break
+          case 'restart':
+            this.start(true)
+            break
+          case 'close':
+            this.panel.close()
+            break
+          case 'menu':
+            this.menu()
+            break
+          case 'camera':
+            this.camera()
+            break
+          case 'reset':
+            this.race.returnToRoad()
+            break
+        }
+      })
+    }
+    document.addEventListener('fullscreenchange', () => {
+      for (const btn of document.querySelectorAll<HTMLElement>('.fullscreen')) {
+        btn.innerHTML = icon(document.fullscreenElement ? 'shrink' : 'fullscreen')
+        btn.setAttribute(
+          'aria-label',
+          document.fullscreenElement ? 'Выйти из полноэкранного режима' : 'Во весь экран',
+        )
+      }
+    })
+    if (!document.fullscreenEnabled)
+      document.querySelectorAll<HTMLElement>('.fullscreen').forEach((el) => (el.hidden = true))
+    this.panel.addEventListener('click', (e) => {
+      if (e.target !== this.panel) return
+      const b = this.panel.getBoundingClientRect()
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
+        this.panel.close()
+    })
+    this.panel.addEventListener('close', () => this.focus())
+  }
+
+  private options() {
+    const s = this.settings
+    const checkbox = (id: string, value: boolean, action: (x: boolean) => void) => {
+      const el = get<HTMLInputElement>(id)
+      el.checked = value
+      el.addEventListener('change', () => {
+        action(el.checked)
+        this.sync()
+      })
+    }
+    const range = (id: string, value: number, action: (x: number) => void) => {
+      const el = get<HTMLInputElement>(id)
+      el.value = String(Math.round(value * 100))
+      el.addEventListener('input', () => {
+        action(Number(el.value) / 100)
+        this.sync()
+      })
+    }
+    const select = (id: string, value: string, action: (x: string) => void) => {
+      const el = get<HTMLSelectElement>(id)
+      el.value = value
+      el.addEventListener('change', () => {
+        action(el.value)
+        this.sync()
+      })
+    }
+    checkbox('reduced', s.reduced, (x) => (s.reduced = x))
+    checkbox('fps', s.fps, (x) => (s.fps = x))
+    checkbox('soundEnabled', !s.mute, (x) => {
+      s.mute = !x
+      if (x) {
+        if (s.volume === 0) s.volume = 0.48
+        void this.sound.enable()
+      }
+    })
+    range('volume', s.volume, (x) => {
+      s.volume = x
+      s.mute = !x
+      void this.sound.enable()
+    })
+    range('density', s.density, (x) => {
+      s.density = x
+      this.world.optics.pane.density = x
+      this.world.optics.pane.reset(this.world.optics.pane.view, this.world.aspect, !this.race.active)
+    })
+    select('camSelect', s.cabin ? 'inside' : 'behind', (x) => (s.cabin = x === 'inside'))
+    select('difficulty', String(s.difficulty), (x) => (s.difficulty = Number(x)))
+    select('quality', s.quality, (x) => {
+      s.quality = x as Settings['quality']
+      this.call.quality()
+    })
+  }
+
+  private focus() {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
+  private mode(mode: Mode) {
+    if (this.race.phase !== 'menu') return
+    this.settings.mode = mode
+    this.sync()
+  }
+  private sync() {
+    const s = this.settings
+    this.saves.save(s)
+    this.race.difficulty = s.difficulty
+    this.world.rig.cabin = s.cabin
+    this.world.rig.reduced = s.reduced
+    this.world.optics.pane.density = s.density
+    document
+      .querySelectorAll<HTMLElement>('#modes button')
+      .forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.act === s.mode)))
+    const trial = s.mode === 'trial'
+    get('eventType').textContent = trial
+      ? this.race.best
+        ? 'Против призрака'
+        : 'На время'
+      : 'Кольцевая гонка'
+    get('eventIcon').innerHTML = icon(trial ? 'timer' : 'flag')
+    const audio = get('audio')
+    audio.innerHTML = icon(s.mute ? 'muted' : 'sound')
+    audio.setAttribute('aria-label', s.mute ? 'Включить звук' : 'Выключить звук')
+    get<HTMLInputElement>('soundEnabled').checked = !s.mute
+    get<HTMLSelectElement>('camSelect').value = s.cabin ? 'inside' : 'behind'
+    get<HTMLInputElement>('volume').value = String(Math.round(s.volume * 100))
+    get('performance').hidden = !s.fps
+    get('record').hidden = !this.race.best
+    get('best').textContent = clock(this.race.best?.time ?? null)
+    if (this.saves.failed && !this.issued) {
+      this.issued = true
+      this.toast('Сохранения недоступны в этом браузере')
+    }
+  }
+  private mute() {
+    const s = this.settings
+    s.mute = !s.mute
+    if (!s.mute) {
+      if (s.volume === 0) s.volume = 0.48
+      void this.sound.enable()
+    }
+    this.sync()
+  }
+  private camera() {
+    this.settings.cabin = !this.settings.cabin
+    this.sync()
+  }
+  private async fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      this.toast('Полноэкранный режим недоступен')
+    }
+  }
+  private toast(text: string) {
+    get('message').textContent = text
+    get('message').hidden = false
+    clearTimeout(this.message)
+    this.message = window.setTimeout(() => (get('message').hidden = true), 2800)
+  }
+  private open(settings: boolean) {
+    get('dialogTitle').textContent = settings ? 'Настройки' : 'Управление'
+    get('controls').hidden = settings
+    get('settings').hidden = !settings
+    get<HTMLSelectElement>('difficulty').disabled = this.race.active || this.settings.mode === 'trial'
+    this.panel.showModal()
+  }
+  private command(code: string) {
+    const r = this.race
+    if (this.panel.open) {
+      if (code === 'Escape') this.panel.close()
+      return
+    }
+    if (code === 'Enter' || code === 'NumpadEnter') {
+      if (r.paused) this.pause(false)
+      else if (!r.active) this.start(r.phase === 'finish')
+    }
+    if (code === 'KeyM') this.mute()
+    if (code === 'KeyF') void this.fullscreen()
+    if (code === 'KeyC' && r.active) this.camera()
+    if (code === 'KeyR') r.returnToRoad()
+    if (code === 'Escape') {
+      if (r.active) this.pause(!r.paused)
+      else if (r.phase === 'finish') this.menu()
+    }
+    if (r.phase === 'menu' || r.paused) {
+      if (code === 'KeyH') this.open(false)
+      if (code === 'KeyO') this.open(true)
+    }
+  }
+  private pause(value: boolean) {
+    this.input.clear()
+    document.querySelectorAll('.held').forEach((el) => el.classList.remove('held'))
+    this.race.pause(value)
+    this.sound.pause(value)
+    this.focus()
+    this.update()
+  }
+  private menu() {
+    this.input.clear()
+    this.sound.pause(false)
+    this.call.reset(this.settings.mode, 'menu')
+    this.sync()
+    this.focus()
+    this.update()
+  }
+  private start(repeat = false) {
+    this.input.clear()
+    this.launchFrom = this.progress
+    this.travel = get('ignite').clientWidth - get('thumb').offsetWidth - 10
+    this.release()
+    this.focus()
+    this.sound.pause(false)
+    this.sound.start()
+    this.call.reset(this.settings.mode, repeat ? 'racing' : 'intro')
+    this.update()
+  }
+
+  private slider() {
+    const btn = get<HTMLButtonElement>('ignite')
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || this.dragId >= 0) return
+      btn.setPointerCapture(e.pointerId)
+      this.dragId = e.pointerId
+      this.offset = e.clientX
+      this.travel = btn.clientWidth - get('thumb').offsetWidth - 10
+      this.moved = false
+      this.world.optics.pressed = 1
+      void this.sound.enable()
+    })
+    btn.addEventListener('pointermove', (e) => {
+      if (this.dragId !== e.pointerId) return
+      const d = e.clientX - this.offset
+      if (Math.abs(d) > 6) this.moved = true
+      this.progress = clamp(d / this.travel)
+      this.paintSlider()
+    })
+    btn.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== this.dragId) return
+      const start = !this.moved || this.progress >= 0.75
+      if (start) this.start()
+      else this.release()
+    })
+    const cancel = (e: PointerEvent) => {
+      if (this.dragId === e.pointerId) this.release()
+    }
+    btn.addEventListener('pointercancel', cancel)
+    btn.addEventListener('lostpointercapture', cancel)
+    btn.addEventListener('click', (e) => {
+      if (e.detail === 0 && this.race.phase === 'menu') this.start()
+    })
+    this.paintSlider()
+  }
+  private release() {
+    this.dragId = -1
+    this.progress = 0
+    this.world.optics.pressed = 0
+    this.paintSlider()
+  }
+  private paintSlider() {
+    const btn = get('ignite')
+    btn.style.setProperty('--progress', String(this.progress))
+    btn.style.setProperty('--travel', this.progress * this.travel + 'px')
+    btn.style.setProperty('--bulge', this.dragId >= 0 ? '1.086' : '1')
+  }
+  private finish() {
+    const r = this.race
+    const trial = r.mode === 'trial'
+    const rank = r.order().indexOf(r.me) + 1
+    get('resultMode').textContent = trial ? 'На время' : 'Северный порт'
+    get('finishTitle').textContent = !trial && rank === 1 ? 'Победа' : 'Финиш'
+    get('summary').textContent = trial ? '3 круга завершены' : rank + '-е место из 4'
+    get('total').textContent = clock(r.time)
+    get('fastest').textContent = clock(r.progress.bestLap)
+    get('boardTitle').textContent = trial ? 'Время круга' : 'Итоги гонки'
+    get('personal').textContent = r.newBest
+      ? 'Новый рекорд круга'
+      : 'Рекорд круга   ' + clock(r.best?.time ?? null)
+    const row = (id: number, name: string, time: string, mark: boolean) =>
+      '<div class="row"><b class="' +
+      (mark ? 'mark' : '') +
+      '">0' +
+      id +
+      '</b><span>' +
+      name +
+      '</span><span class="digits">' +
+      time +
+      '</span></div>'
+    get('rows').innerHTML = trial
+      ? r.progress.laps
+          .map((t, i) => row(i + 1, 'Круг ' + (i + 1), clock(t), t === r.progress.bestLap))
+          .join('')
+      : r
+          .order()
+          .map((c, i) => {
+            const time = r.standings[c.id].finish
+            const gap = Math.max(1, Math.round(LENGTH * 3 - c.s))
+            return row(i + 1, DRIVERS[c.id], time === null ? '−' + gap + ' м' : clock(time), c.id === 0)
+          })
+          .join('')
+    this.sync()
+  }
+
+  update() {
+    const r = this.race
+    const signature = r.phase + String(r.paused)
+    if (signature !== this.last) {
+      this.last = signature
+      get('menu').hidden = r.phase !== 'menu' && r.phase !== 'intro'
+      get('menu').style.opacity = r.phase === 'intro' ? '0' : '1'
+      get('menu').inert = r.phase !== 'menu'
+      get('pauseScreen').hidden = !r.paused
+      get('finish').hidden = r.phase !== 'finish'
+      if (r.phase === 'finish') this.finish()
+      document.body.dataset.view = r.paused ? 'paused' : r.phase
+    }
+    if (r.phase === 'intro' && r.phaseTime < 0.4) {
+      this.progress = 1 - (1 - this.launchFrom) * Math.pow(1 - clamp(r.phaseTime / 0.31), 3)
+      this.world.optics.pressed = 1
+      this.paintSlider()
+    } else if (this.dragId < 0 && this.progress > 0) this.release()
+    if (r.phase === 'menu' || (r.phase === 'intro' && r.phaseTime < 0.35)) {
+      const thumb = get('thumb').getBoundingClientRect()
+      const x = thumb.left + thumb.width / 2
+      const factor = H / innerHeight
+      const scale = r.phase === 'intro' ? 1 - clamp((r.phaseTime - 0.2) / 0.15) : 1
+      this.world.optics.lens.set(
+        x * factor,
+        (thumb.top + thumb.height / 2) * factor,
+        (thumb.height / 2) * factor * scale,
+        (x - this.progress * this.travel) * factor,
+      )
+    } else this.world.optics.lens.z = 0
+    this.gauges.update(r)
+  }
+}

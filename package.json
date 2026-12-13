@@ -1,0 +1,36 @@
+{
+  "name": "liven-north-port",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "node tests/browser.mjs",
+    "test:boot": "node tests/boot.mjs",
+    "test:optics": "node tests/optics.mjs",
+    "test:loss": "node tests/drive.mjs --fast --lose",
+    "test:drive": "node tests/drive.mjs",
+    "release": "python tools/release.py"
+  },
+  "dependencies": {
+    "@dimforge/rapier2d-compat": "0.21.0",
+    "@fontsource-variable/golos-text": "5.3.1",
+    "@fontsource-variable/roboto-condensed": "5.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/three": "0.187.0",
+    "playwright": "1.66.0",
+    "rollup": "4.70.2",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}

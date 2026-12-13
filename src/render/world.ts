@@ -1,0 +1,160 @@
+import * as T from 'three'
+import { commonUniforms, sky } from './atmosphere'
+import { Rig } from './camera'
+import { harbour } from './harbour'
+import { asphalt } from './asphalt'
+import { coupeModels } from './coupe'
+import { interpolate } from '../physics/vehicle'
+import { replay } from '../simulation/ghost'
+import type { Race } from '../simulation/race'
+import { elevation, LENGTH, roof } from '../simulation/track'
+import { wrap } from '../math'
+import { V } from './geometry'
+import { rainfall, Spray } from './weather'
+import { Optics } from './optics'
+
+export class World {
+  renderer: T.WebGLRenderer
+  rig = new Rig()
+  scene = new T.Scene()
+  common = commonUniforms()
+  reflection = new T.WebGLRenderTarget(640, 360)
+  cube = new T.WebGLCubeRenderTarget(128)
+  probe = new T.CubeCamera(0.2, 360, this.cube)
+  reflected = new T.PerspectiveCamera()
+  city = harbour(this.common)
+  surface = asphalt(this.common, this.reflection.texture)
+  garage = coupeModels(this.common, this.cube.texture)
+  vehicles = [0xf3f4f0, 0x2864ad, 0xf29121, 0xb31426].map((color, i) => this.garage(color, i === 0, false, i))
+  ghost = this.garage(0x45defa, false, true)
+  spray = new Spray(this.common)
+  rain = rainfall(this.common)
+  optics = new Optics(this.common)
+  time = 0
+  frame = 0
+  aspect = 1
+  scale = 1
+  quality = 2
+  private rebuild = true
+  private face = 0
+
+  reset(continueCover = false) {
+    this.spray.clear()
+    this.rebuild = true
+    this.rig.reset()
+    if (!continueCover) this.optics.reset()
+  }
+
+  constructor(canvas: HTMLCanvasElement) {
+    const r = (this.renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      powerPreference: 'high-performance',
+    }))
+    r.info.autoReset = false
+    this.scene.add(
+      sky(this.common),
+      this.city.group,
+      this.surface.roadGroup,
+      this.ghost.root,
+      ...this.vehicles.map((v) => v.root),
+      this.rain,
+      this.spray.root,
+    )
+    this.resize()
+  }
+  resize() {
+    this.aspect = innerWidth / innerHeight
+    const px = Math.min(devicePixelRatio, 1920 / innerWidth, 1200 / innerHeight) * this.scale
+    const w = Math.round(innerWidth * px),
+      h = Math.round(innerHeight * px)
+    this.renderer.setSize(w, h, false)
+    this.optics.resize(w, h, this.quality)
+    const factor = [0.25, 0.37, 0.56][this.quality]
+    this.reflection.setSize(Math.max(1, Math.round(w * factor)), Math.max(1, Math.round(h * factor)))
+    this.rebuild = true
+  }
+
+  draw(race: Race, alpha: number, dt: number) {
+    this.time += dt
+    this.frame++
+    const r = this.renderer
+    r.info.reset()
+    const camera = this.rig.camera
+    const cars = race.cars.map((c) => interpolate(c.prev, c, race.phase === 'finish' ? 1 : alpha))
+    const p = cars[0]
+    this.rig.update(race, p, dt, this.time, this.aspect)
+    const u = this.common
+    u.uTime.value = this.time
+    u.uRoof.value = roof(wrap(p.s, LENGTH))
+    u.uFocus.value.set(p.x, elevation(p.s), -p.y)
+    u.uHead.value.set(Math.sin(p.h), 0, -Math.cos(p.h))
+    u.uSpeed.value = race.me.speed
+    u.uHero.value = this.rig.hero
+    u.uQuality.value = [0.18, 0.57, 1][this.quality]
+    this.city.cull(camera.position)
+    this.surface.roadGroup.visible = this.ghost.root.visible = false
+    this.rain.visible = this.spray.root.visible = false
+    for (const v of this.vehicles) v.root.visible = false
+    this.probe.position.copy(u.uFocus.value).y += 1.5
+    this.city.glows.material.uniforms.viewportH.value = 128
+    if (this.rebuild) {
+      this.probe.update(r, this.scene)
+    } else if (race.phase === 'racing' && this.frame % (this.quality === 2 ? 1 : 3) === 0) {
+      this.probe.updateMatrixWorld()
+      const face = this.face++ % 6
+      r.setRenderTarget(this.cube, face)
+      r.render(this.scene, this.probe.children[face] as T.PerspectiveCamera)
+    }
+    this.vehicles.forEach((v, i) => {
+      const traffic = this.surface.traffic[i]
+      const show = !!cars[i] && (i === 0 || this.rig.hero < 0.58)
+      if (!show) {
+        traffic.w = -1
+        return
+      }
+      const pose = cars[i]
+      const brake = race.cars[i].braking || race.phase !== 'racing'
+      v.update(pose, race.cars[i], brake, i === 0 && this.rig.cockpit)
+      v.root.visible = true
+      traffic.set(pose.x, -pose.y, pose.h, brake ? 1.22 : 0.52)
+    })
+    const g =
+      race.best && race.mode === 'trial' && race.phase === 'racing' ? replay(race.best, race.lapTime) : null
+    if (g && Math.hypot(g.x - p.x, g.y - p.y) > 2.4) {
+      this.ghost.root.visible = true
+      this.ghost.update(g, undefined, false)
+    }
+    if (this.quality > 0 || this.frame % 2 === 0 || this.rebuild) {
+      const mirror = this.reflected
+      mirror.copy(camera)
+      const dir = camera.getWorldDirection(V())
+      dir.y = -dir.y
+      mirror.position.y = 2 * elevation(p.s) - camera.position.y
+      mirror.lookAt(mirror.position.clone().add(dir))
+      if (mirror.view?.enabled) {
+        mirror.view.offsetY *= -1
+        mirror.updateProjectionMatrix()
+      }
+      this.lightSize(this.reflection.height)
+      r.setRenderTarget(this.reflection)
+      r.render(this.scene, mirror)
+    }
+    this.rebuild = false
+    this.surface.roadGroup.visible = true
+    this.rain.visible = true
+    this.rain.geometry.setDrawRange(0, [4000, 7100, 10200][this.quality])
+    this.spray.root.visible = race.phase === 'racing'
+    if (this.spray.root.visible) this.spray.update(race, dt, this.quality, r.domElement.height)
+    this.lightSize(r.domElement.height)
+    r.setRenderTarget(this.optics.main)
+    r.render(this.scene, camera)
+    const view = this.rig.hero > 0.34 ? 'cover' : this.rig.cockpit ? 'glass' : 'chase'
+    this.optics.render(r, race, view, this.spray.wake, dt)
+  }
+  private lightSize(h: number) {
+    this.city.glows.material.uniforms.viewportH.value = h
+    for (const car of this.vehicles) car.glow.material.uniforms.viewportH.value = h
+  }
+}
