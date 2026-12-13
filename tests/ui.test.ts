@@ -182,3 +182,54 @@ test('an immediate restart faces the grid and clears the outgoing tunnel lightin
   assert.equal(optics.pane.cycle, 0)
   assert.equal(optics.post.uniforms.afterglow.value, 0)
 })
+test('v1 inside flag maps to the hood and seat offsets survive a save without touching v1', () => {
+  const m = new Map([['liven.1.options', '{"cabin":true,"reduced":true,"density":0.6}']])
+  const s = new Saves({
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => {
+      m.set(k, v)
+    },
+  })
+  const cfg = s.read()
+  assert.equal(cfg.camera, 'hood')
+  assert.ok(cfg.reduced && cfg.density === 0.6)
+  cfg.camera = 'cabin'
+  cfg.seatHeight = 0.2
+  cfg.seatDepth = 0.9
+  cfg.fov = 79
+  s.save(cfg)
+  assert.deepEqual(cfg, s.read())
+  assert.equal(m.get('liven.1.options'), '{"cabin":true,"reduced":true,"density":0.6}')
+})
+
+test('three separate eye points, reverse view release, true parallax and steering ratio', async () => {
+  const { seat } = await import('../src/render/camera')
+  const { steeringRotation, pillarPoint } = await import('../src/render/interior')
+  const rig = new Rig()
+  const race = { phase: 'racing', me: { forward: 26, lateral: 0, hit: 0, yawRate: 0 }, cooldown: 0 } as Race
+  const p = { x: 0, y: 20, s: 20, spin: 0, h: 0, pitch: 0, roll: 0 }
+  const draw = () => rig.update(race, p, 1 / 60, 0, 16 / 9)
+  const s = rig.settings
+  draw()
+  assert.ok(rig.camera.position.z > -14)
+  s.camera = 'hood'
+  draw()
+  assert.ok(rig.camera.position.z < -20.5 && rig.cockpit && !rig.cabin)
+  s.camera = 'cabin'
+  draw()
+  const a = rig.camera.position.clone(),
+    pillar = pillarPoint(-1, 0.65).add({x:p.x,y:0,z:-p.y}).project(rig.camera)
+  assert.ok(rig.cabin && Math.abs(a.x - seat(s).x) < 0.001)
+  s.seatHeight = 1
+  s.seatDepth = 1
+  draw()
+  const b = rig.camera.position.clone()
+  assert.ok(b.z > a.z && b.y > a.y && pillarPoint(-1, 0.65).add({x:p.x,y:0,z:-p.y}).project(rig.camera).distanceTo(pillar) > 0.04)
+  rig.back = true
+  draw()
+  assert.ok(!rig.cockpit && rig.camera.getWorldDirection(a).z > 0.95)
+  rig.back = false
+  draw()
+  assert.ok(rig.cabin && b.distanceTo(rig.camera.position) < 0.001)
+  assert.equal(steeringRotation(0.125), -1.7)
+})

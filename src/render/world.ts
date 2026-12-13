@@ -24,7 +24,11 @@ export class World {
   reflected = new T.PerspectiveCamera()
   city = harbour(this.common)
   surface = asphalt(this.common, this.reflection.texture)
-  garage = coupeModels(this.common, this.cube.texture)
+  rear = new T.WebGLRenderTarget(448, 120)
+  rearCamera = new T.PerspectiveCamera(25, 3.75, 0.15, 400)
+  mirrorUpdates = 0
+  private lastRear = -1
+  garage = coupeModels(this.common, this.cube.texture, this.rear.texture)
   vehicles = [0xf3f4f0, 0x2864ad, 0xf29121, 0xb31426].map((color, i) => this.garage(color, i === 0, false, i))
   ghost = this.garage(0x45defa, false, true)
   spray = new Spray(this.common)
@@ -42,6 +46,7 @@ export class World {
     this.spray.clear()
     this.rebuild = true
     this.rig.reset()
+    this.lastRear = -1
     if (!continueCover) this.optics.reset()
   }
 
@@ -73,6 +78,8 @@ export class World {
     this.optics.resize(w, h, this.quality)
     const factor = [0.25, 0.37, 0.56][this.quality]
     this.reflection.setSize(Math.max(1, Math.round(w * factor)), Math.max(1, Math.round(h * factor)))
+    const mirrorSize = [256, 352, 480][this.quality]
+    this.rear.setSize(mirrorSize, Math.round(mirrorSize / 3.75))
     this.rebuild = true
   }
 
@@ -143,6 +150,23 @@ export class World {
     }
     this.rebuild = false
     this.surface.roadGroup.visible = true
+    if (
+      this.rig.cabin &&
+      (this.lastRear < 0 || this.time - this.lastRear >= 1 / [17, 23, 32][this.quality])
+    ) {
+      const rear = this.rearCamera
+      const x = Math.sin(p.h),
+        z = Math.cos(p.h)
+      rear.position.set(p.x - x * 0.62, elevation(p.s) + 1.222, -p.y + z * 0.62)
+      rear.lookAt(p.x - x * 28, elevation(p.s - 28) + 0.16, -p.y + z * 28)
+      this.lightSize(this.rear.height)
+      this.vehicles[0].root.visible = false
+      r.setRenderTarget(this.rear)
+      r.render(this.scene, rear)
+      this.vehicles[0].root.visible = true
+      this.lastRear = this.time
+      this.mirrorUpdates++
+    }
     this.rain.visible = true
     this.rain.geometry.setDrawRange(0, [4000, 7100, 10200][this.quality])
     this.spray.root.visible = race.phase === 'racing'
@@ -151,7 +175,19 @@ export class World {
     r.setRenderTarget(this.optics.main)
     r.render(this.scene, camera)
     const view = this.rig.hero > 0.34 ? 'cover' : this.rig.cockpit ? 'glass' : 'chase'
+    const inside = this.vehicles[0].inside
+    this.optics.windshield(this.rig.cabin && inside ? inside.root : null, camera)
     this.optics.render(r, race, view, this.spray.wake, dt)
+    // Render the driver's actual interior with its world transformation after
+    // all weather/optical passes. Neither rain nor spray can touch the gauges.
+    if (this.rig.cabin && inside) {
+      inside.root.visible = true
+      r.autoClear = false
+      r.clearDepth()
+      r.render(inside.root, camera)
+      r.autoClear = true
+      inside.root.visible = false
+    }
   }
   private lightSize(h: number) {
     this.city.glows.material.uniforms.viewportH.value = h

@@ -2,14 +2,16 @@ import * as T from 'three'
 import { clamp, mix, smooth, TAU, wrap } from '../math'
 import { type Car, type Pose, TYRE, WHEELBASE } from '../physics/vehicle'
 import { elevation, grade, LENGTH, road, roof } from '../simulation/track'
-import { Batch, V, type Vec } from './geometry'
+import { cars, type CarId } from '../physics/cars'
+import { interior } from './interior'
+import { Batch, V, rgb, type Vec } from './geometry'
 import { Lights } from './glow'
 import { beads, detailing, paint } from './paint'
 import type { Common } from './atmosphere'
 
 const AXLE = WHEELBASE / 2,
-  FRONT = -2.313,
-  BACK = 2.282
+  FRONT = -2.282,
+  BACK = 2.273
 const INK = 0x111821,
   ALLOY = 0x9dacad,
   RED = 0xff1008
@@ -30,33 +32,33 @@ const mixLine = (points: number[][], z: number) => {
 const across = (z: number) =>
   mixLine(
     [
-      [FRONT, 0.889],
-      [-2.13, 0.954],
-      [-1.55, 1.008],
-      [-1.2, 1.001],
-      [-0.68, 0.954],
-      [-0.04, 0.938],
-      [0.46, 0.959],
-      [1.15, 1.034],
-      [1.53, 1.047],
-      [1.98, 1.024],
-      [BACK, 0.937],
+      [FRONT, 0.847],
+      [-2.13, 0.944],
+      [-1.55, 0.993],
+      [-1.2, 0.989],
+      [-0.68, 0.928],
+      [-0.04, 0.91],
+      [0.46, 0.941],
+      [1.15, 0.996],
+      [1.53, 1.003],
+      [1.98, 0.975],
+      [BACK, 0.921],
     ],
     z,
   )
 const shoulder = (z: number) =>
   mixLine(
     [
-      [FRONT, 0.604],
+      [FRONT, 0.631],
       [-2.14, 0.726],
-      [-1.54, 0.858],
-      [-1.27, 0.862],
-      [-0.72, 0.809],
-      [0, 0.816],
-      [0.4, 0.854],
-      [1.23, 0.975],
-      [1.77, 0.98],
-      [2.1, 0.958],
+      [-1.54, 0.89],
+      [-1.27, 0.902],
+      [-0.72, 0.847],
+      [0, 0.836],
+      [0.4, 0.872],
+      [1.23, 0.981],
+      [1.77, 0.969],
+      [2.1, 0.93],
       [BACK, 0.922],
     ],
     z,
@@ -64,16 +66,16 @@ const shoulder = (z: number) =>
 const deck = (z: number) =>
   mixLine(
     [
-      [FRONT, 0.66],
+      [FRONT, 0.644],
       [-2.16, 0.709],
-      [-1.46, 0.772],
+      [-1.46, 0.781],
       [-0.81, 0.847],
       [-0.3, 0.858],
       [0.6, 0.876],
-      [1.52, 0.946],
+      [1.52, 0.903],
       [1.9, 0.943],
-      [2.19, 0.981],
-      [BACK, 0.974],
+      [2.19, 0.952],
+      [BACK, 0.946],
     ],
     z,
   )
@@ -83,19 +85,25 @@ function roundOff(z: number, u: number) {
 function top(z: number, u: number) {
   const t = Math.abs(u)
   const y =
-    mix(deck(z), shoulder(z), smooth(0.29, 1, t)) + 0.024 * Math.sin(t * Math.PI) - 0.032 * smooth(0.91, 1, t)
+    mix(deck(z), shoulder(z), smooth(0.29, 1, t)) +
+    0.022 * Math.sin(t * Math.PI) -
+    0.032 * smooth(0.889, 1, t) +
+    0.018 * Math.exp(-(((t - 0.67) / 0.119) ** 2)) * smooth(-2.3, -1.86, z) * smooth(-0.55, -1.13, z)
   return V(u * across(z), y, roundOff(z, u))
 }
 function arch(z: number) {
   const t = Math.abs(Math.abs(z) - AXLE)
-  return t < 0.398 ? TYRE + Math.sqrt(0.398 ** 2 - t * t) : mix(TYRE, 0.154, smooth(0.398, 0.429, t))
+  return t < 0.381 ? TYRE + Math.sqrt(0.381 ** 2 - t * t) : mix(TYRE, 0.159, smooth(0.381, 0.413, t))
 }
 function side(z: number, v: number, dir: number) {
   const high = shoulder(z) - 0.032,
     low = arch(z)
   const y = mix(high, low, v)
   const flare = smooth(0.68, 0.38, Math.abs(Math.abs(z) - AXLE))
-  const relief = Math.sin(v * Math.PI) * (0.019 + 0.026 * flare) + 0.01 * Math.sin(v * Math.PI * 2)
+  const relief =
+    Math.sin(v * Math.PI) * (0.013 + 0.005 * flare) +
+    0.017 * Math.sin(v * Math.PI * 2) -
+    0.014 * Math.sin(v * Math.PI) ** 3 * (1 - flare)
   const tuck = 0.062 * smooth(0.65, 0.19, y) * (1 - flare * 0.86)
   return V((across(z) + relief - tuck) * dir, y, roundOff(z, 1))
 }
@@ -105,16 +113,16 @@ function sideAt(z: number, y: number, dir: number) {
 const canopyZ = (z: number) =>
   mixLine(
     [
-      [-1.06, 0.832],
-      [-0.84, 1.003],
-      [-0.39, 1.285],
-      [-0.16, 1.353],
-      [0.175, 1.389],
-      [0.49, 1.366],
-      [0.79, 1.302],
-      [1.25, 1.127],
+      [-1.06, 0.833],
+      [-0.84, 1.02],
+      [-0.39, 1.299],
+      [-0.16, 1.369],
+      [0.175, 1.397],
+      [0.49, 1.391],
+      [0.79, 1.328],
+      [1.25, 1.15],
       [1.56, 1.016],
-      [1.81, 0.922],
+      [1.81, 0.946],
     ],
     z,
   )
@@ -122,9 +130,9 @@ function cabin(z: number, u: number) {
   const w = mixLine(
     [
       [-1.06, 0.771],
-      [-0.32, 0.645],
-      [0.22, 0.64],
-      [0.66, 0.63],
+      [-0.32, 0.676],
+      [0.22, 0.679],
+      [0.66, 0.673],
       [1.45, 0.713],
       [1.81, 0.754],
     ],
@@ -142,17 +150,37 @@ function windowSide(z: number, t: number, k: number) {
 function panelLine(n: number, fn: (u: number) => Vec) {
   return Array.from({ length: n + 1 }, (_, i) => fn(i / n))
 }
-function skin(b: Batch, detailed: boolean) {
+function skin(b: Batch, glazing: Batch, detailed: boolean) {
   const m = detailed ? 1 : 0.52,
     zDiv = Math.round(140 * m)
-  b.panel(Math.round(42 * m), zDiv, (u, v) => top(mix(FRONT, BACK, v), u * 2 - 1), 0xffffff)
+  // Leave actual openings in the deck. In v1 both closures went through
+  // the occupants and made even perfectly transparent glass look opaque.
+  for (const [a, c] of [
+    [FRONT, -1.024],
+    [1.736, BACK],
+  ]) {
+    b.panel(Math.round(52 * m), Math.round(42 * m), (u, v) => top(mix(a, c, v), u * 2 - 1), 0xffffff)
+  }
+  for (const k of [-1, 1]) {
+    b.panel(14, 64, (u, v) => top(mix(-1.024, 1.736, v), k * mix(0.825, 1, u)), 0xffffff)
+    b.panel(
+      7,
+      44,
+      (u, v) => {
+        const z = mix(-1.056, 1.784, v)
+        return top(z, k * 0.826).lerp(windowSide(z, 1, k), u)
+      },
+      0x1c2024,
+      1,
+    )
+  }
   for (const k of [-1, 1]) {
     b.panel(zDiv, 14, (u, v) => side(mix(FRONT, BACK, u), v, k), 0xffffff)
     for (const axle of [-AXLE, AXLE]) {
       const lip = (t: number, v: number) => {
-        const r = 0.397 + 0.027 * v,
+        const r = 0.38 + 0.023 * v,
           z = axle + r * Math.cos(Math.PI * t)
-        return V(k * (across(z) + 0.011 + 0.006 * v), TYRE + Math.sin(t * Math.PI) * r, z)
+        return V(k * (across(z) + 0.012 + 0.013 * v), TYRE + Math.sin(t * Math.PI) * r, z)
       }
       b.panel(44, 2, lip, 0xffffff)
       b.panel(
@@ -173,7 +201,7 @@ function skin(b: Batch, detailed: boolean) {
         1,
       )
       for (const end of [-1, 1]) {
-        const z = axle + end * 0.398
+        const z = axle + end * 0.381
         b.rod(
           [k * (across(z) + 0.009), TYRE, z],
           [k * (across(z) - 0.008), 0.144, z + 0.038 * end],
@@ -190,15 +218,15 @@ function skin(b: Batch, detailed: boolean) {
       (u, v) => {
         const z = mix(-0.918, 0.915, u)
         return V(
-          k * (0.938 + 0.047 * Math.sin(Math.PI * v) + 0.06 * u * u),
-          0.128 + 0.087 * v + 0.14 * v * smooth(0.55, 0.98, u),
+          k * (0.912 + 0.018 * Math.sin(Math.PI * v) + 0.012 * u * u),
+          0.126 + 0.073 * v + 0.113 * v * smooth(0.55, 0.98, u),
           z,
         )
       },
       INK,
       1,
     )
-    b.rod([0.962 * k, 0.144, -0.96], [1.012 * k, 0.144, 0.944], 0.029, 0x566572, 3)
+    b.rod([0.934 * k, 0.144, -0.96], [0.977 * k, 0.144, 0.944], 0.029, 0x566572, 3)
     const fin = (z: number, y: number) => sideAt(z, y, k).add(V(0.011 * k, 0, 0))
     b.quad(fin(0.39, 0.248), fin(0.868, 0.225), fin(0.851, 0.606), fin(0.788, 0.55), INK, 1)
     b.tube([fin(0.4, 0.255), fin(0.792, 0.479), fin(0.863, 0.6)], 0.012, 0x3c4851, 3)
@@ -259,7 +287,8 @@ function skin(b: Batch, detailed: boolean) {
     [-0.303, 0.531, 0],
     [0.531, 1.807, 2],
   ]) {
-    b.panel(28, 22, (u, v) => cabin(mix(min, max, v), u * 2 - 1), INK, style)
+    const piece = style === 2 ? glazing : b
+    piece.panel(38, 24, (u, v) => cabin(mix(min, max, v), u * 2 - 1), INK, style)
     for (const z of [min, max])
       b.tube(
         panelLine(28, (t) => cabin(z, t * 2 - 1)),
@@ -269,7 +298,28 @@ function skin(b: Batch, detailed: boolean) {
       )
   }
   for (const k of [-1, 1]) {
-    b.panel(62, 12, (u, v) => windowSide(mix(-1.06, 1.81, u), v, k), 0xffffff)
+    // Painted A/C pillars only, with a rolled return at the belt.
+    for (const end of [false, true]) {
+      b.panel(
+        21,
+        25,
+        (u, v) => {
+          const z = end ? mix(mix(0.565, 1.123, v), 1.81, u) : mix(-1.06, mix(-0.286, -0.938, v), u)
+          const p = windowSide(z, v, k)
+          p.x += k * 0.011 * Math.sin(Math.PI * u)
+          return p
+        },
+        0xffffff,
+      )
+    }
+    for (const y of [0, 0.905])
+      b.panel(52, 5, (u, v) => windowSide(mix(-1.06, 1.81, u), y + v * (y ? 0.095 : 0.061), k), 0xffffff)
+    b.tube(
+      panelLine(41, (t) => windowSide(mix(-0.97, 1.27, t), 0.948, k).add(V(k * 0.007, 0, 0))),
+      0.006,
+      ALLOY,
+      3,
+    )
     const glass = (u: number, v: number) => {
       const start = mix(-0.301, -0.94, v),
         end = mix(0.574, 1.135, v)
@@ -279,7 +329,7 @@ function skin(b: Batch, detailed: boolean) {
       p.y += 0.008
       return p
     }
-    b.panel(34, 15, glass, INK, 2)
+    glazing.panel(34, 15, glass, INK, 2)
     b.tube(
       panelLine(18, (t) => glass(0, t)),
       0.023,
@@ -347,7 +397,7 @@ function skin(b: Batch, detailed: boolean) {
     (u, v) => {
       const x = u * 2 - 1
       const p = top(2.102 + 0.166 * v, x * 0.969)
-      p.y += 0.012 + 0.061 * v * v + 0.013 * x * x
+      p.y += 0.009 + 0.047 * v * v + 0.021 * x * x
       p.z += 0.052 * v
       return p
     },
@@ -357,7 +407,7 @@ function skin(b: Batch, detailed: boolean) {
   b.tube(
     panelLine(42, (u) => {
       const p = top(2.268, (u * 2 - 1) * 0.969)
-      p.y += 0.073 + 0.013 * (u * 2 - 1) ** 2
+      p.y += 0.056 + 0.021 * (u * 2 - 1) ** 2
       p.z += 0.052
       return p
     }),
@@ -372,7 +422,7 @@ function skin(b: Batch, detailed: boolean) {
     (u, v) => {
       const p = top(BACK, (u * 2 - 1) * 0.97)
       p.z += 0.04 * v
-      p.y += 0.087 * v
+      p.y += 0.06 * v
       return p
     },
     0xffffff,
@@ -443,8 +493,8 @@ function rear(b: Batch, detailed: boolean) {
   )
   b.tube(
     panelLine(58, (u) => back((u * 2 - 1) * 0.957, line((u * 2 - 1) * 0.957) + 0.019, 0.034)),
-    0.011,
-    0xf5090a,
+    0.009,
+    0xff4321,
     6,
   )
   b.tube(
@@ -454,9 +504,9 @@ function rear(b: Batch, detailed: boolean) {
     6,
   )
   for (const k of [-1, 1]) {
-    const led = (x: number, y: number) => back(x * k, line(x) + y, 0.042)
+    const led = (x: number, y: number) => back(x * k, line(x) + y, 0.048)
     const band = (a: number, b: number, y: number) => panelLine(25, (t) => led(mix(a, b, t), y))
-    b.tube(band(0.489, 0.966, 0.012), 0.023, RED, 6, 7)
+    b.tube(band(0.489, 0.966, 0.012), 0.019, RED, 6, 7)
     b.tube(band(0.511, 0.921, 0.019), 0.007, 0xff7659, 6)
     b.tube([...band(0.344, 0.843, -0.044), led(0.966, 0.011)], 0.012, RED, 6)
     // The lens follows the actual bumper around the corner. Carry its
@@ -515,7 +565,7 @@ function rear(b: Batch, detailed: boolean) {
       0x22262c,
       1,
     )
-    b.rod([k * 0.158, 0.628, 2.283], [k * 0.236, 0.628, 2.283], 0.008, ALLOY, 7)
+    b.rod([k * 0.158, 0.619, 2.294], [k * 0.236, 0.619, 2.294], 0.008, ALLOY, 7)
   }
   b.panel(
     40,
@@ -538,17 +588,24 @@ function rear(b: Batch, detailed: boolean) {
     8,
   )
   for (let j = -3; j <= 3; j++) {
-    b.box(j * 0.126, 0.179, 2.23, 0.019, 0.112, 0.311, INK, 1)
-    b.rod([j * 0.126, 0.228, 2.364], [j * 0.126, 0.318, 2.32], 0.012, 0x373f45, 3)
+    b.box(j * 0.126, 0.198, 2.235, 0.013, 0.118, 0.229, INK, 1)
+    b.rod([j * 0.126, 0.191, 2.353], [j * 0.126, 0.306, 2.319], 0.01, 0x283036, 1)
   }
-  b.rod([-0.83, 0.148, 2.241], [0, 0.146, 2.36], 0.021, 0x455565, 3)
-  b.rod([0.83, 0.148, 2.241], [0, 0.146, 2.36], 0.021, 0x455565, 3)
-  b.box(0, 0.522, 2.245, 0.675, 0.191, 0.046, INK, 1)
+  for (const k of [-1, 1]) {
+    b.tube(
+      panelLine(26, (u) => back(k * 0.979 * u, 0.147 + 0.022 * u * u, 0.05)),
+      0.015,
+      0x455565,
+      3,
+      7,
+    )
+  }
+  b.box(0, 0.516, 2.248, 0.588, 0.162, 0.041, INK, 1)
   b.quad(
-    V(-0.318, 0.445, 2.269),
-    V(0.318, 0.445, 2.269),
-    V(0.318, 0.603, 2.269),
-    V(-0.318, 0.603, 2.269),
+    V(-0.279, 0.45, 2.274),
+    V(0.279, 0.45, 2.274),
+    V(0.279, 0.582, 2.274),
+    V(-0.279, 0.582, 2.274),
     INK,
     9,
   )
@@ -562,12 +619,12 @@ function rear(b: Batch, detailed: boolean) {
   )
   for (const k of [-1, 1]) {
     for (let j = 0; j < 2; j++) {
-      const x = k * (0.583 + 0.153 * j)
+      const x = k * (0.585 + 0.141 * j)
       const pipe = (u: number, v: number) =>
-        V(x + Math.cos(u * TAU) * v, 0.238 + Math.sin(u * TAU) * v * 0.92, 2.341 - 0.037 * j)
-      b.panel(22, 2, (u, v) => pipe(u, 0.057 + v * 0.014), ALLOY, 3)
-      b.panel(22, 3, (u, v) => pipe(u, 0.057 * v).add(V(0, 0, -0.014)), 0x010304, 11)
-      b.panel(22, 2, (u, v) => pipe(u, 0.071).add(V(0, 0, -v * 0.14)), 0x4e5860, 3)
+        V(x + Math.cos(u * TAU) * v, 0.238 + Math.sin(u * TAU) * v * 0.92, 2.306 - 0.037 * j)
+      b.panel(22, 2, (u, v) => pipe(u, 0.053 + v * 0.012), ALLOY, 3)
+      b.panel(22, 3, (u, v) => pipe(u, 0.053 * v).add(V(0, 0, -0.014)), 0x010304, 11)
+      b.panel(22, 2, (u, v) => pipe(u, 0.065).add(V(0, 0, -v * 0.14)), 0x4e5860, 3)
     }
   }
 }
@@ -592,7 +649,35 @@ function front(b: Batch) {
     INK,
     8,
   )
-  b.box(0, 0.146, -2.224, 1.678, 0.043, 0.264, INK, 1)
+  for (let i = -1; i <= 1; i++)
+    b.rod(
+      [0.027 * i - 0.012, 0.474, FRONT - 0.012],
+      [i * 0.027 + 0.015, 0.514, FRONT - 0.013],
+      0.008,
+      ALLOY,
+      3,
+      5,
+    )
+  b.panel(
+    56,
+    5,
+    (u, v) => {
+      const x = u * 2 - 1
+      return V(x * 0.923, 0.134 + 0.018 * x * x + 0.013 * v, roundOff(FRONT, x) - 0.093 + v * 0.311)
+    },
+    INK,
+    1,
+  )
+  b.tube(
+    panelLine(52, (u) => {
+      const x = u * 2 - 1
+      return V(x * 0.917, 0.134 + 0.018 * x * x, roundOff(FRONT, x) - 0.09)
+    }),
+    0.013,
+    0x343d42,
+    3,
+    7,
+  )
   for (const k of [-1, 1]) {
     b.panel(
       15,
@@ -612,7 +697,53 @@ function front(b: Batch) {
       0xffffff,
       7,
     )
-    b.rod([k * 0.709, 0.227, -2.224], [k * 0.806, 0.451, -2.184], 0.046, INK, 8)
+    const head = (x: number, dy = 0) =>
+      V(k * (0.428 + x * 0.409), 0.526 + 0.123 * x + dy, roundOff(FRONT, 0.481 + 0.5 * x) - 0.045)
+    b.tube(
+      panelLine(22, (t) => head(t)),
+      0.006,
+      0xd2f8ff,
+      7,
+      7,
+    )
+    for (let i = 0; i < 4; i++) {
+      const x = 0.26 + i * 0.183
+      b.bar(head(x, 0.005), head(x + 0.035, 0.032), 0.017, ALLOY, 3, 8)
+      b.bar(
+        head(x, 0.005).add(V(0, 0, -0.013)),
+        head(x + 0.025, 0.027).add(V(0, 0, -0.016)),
+        0.011,
+        0xfadeae,
+        7,
+        7,
+      )
+    }
+    const corner = (u: number, v: number) => {
+      const x = mix(0.63 + v * 0.079, 0.838 + 0.017 * v, u)
+      return V(k * x, mix(0.197, 0.459, v) + 0.03 * u, roundOff(FRONT, x / 0.848) - 0.03)
+    }
+    b.panel(14, 9, corner, INK, 8)
+    for (let i = 0; i < 4; i++)
+      b.tube(
+        panelLine(8, (u) => corner(u, 0.14 + i * 0.172).add(V(0, 0, -0.008))),
+        0.011,
+        0x35414b,
+        1,
+      )
+    b.tube(
+      panelLine(19, (t) => corner(0.853, t).add(V(0, 0, -0.017))),
+      0.007,
+      ALLOY,
+      3,
+    )
+    b.tube(
+      panelLine(15, (u) =>
+        V(k * (0.164 + 0.254 * u), 0.503 + 0.058 * u, roundOff(FRONT, 0.22 + 0.29 * u) - 0.021),
+      ),
+      0.005,
+      ALLOY,
+      3,
+    )
   }
 }
 
@@ -634,8 +765,8 @@ function bonnet() {
 }
 
 function wheel(detailed: boolean) {
-  const b = new Batch(),
-    n = detailed ? 52 : 28
+  let b = new Batch()
+  const n = detailed ? 52 : 28
   const ring = (a: number, r: number, x: number) => V(x, Math.cos(a) * r, Math.sin(a) * r)
   const lathe = (profile: number[][], color: number, style: number) => {
     for (let i = 1; i < profile.length; i++) {
@@ -656,9 +787,11 @@ function wheel(detailed: boolean) {
       [0.285, 0.141],
       [0.253, 0.132],
     ],
-    0x25282d,
+    0x222326,
     4,
   )
+  const tyre = b.build()
+  b = new Batch()
   lathe(
     [
       [0.263, 0.13],
@@ -723,6 +856,8 @@ function wheel(detailed: boolean) {
       b.bar(ring(t, 0.174, 0.052), ring(t, 0.2, 0.052), 0.0046, INK, 1)
     }
   }
+  const disc = b.build()
+  b = new Batch()
   for (let j = 0; j < 10; j++) {
     const t = (j * TAU) / 10
     const sided = (k: number, o: number, v: number) =>
@@ -744,81 +879,225 @@ function wheel(detailed: boolean) {
     }
     if (j % 2 === 0) b.bar(ring(t, 0.056, 0.11), ring(t, 0.056, 0.132), 0.007, INK, 1, 6)
   }
-  return b.build()
+  return { disc, tyre, spokes: b.build() }
 }
 
-export function coupeModels(common: Common, env: T.Texture) {
-  const drops = beads(),
-    badges = ['Р 077 ТА', 'В 217 ГА', 'Н 341 РД', 'И 515 ЕЙ'].map(detailing)
-  const tiers = [false, true].map((level) => {
-    const b = new Batch()
-    skin(b, level)
-    rear(b, level)
+export type Finish = 'lacquer' | 'satin' | 'matte'
+export type Rim = 'silver' | 'graphite' | 'bronze'
+export interface Appearance {
+  color: number
+  finish: Finish
+  rim: Rim
+}
+export const factoryLook = (color = 0xe4e9eb): Appearance => ({ color, finish: 'lacquer', rim: 'silver' })
+const wheelColors = { silver: 0xb7c3c7, graphite: 0x454d57, bronze: 0xd58a45 }
+const coats = { lacquer: 1, satin: 0.58, matte: 0.21 }
+export const bodyLift = (s: number) => {
+  const z = wrap(s, LENGTH)
+  // Suspension follows the expansion joints and local road texture.
+  const join = z > 355 && z < 862 ? Math.exp(-((((z - 355) % 24) - 12) ** 2) / 0.25) : 0
+  return 0.0013 * Math.sin(z * 0.77) + 0.0016 * Math.cos(z * 0.42) + 0.009 * join
+}
+
+// Short rear overhang, tall roof, stepped tailgate and a wider rear pillar.
+// Transform the shell once at construction. Wheel centres stay on their axles.
+function hatch(g: T.BufferGeometry) {
+  const a = g.getAttribute('position')
+  for (let i = 0; i < a.count; i++) {
+    const x = a.getX(i),
+      y = a.getY(i),
+      z = a.getZ(i)
+    const top = smooth(0.858, 1.069, y),
+      aft = smooth(0.19, 1.55, z)
+    const lid = smooth(1.653, 2.083, z) * smooth(0.918, 1.072, y)
+    let depth = (z * 2.49) / 2.66
+    depth -= 0.212 * smooth(1.66, 2.36, z)
+    depth += 0.12 * smooth(-1.64, -2.3, z)
+    const cap = (0.14 + 0.223 * aft) * top + 0.084 * lid
+    a.setXYZ(i, x * 0.922, y * 0.973 + cap, depth + top * aft * 0.222 * (1 - smooth(1.052, 1.702, z)))
+  }
+  g.computeVertexNormals()
+  g.computeBoundingSphere()
+  return g
+}
+function compactExtras(b: Batch) {
+  b.box(0, 1.474, 1.033, 1.318, 0.034, 0.234, INK, 1)
+  for (const k of [-1, 1]) {
+    b.rod([k * 0.563, 1.439, 0.987], [k * 0.553, 1.482, 1.045], 0.033, INK, 1)
+    b.rod([k * 0.67, 0.884, 1.76], [k * 0.579, 1.402, 1.064], 0.048, INK, 1, 8)
+    b.rod([k * 0.679, 0.89, 1.768], [k * 0.613, 1.281, 1.247], 0.019, RED, 6, 8)
+    b.rod([k * 0.789, 0.212, -0.785], [k * 0.789, 0.212, 0.779], 0.029, INK, 1)
+  }
+  b.rod([0, 0.937, 1.696], [0.394, 1.061, 1.59], 0.013, INK, 1)
+}
+function composites(b: Batch, splitStyles: Set<number>) {
+  const g = b.build(),
+    index = g.getIndex()!,
+    kind = g.getAttribute('style')
+  const lamps: number[] = [],
+    panels: number[] = []
+  for (let i = 0; i < index.count; i += 3) {
+    const triangles = splitStyles.has(kind.getX(index.getX(i))) ? lamps : panels
+    triangles.push(index.getX(i), index.getX(i + 1), index.getX(i + 2))
+  }
+  const optics = new T.BufferGeometry()
+  for (const [key, a] of Object.entries(g.attributes)) optics.setAttribute(key, a)
+  optics.setIndex(lamps)
+  g.setIndex(panels)
+  return { g, optics }
+}
+
+export function coupeModels(common: Common, env: T.Texture, mirror?: T.Texture) {
+  const drops = beads()
+  const badge = new Map<string, T.Texture>()
+  const badges = ['Р 077 ТА', 'В 217 ГА', 'Н 341 РД', 'И 515 ЕЙ']
+  function coachwork(id: CarId, high: boolean) {
+    const b = new Batch(),
+      glass = new Batch()
+    skin(b, glass, high)
+    rear(b, high)
     front(b)
-    return { chassis: b.build(), rim: wheel(level) }
-  })
+    const windows = glass.build(),
+      hood = bonnet()
+    if (id === 'briz') compactExtras(b)
+    const { g: chassis, optics } = composites(b, new Set([5, 6, 7, 9, 10]))
+    if (id === 'briz') {
+      hatch(chassis)
+      // Lens positions are shared with the main shell.
+      optics.computeBoundingSphere()
+      hatch(windows)
+      hatch(hood)
+    }
+    return { chassis, optics, windows, hood }
+  }
+  const cache = new Map<string, ReturnType<typeof coachwork>>()
+  const tiers = new Map<boolean, ReturnType<typeof wheel>>()
   const caliper = new Batch()
-  caliper.box(0.081, 0.045, 0.166, 0.04, 0.145, 0.065, 0xec5023, 11)
-  const pad = caliper.build(),
-    hood = bonnet()
-  return (color: number, detail = false, ghost = false, id = 0) => {
-    const model = tiers[detail ? 1 : 0]
-    const material = paint(common, env, drops, badges[id], color)
+  caliper.box(0.08, 0.045, 0.166, 0.04, 0.147, 0.066, 0xe96737, 11)
+  caliper.rod([0.088, 0.042, 0.14], [0.088, 0.123, 0.119], 0.024, 0xc64527, 11, 6)
+  const pad = caliper.build()
+  return (color: number, detail = false, ghost = false, id = 0, type: CarId = 'volna') => {
+    const spec = cars[type],
+      key = type + detail,
+      plate = type + id
+    if (!cache.has(key)) cache.set(key, coachwork(type, detail))
+    if (!tiers.has(detail)) tiers.set(detail, wheel(detail))
+    const model = cache.get(key)!,
+      rim = tiers.get(detail)!
+    if (!badge.has(plate)) badge.set(plate, detailing(badges[id % badges.length], spec.name.toUpperCase()))
+    const material = paint(common, env, drops, badge.get(plate)!, color)
+    const change = (look: Appearance) => {
+      const { color, finish, rim } = look
+      material.uniforms.lacquer.value.copy(rgb(color))
+      material.uniforms.clearcoat.value = coats[finish]
+      material.uniforms.wheelTint.value.copy(rgb(wheelColors[rim]))
+    }
     if (ghost) {
       material.transparent = true
       material.depthWrite = false
       material.forceSinglePass = true
       material.uniforms.ghost.value = 1
     }
+    const glass = new T.ShaderMaterial({
+      uniforms: material.uniforms,
+      vertexShader: material.vertexShader,
+      fragmentShader: material.fragmentShader,
+      side: T.DoubleSide,
+    })
+    glass.transparent = true
+    glass.forceSinglePass = true
+    glass.depthWrite = false
     const root = new T.Group(),
-      body = new T.Mesh(model.chassis, material)
-    const wheels: T.Group[] = []
-    const nose = new T.Mesh(hood, material)
+      chassis = new T.Group()
+    root.name = spec.name
+    const body = new T.Mesh(model.chassis, material)
+    body.name = 'Кузов'
+    const glazing = new T.Mesh(model.windows, glass)
+    glazing.name = 'Остекление'
+    glazing.renderOrder = 3
+    const lenses = new T.Mesh(model.optics, material)
+    lenses.name = 'Светотехника'
+    const inside = ghost ? null : interior(common, detail, type, mirror)
+    const sweep = new Batch()
+    sweep.rod([0, 0, 0], [0.328, 0.006, -0.013], 0.006, 0x0c1419, 1, 7)
+    sweep.rod([0.134, 0.012, 0], [0.708, 0.014, 0], 0.009, 0x242b30, 1, 7)
+    const wiper = sweep.mesh(material)
+    wiper.name = 'Дворник'
+    const hinge = new T.Group()
+    hinge.rotation.x = 1.004
+    hinge.position.set(-0.225, 0.892, -0.986)
+    hinge.add(wiper)
+    if (detail) chassis.add(hinge)
+    const nose = new T.Mesh(model.hood, material)
     nose.visible = false
-    if (detail) root.add(nose)
-    root.add(body)
-    for (const z of [-AXLE, AXLE])
+    root.add(chassis)
+    chassis.add(body, lenses, glazing)
+    if (inside) {
+      if (type === 'briz') inside.root.scale.set(0.922, 1.016, 0.936)
+      chassis.add(inside.root)
+    }
+    if (detail) chassis.add(nose)
+    const wheels: T.Group[] = []
+    for (const z of [-spec.wheelbase / 2, spec.wheelbase / 2])
       for (const k of [-1, 1]) {
-        const pivot = new T.Group()
-        const rim = new T.Mesh(model.rim, material),
-          shoe = new T.Mesh(pad, material)
-        rim.scale.x = shoe.scale.x = k
-        pivot.add(rim, shoe)
-        pivot.position.set(k * (z > 0 ? 0.896 : 0.865), TYRE, z)
+        const pivot = new T.Group(),
+          spin = new T.Group()
+        const shoe = new T.Mesh(pad, material)
+        const tyres = new T.Mesh(rim.tyre, material),
+          alloy = new T.Mesh(rim.spokes, material),
+          discs = new T.Mesh(rim.disc, material)
+        shoe.name = 'Суппорт'
+        tyres.name = 'Шина'
+        alloy.name = 'Спицы'
+        discs.name = 'Диск и ротор'
+        spin.add(tyres, alloy, discs)
+        pivot.add(spin, shoe)
+        pivot.scale.setScalar(spec.tyre / TYRE)
+        pivot.scale.x *= k
+        pivot.position.set((k * spec.track) / 2, spec.tyre, z)
         root.add(pivot)
         wheels.push(pivot)
       }
     const lamps = new Lights()
     for (const k of [-1, 1]) {
       for (const x of [0.48, 0.565, 0.639, 0.71, 0.78])
-        lamps.add(V(x * k, 0.798, 2.347 - 0.092 * x), 0xff0d02, 0.71, 0.58)
-      lamps.add(V(0.717 * k, 0.8, 2.335), 0xff0703, 2.37, 0.51)
-      lamps.add(V(0.66 * k, 0.654, -2.268), 0xc6e7ff, 2.3, 1.52)
+        lamps.add(V(x * k, 0.798, 2.347 - 0.092 * x), 0xff0d02, 0.65, 0.45)
+      lamps.add(V(0.717 * k, 0.8, 2.335), 0xff0703, 2.21, 0.47)
+      lamps.add(V(0.66 * k, 0.654, -2.268), 0xc6e7ff, 1.83, 1.04)
     }
     const glow = lamps.build(common)
-    if (!ghost) root.add(glow)
-    const update = (p: Pose, c: Car | undefined, lit: boolean, cabin = false) => {
+    if (type === 'briz') glow.scale.set(0.922, 0.973, 0.88)
+    if (!ghost) chassis.add(glow)
+    const update = (p: Pose, c: Car | undefined, lit: boolean, firstPerson = false) => {
       root.position.set(p.x, elevation(p.s) + 0.003, -p.y)
       const steep = Math.atan(grade(p.s) * Math.cos(p.h - road(p.s).h))
       root.rotation.set(steep, -p.h, 0, 'YXZ')
-      body.rotation.set(p.pitch, 0, p.roll)
-      body.position.y = 0.005 * Math.sin(p.spin * 0.5)
-      body.visible = glow.visible = !cabin
-      nose.visible = cabin
-      if (cabin) {
-        nose.position.copy(body.position)
-        nose.rotation.copy(body.rotation)
+      chassis.rotation.set(p.pitch, 0, p.roll)
+      chassis.position.y = bodyLift(p.s)
+      body.visible = glazing.visible = lenses.visible = glow.visible = !firstPerson
+      nose.visible = firstPerson
+      hinge.visible = !firstPerson
+      const sweep = clamp((common.uTime.value % 1.16) / 0.92)
+      wiper.rotation.z =
+        0.062 +
+        (1 - Math.cos(sweep * TAU)) *
+          0.913 *
+          (1 - roof(wrap(p.s, LENGTH))) *
+          (1 - material.uniforms.dry.value)
+      if (inside) {
+        inside.root.visible = !firstPerson
+        if (detail) inside.update(c)
       }
       wheels.forEach((w, i) => {
-        w.visible = !cabin
+        w.visible = !firstPerson
         w.rotation.y = i < 2 ? -(c?.steerAngle || 0) : 0
         w.children[0].rotation.x = -p.spin
       })
       material.uniforms.brake.value = lit ? 1 : 0
       material.uniforms.ownS.value = p.s
       material.uniforms.indoors.value = roof(wrap(p.s, LENGTH))
-      glow.material.uniforms.intensity.value = lit ? 1.8 : 0.83
+      glow.material.uniforms.intensity.value = lit ? 1.68 : 0.73
     }
-    return { root, body, glow, material, update }
+    return { root, body, glow, material, glazing, inside, change, wheels, update, type }
   }
 }

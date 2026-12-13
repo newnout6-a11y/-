@@ -101,6 +101,7 @@
   <div id="start-hint"><kbd>W</kbd> Газ <kbd>S</kbd> Тормоз <kbd>A</kbd><kbd>D</kbd> Руль</div>
   <div id="touch">
     <div class="touch-tools">
+      <button class="round" data-control="KeyB" aria-label="Смотреть назад">↶</button>
       <button class="round" data-act="camera" data-icon="camera" aria-label="Сменить камеру"></button>
       <button class="round" data-act="reset" data-icon="restart" aria-label="Вернуть на трассу"></button>
     </div>
@@ -177,8 +178,17 @@
       >Камера<select id="camSelect">
         <option value="behind">Сзади</option>
         <option value="hood">Капот</option>
+        <option value="cabin">Салон</option>
       </select></label
     >
+    <details id="cameraOptions">
+      <summary>Положение камеры</summary>
+      <label>Дистанция сзади<input type="range" id="distance" min="580" max="900" step="2" /></label>
+      <label>Тряска<input type="range" id="shake" min="0" max="100" /></label>
+      <label>Высота сиденья<input type="range" id="seatHeight" min="0" max="100" /></label>
+      <label>Сиденье назад<input type="range" id="seatDepth" min="0" max="100" /></label>
+      <label>Угол обзора в салоне<input type="range" id="fov" min="5400" max="8200" step="100" /></label>
+    </details>
     <label
       >Темп соперников<select id="difficulty">
         <option value="0">Спокойный</option>
@@ -208,6 +218,7 @@
     </div>
     <div class="binding"><span>Ручник</span><kbd>Пробел</kbd></div>
     <div class="binding"><span>Сменить камеру</span><kbd>C</kbd></div>
+    <div class="binding"><span>Смотреть назад</span><kbd>Удерживать B</kbd></div>
     <div class="binding"><span>Вернуться на трассу</span><kbd>R</kbd></div>
     <div class="binding"><span>Пауза</span><kbd>Esc</kbd></div>
     <div class="binding">

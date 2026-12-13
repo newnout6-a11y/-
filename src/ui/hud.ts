@@ -191,8 +191,12 @@ export class HUD {
     })
     select('camSelect', s.camera, (x) => {
       s.camera = x as Settings['camera']
-      s.cabin = s.camera === 'cabin'
     })
+    for (const key of ['distance', 'shake', 'seatDepth', 'seatHeight', 'fov'] as const) {
+      range(key, s[key], (v) => {
+        s[key] = v
+      })
+    }
     select('difficulty', String(s.difficulty), (x) => (s.difficulty = Number(x)))
     select('quality', s.quality, (x) => {
       s.quality = x as Settings['quality']
@@ -220,9 +224,7 @@ export class HUD {
       get<HTMLInputElement>(k).value = String(n)
       get(k + 'Value').textContent = n + '%'
     }
-    this.world.rig.cabin = s.cabin
-    this.world.rig.view = s.camera
-    this.world.rig.reduced = s.reduced
+    this.world.rig.settings = s
     this.world.optics.pane.density = s.density
     document
       .querySelectorAll<HTMLElement>('#modes button')
@@ -258,9 +260,9 @@ export class HUD {
     this.sync()
   }
   private camera() {
-    const order: Settings['camera'][] = ['behind', 'hood']
+    const order: Settings['camera'][] = ['behind', 'hood', 'cabin']
     this.settings.camera = order[(order.indexOf(this.settings.camera) + 1) % order.length]
-    this.settings.cabin = this.settings.camera === 'cabin'
+    this.world.rig.reset()
     this.sync()
   }
   private async fullscreen() {
@@ -462,6 +464,8 @@ export class HUD {
         (x - this.progress * this.travel) * factor,
       )
     } else this.world.optics.lens.z = 0
+    this.world.rig.back = r.active && !r.paused && this.input.lookingBack
+    get('speedometer').hidden = this.settings.camera === 'cabin' && !this.world.rig.back
     this.gauges.update(r)
   }
 }

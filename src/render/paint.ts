@@ -3,7 +3,7 @@ import { randomStream } from '../math'
 import { attrs, shared, vertex, type Common } from './atmosphere'
 import { rgb, texture } from './geometry'
 
-export function detailing(plate: string) {
+export function detailing(plate: string, name = 'ВОЛНА') {
   return texture(1024, 512, (c) => {
     c.fillStyle = '#11171c'
     c.fillRect(0, 0, 1024, 256)
@@ -29,7 +29,7 @@ export function detailing(plate: string) {
     c.fillRect(0, 256, 1024, 256)
     c.fillStyle = '#bac6ce'
     c.font = 'bold 114px Arial'
-    c.fillText('В  О  Л  Н  А', 512, 421, 974)
+    c.fillText(name.split('').join('  '), 512, 421, 974)
   })
 }
 export function beads() {
@@ -77,6 +77,9 @@ export function paint(common: Common, env: T.Texture, drops: T.Texture, badge: T
       ghost: { value: 0 },
       indoors: { value: 0 },
       ownS: { value: 0 },
+      clearcoat: { value: 1 },
+      wheelTint: { value: rgb(0x87959e) },
+      dry: { value: 0 },
     },
     side: T.DoubleSide,
     vertexShader: vertex,
@@ -87,7 +90,8 @@ export function paint(common: Common, env: T.Texture, drops: T.Texture, badge: T
     uniform samplerCube environment;
     uniform sampler2D beads, badge;
     uniform vec3 lacquer;
-    uniform float brake, ghost, indoors, ownS;
+    uniform float brake, ghost, indoors, ownS, clearcoat, dry;
+    uniform vec3 wheelTint;
     vec3 environmentColor(vec3 r) {
       vec3 sky=textureCube(environment,r).rgb;
       float line=1.-smoothstep(-.21,.026,r.y);
@@ -99,7 +103,7 @@ export function paint(common: Common, env: T.Texture, drops: T.Texture, badge: T
       vec3 e=normalize(cameraPosition-p),n=normalize(N);
       if(dot(n,e)<0.)n=-n;
       float ndv=max(.001,dot(n,e));
-      float fres=pow(1.-ndv,3.);
+      float fres=.038+.962*pow(1.-ndv,5.);
       float distanceToEye=length(cameraPosition-p);
       vec3 ref=reflect(-e,n);
       vec3 env=environmentColor(ref);
@@ -112,7 +116,7 @@ export function paint(common: Common, env: T.Texture, drops: T.Texture, badge: T
       float roofLight=(.56+.42*cos(p.z*.628))*indoors;
       float sideLight=.5+.5*cos(ownS*.11);
       float bounce= .18+(1.-smoothstep(.15,.84,local.y))*.3;
-      vec3 ambient=mix(vec3(.56,.68,.79),vec3(.95, .525,.24),indoors);
+      vec3 ambient=mix(vec3(.61,.71,.803),vec3(.873,.52,.248),indoors);
       float lampSpec=pow(sat(dot(ref,normalize(vec3(-.3,.56,-.72)))),65.);
       float rearFlash=pow(sat(dot(ref,normalize(vec3(.64,.25,.71)))),115.);
       float strip=pow(sat(1.-abs(ref.y-.175)*4.5),3.);
@@ -120,14 +124,20 @@ export function paint(common: Common, env: T.Texture, drops: T.Texture, badge: T
         bool glass=kind>1.5;
         float shoulder=pow(sat(1.-abs(ref.y-.48)*1.6),4.);
         float occ= .46+.54*smoothstep(.095,.63,local.y);
-        float light=.19+.69*top*top+.22*key+.15*rim+.085*side;
+        float light=.18+.59*top*top+.209*key+.11*rim+.057*side;
         light+=.095*sideLight+.21*roofLight;
         vec3 base=lacquer*ambient*light*occ;
         vec3 sheen=vec3(.76,.86,1.)*(.18*shoulder+.22*strip+.08*fres);
-        c=base*(1.-fres*.51)+env*(.31+.56*fres)+sheen;
-        c+=vec3(1.,.82,.62)*(.74*lampSpec+.63*rearFlash)*(.4+.6*sideLight);
+        float lum=dot(lacquer,vec3(.22,.67,.11));
+        float coat=clearcoat*(.12+.22*(1.-lum)+.63*fres);
+        vec3 flake=base*texture2D(uNoise,local.xz*2.+local.y*.17).b*.024*clearcoat;
+        c=base*(1.-fres*.47)+env*coat+sheen*clearcoat+flake;
+        c+=pow(sat(dot(n,normalize(vec3(-.67,.274,.64)))),18.)*.076*clearcoat;
+        c+=vec3(.026,.04,.058)*(1.-clearcoat)*top;
+        c=mix(c,vec3(.83)+.16*(1.-exp(-max(c-.83,vec3(0.))*4.1)),smoothstep(.78,1.1,c));
+        c+=vec3(1.,.82,.62)*(.74*lampSpec+.63*rearFlash)*(.4+.6*sideLight)*clearcoat;
         if(glass) {
-          c=vec3(.012,.03,.046)+env*(.46+.38*fres)+sheen*.26;
+          c=vec3(.028,.055,.073)+env*(.33+.47*fres)+sheen*.19;
           c+=.18*warm*roofLight*(.32+fres);
           c*=.62+.38*smoothstep(.0,.045,min(tex.y,1.-tex.y));
           if(local.z>.44&&abs(n.y)>.51) {
@@ -143,7 +153,7 @@ export function paint(common: Common, env: T.Texture, drops: T.Texture, badge: T
           if(abs(n.y)<.48) wetUV=vec2(local.z+local.x,local.y);
           vec4 water=texture2D(beads,wetUV*.48);
           vec2 slope=(water.rg-.5)*2.;
-          float mask=smoothstep(.16,.86,water.a)*(1.-smoothstep(3.5,8.,distanceToEye));
+          float mask=(1.-dry)*smoothstep(.16,.86,water.a)*(1.-smoothstep(3.5,8.,distanceToEye));
           vec3 q=normalize(ref+vec3(slope.x,slope.y,water.b)*.82);
           vec3 world=environmentColor(q);
           float glint=pow(max(0.,1.-length(slope-vec2(.31,.47))),4.);
@@ -153,14 +163,17 @@ export function paint(common: Common, env: T.Texture, drops: T.Texture, badge: T
       } else if(kind<1.5) { // black trim
         c=C*(.49+.35*top)+env*(.082+fres*.34)+.047*strip;
       } else if(kind<3.5) { // machined alloy
-        c=C*(.15+.26*top+.19*key)+env*(.42+.39*fres)+strip*.29+lampSpec*.6;
+        c=C*(.19+.34*top+.19*key)+env*(.37+.39*fres)+strip*.29+lampSpec*.6;
+        if(abs(local.x)<.19 && length(local.yz)<.34)c*=.18+wheelTint*1.49;
       } else if(kind<4.5) { // tyre
         float band=abs(sin(local.x*87.));
-        c=C*(.64+.38*top+.17*key)*(.68+.32*band)+.048*env+.035*fres;
+        float tread=smoothstep(.82,.98,abs(cos(atan(local.y,local.z)*31.+abs(local.x)*30.)));
+        c=C*(.57+.32*top+.14*key)*(.72+.28*band)+.052*env+.052*fres;
+        c*=1.-tread*.38*(1.-abs(n.x));
       } else if(kind<5.5) { // tail lens
-        c=vec3(.29+.20*brake,.009,.012)+env*.2+vec3(.31,.027,.025)*strip;
+        c=vec3(.23+.34*brake,.009,.012)+env*.18+vec3(.31,.027,.025)*strip+vec3(.14,.016,.008)*pow(abs(sin(local.x*314.+local.y*49.)),6.);
       } else if(kind<6.5) { // LED light guides
-        c=C+vec3(.14,.022,.025)+brake*vec3(.15,.228,.144);
+        c=C*(.82+.18*brake)+vec3(.118,.018,.016)+brake*vec3(.22,.255,.141)+.103*pow(sat(dot(n,e)),5.);
       } else if(kind<7.5) { // headlamp
         c=vec3(.88,.957,1.);
       } else if(kind<8.5) { // diffuser grille
@@ -179,7 +192,10 @@ export function paint(common: Common, env: T.Texture, drops: T.Texture, badge: T
       if(ghost>.5) {
         c=mix(vec3(.19,.873,.98),c,.36)+fres*.48;
         gl_FragColor=vec4(haze(c,p),.132+.25*fres);
-      } else gl_FragColor=vec4(haze(c,p),1.);
+      } else {
+       float opacity=kind>1.5&&kind<2.5?clamp(.37+.56*fres,.36,.88):1.;
+       gl_FragColor=vec4(haze(c,p),opacity);
+      }
     }`,
   })
 }

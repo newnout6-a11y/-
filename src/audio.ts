@@ -168,6 +168,8 @@ export class Sound {
       intro = r.phase === 'intro',
       menu = r.phase === 'menu',
       done = r.phase === 'finish'
+    const cabin = settings.camera === 'cabin' && race
+    const hood = settings.camera === 'hood' && race
     const motorOn = menu ? drag : done ? 0.23 : 1
     const launch = t - this.launch
     const rev = launch < 1.72 ? Math.sin((Math.PI * launch) / 1.72) * 3320 : 0
@@ -178,7 +180,7 @@ export class Sound {
     n.engines[0](
       rpm + Math.sin(t * 46) * 11,
       load,
-      (0.157 + 0.18 * load) * motorOn * (me.shift > 0.002 ? 0.43 : 1),
+      (0.157 + 0.18 * load) * (cabin ? 0.79 : hood ? 1.12 : 1) * motorOn * (me.shift > 0.002 ? 0.43 : 1),
       0,
     )
     for (let i = 1; i < 4; i++) {
@@ -193,15 +195,19 @@ export class Sound {
       const pan = (dx * Math.cos(me.h) - dy * Math.sin(me.h)) * 0.18
       const ahead = dx * Math.sin(me.h) + dy * Math.cos(me.h) > 0 ? 1 : -1
       const diff = clamp(((me.forward - car.forward) * ahead) / 343, -0.13, 0.13)
-      n.engines[i](car.rpm * (1 + diff), car.throttle, 0.12 / (1 + (dist / 8) ** 2), pan)
+      n.engines[i](car.rpm * (1 + diff), car.throttle, (cabin ? 0.081 : 0.12) / (1 + (dist / 8) ** 2), pan)
     }
     smooth(n.send.gain, indoor ? 0.67 : 0)
     smooth(n.grit.gain, (0.061 + 0.21 * load) * motorOn + 0.093 * v)
     smooth(n.grit.freq, Math.max(45, rpm / 23))
-    smooth(n.wind.gain, 0.028 + (race ? 0.22 * v * v : 0))
-    smooth(n.wet.gain, (indoor ? 0.008 : 0.073) + (race ? v * (0.082 + 0.31 * me.wet) + wake * 0.15 : 0))
-    smooth(n.wet.freq, indoor ? 960 : 2550 + v * 1530)
-    smooth(n.rub.gain, race ? me.slip * 0.52 : 0)
+    smooth(n.wind.gain, (cabin ? 0.42 : 1) * (0.028 + (race ? 0.22 * v * v : 0)))
+    smooth(
+      n.wet.gain,
+      (cabin ? 0.61 : hood ? 1.18 : 1) *
+        ((indoor ? 0.008 : 0.073) + (race ? v * (0.082 + 0.31 * me.wet) + wake * 0.15 : 0)),
+    )
+    smooth(n.wet.freq, indoor ? 960 : cabin ? 1460 + v * 638 : 2550 + v * 1530)
+    smooth(n.rub.gain, race ? me.slip * 0.48 + me.scrub * 0.21 + Math.min(0.24, me.wall) * v : 0)
     smooth(n.rub.freq, 690 + me.slip * 361 + Math.sin(t * 46) * 32)
     const pulse = (p: AudioParam, level: number, secs: number) => {
       p.cancelScheduledValues(t)

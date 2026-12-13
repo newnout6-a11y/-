@@ -8,7 +8,11 @@ export interface Settings extends Steering {
   mute: boolean
   density: number
   reduced: boolean
-  cabin: boolean
+  distance: number
+  shake: number
+  seatHeight: number
+  seatDepth: number
+  fov: number
   camera: 'behind' | 'hood' | 'cabin'
   difficulty: number
   quality: 'auto' | 'high' | 'low'
@@ -22,7 +26,11 @@ export function defaults(reduced = false): Settings {
     mute: false,
     density: reduced ? 0.58 : 1,
     reduced,
-    cabin: false,
+    distance: 7.02,
+    shake: 0.65,
+    seatHeight: 0.5,
+    seatDepth: 0.5,
+    fov: 64,
     camera: 'behind',
     difficulty: 1,
     quality: 'auto',
@@ -68,13 +76,17 @@ export class Saves {
     const cfg = defaults(reduced),
       saved = this.get('options') ?? this.legacy('options')
     if (!saved || typeof saved !== 'object') return cfg
-    for (const key of ['mute', 'reduced', 'cabin', 'fps'] as const) {
+    for (const key of ['mute', 'reduced', 'fps'] as const) {
       if (typeof saved[key] === 'boolean') cfg[key] = saved[key]
     }
     if (saved.camera === 'behind' || saved.camera === 'hood' || saved.camera === 'cabin')
       cfg.camera = saved.camera
     else if (saved.cabin === true) cfg.camera = 'hood'
-    cfg.cabin = cfg.camera === 'cabin'
+    cfg.shake = number(saved.shake, cfg.shake)
+    cfg.distance = Math.max(5.8, number(saved.distance, cfg.distance, 9))
+    cfg.seatHeight = number(saved.seatHeight, cfg.seatHeight)
+    cfg.seatDepth = number(saved.seatDepth, cfg.seatDepth)
+    cfg.fov = Math.max(54, number(saved.fov, cfg.fov, 82))
     if (saved.profile === 'sport') cfg.profile = 'sport'
     cfg.sensitivity = Math.max(0.6, number(saved.sensitivity, 1, 1.5))
     cfg.stability = number(saved.stability, cfg.stability)

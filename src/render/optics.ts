@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, damp } from '../math'
 import type { Race } from '../simulation/race'
+import { pillarPoint } from './interior'
 import { inTunnel } from '../simulation/track'
 import { type Common, shared } from './atmosphere'
 import { Pane, H, type Drop, type PaneView } from './pane'
@@ -35,7 +36,8 @@ const finalFragment =
 varying vec2 tc;
 uniform sampler2D image, depth, rain, bloomTex;
 uniform vec2 pixel, panePixel, frame;
-uniform vec4 blade, lens;
+uniform vec4 blade, lens, leftEdge,rightEdge;
+uniform float driver;
 uniform float cabin, wake, afterglow, press, wiping, amount;
 
 vec3 focus(vec2 at){
@@ -77,7 +79,10 @@ void main(){
       gleam=pow(sat(1.-abs(r-.87)*8.),4.)*max(0.,-q.y-q.x*.6);
     }
   }
-  float h=heightAt(uv);
+  float lx=mix(leftEdge.x,leftEdge.z,(tc.y-leftEdge.y)/max(.01,leftEdge.w-leftEdge.y));
+  float rx=mix(rightEdge.x,rightEdge.z,(tc.y-rightEdge.y)/max(.01,rightEdge.w-rightEdge.y));
+  float windshield=driver<.5?1.:smoothstep(lx-.015,lx+.008,tc.x)*(1.-smoothstep(rx-.008,rx+.015,tc.x));
+  float h=heightAt(uv)*windshield;
   vec3 color=focus(uv);
   vec3 bloom=texture2D(bloomTex,uv).rgb;
   color+=bloom*(.245+.11*uHero);
@@ -96,10 +101,8 @@ void main(){
     float a=smoothstep(.009,.235,h)*(.65+.22*uHero);
     color=mix(color,bead,a*amount*(1.-glass));
   }
-  if (cabin>.5) {
+  if (cabin>.5 && windshield>.5) {
     vec2 q=pos/frame;
-    float bottom=smoothstep(.88,.94,q.y+.12*pow(abs(q.x*2.-1.),2.));
-    float side=1.-smoothstep(.0,.012,min(q.x,1.-q.x)-.069+.095*q.y);
     color+=vec3(1.,.412,.074)*(uRoof*.086+afterglow*.16)*
        (pow(sat(1.-abs(q.x-.18-q.y*.43)*13.),4.)+pow(sat(1.-abs(q.x-.82+q.y*.43)*13.),4.));
     // The last pair of ceiling strips slides out along the glass as our
@@ -111,8 +114,6 @@ void main(){
       float mask=smoothstep(.12,.26,span)*(1.-smoothstep(.14,.52,q.y));
       color+=vec3(1.,.54,.145)*halo*mask*afterglow*.67;
     }
-    color=mix(color,vec3(.036,.057,.08)+.12*color,side*.92);
-    color=mix(color,vec3(.031,.051,.077)+.075*color,bottom);
     vec2 axis=vec2(sin(blade.z),-cos(blade.z));
     vec2 a=blade.xy+axis*107.,b=blade.xy+axis*680.;
     float w=lineDistance(pos,a,b);
@@ -237,6 +238,9 @@ export class Optics {
         press: { value: 0 },
         blade: { value: new T.Vector4() },
         cabin: { value: 0 },
+        driver: { value: 0 },
+        leftEdge: { value: new T.Vector4() },
+        rightEdge: { value: new T.Vector4() },
         wiping: { value: 0 },
         wake: { value: 0 },
         amount: { value: 1 },
@@ -270,6 +274,23 @@ export class Optics {
     u.panePixel.value.set(1 / this.field.w, 1 / this.field.h)
     u.frame.value.set((w / h) * H, H)
     if (Math.abs(this.pane.width / H - w / h) > 0.004) this.pane.reset(this.pane.view, w / h, !this.closed)
+  }
+  windshield(interior: T.Group | null, camera: T.PerspectiveCamera) {
+    const u = this.post.uniforms
+    u.driver.value = interior ? 1 : 0
+    if (!interior) return
+    for (const k of [-1, 1]) {
+      const project = (v: number) =>
+        pillarPoint(k, v)
+          .applyMatrix4(interior.matrixWorld)
+          .project(camera)
+          .multiplyScalar(0.5)
+          .addScalar(0.5)
+      const a = project(0),
+        b = project(1)
+      const edge = k < 0 ? u.leftEdge : u.rightEdge
+      edge.value.set(a.x, a.y, b.x, b.y)
+    }
   }
   render(r: T.WebGLRenderer, race: Race, view: PaneView, spray: number, dt: number) {
     const u = this.post.uniforms,
