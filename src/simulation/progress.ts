@@ -8,6 +8,21 @@ export class Progress {
   laps: number[] = []
   finish: number | null = null
   wrongFor = 0
+  invalid = false
+  wallTime = 0
+  wallDistance = 0
+  valid: boolean[] = []
+  clean: boolean[] = []
+  incident = false
+  contact(seconds: number, distance: number, impact: number) {
+    this.wallTime += seconds
+    this.wallDistance += distance
+    if (impact > 0.035 || this.wallTime > 0.12) this.incident = true
+    if (this.wallTime > 0.68 || this.wallDistance > 12) this.invalid = true
+  }
+  resetCar() {
+    this.incident = this.invalid = true
+  }
   get rankDistance() {
     return this.next * interval
   }
@@ -25,6 +40,10 @@ export class Progress {
     if (complete) {
       const crossing = time - (dt * (after - gate)) / ds
       this.laps.push(crossing - this.lapStart)
+      this.valid.push(!this.invalid)
+      this.clean.push(!this.incident && !this.invalid)
+      this.invalid = this.incident = false
+      this.wallTime = this.wallDistance = 0
       this.lapStart = crossing
       if (this.laps.length === LAPS) this.finish = crossing
     }

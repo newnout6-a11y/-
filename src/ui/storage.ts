@@ -1,13 +1,15 @@
 import { clamp } from '../math'
 import type { Ghost } from '../simulation/ghost'
+import { steeringDefaults, type Steering } from '../physics/cars'
 import type { Mode } from '../simulation/race'
 
-export interface Settings {
+export interface Settings extends Steering {
   volume: number
   mute: boolean
   density: number
   reduced: boolean
   cabin: boolean
+  camera: 'behind' | 'hood' | 'cabin'
   difficulty: number
   quality: 'auto' | 'high' | 'low'
   fps: boolean
@@ -15,11 +17,13 @@ export interface Settings {
 }
 export function defaults(reduced = false): Settings {
   return {
+    ...steeringDefaults(),
     volume: 0.48,
     mute: false,
     density: reduced ? 0.58 : 1,
     reduced,
     cabin: false,
+    camera: 'behind',
     difficulty: 1,
     quality: 'auto',
     fps: false,
@@ -35,8 +39,15 @@ export class Saves {
   private storage: Store | null
   failed = false
   constructor(storage: Store | null, diagnostic = false) {
-    this.key = diagnostic ? 'liven.test.1.' : 'liven.1.'
+    this.key = diagnostic ? 'liven.test.2.' : 'liven.2.'
     this.storage = storage
+  }
+  private legacy(key: string) {
+    try {
+      return JSON.parse(this.storage?.getItem(this.key.replace('.2.', '.1.') + key) ?? 'null')
+    } catch {
+      return null
+    }
   }
   private get(key: string) {
     try {
@@ -55,11 +66,18 @@ export class Saves {
   }
   read(reduced = false) {
     const cfg = defaults(reduced),
-      saved = this.get('options')
+      saved = this.get('options') ?? this.legacy('options')
     if (!saved || typeof saved !== 'object') return cfg
     for (const key of ['mute', 'reduced', 'cabin', 'fps'] as const) {
       if (typeof saved[key] === 'boolean') cfg[key] = saved[key]
     }
+    if (saved.camera === 'behind' || saved.camera === 'hood' || saved.camera === 'cabin')
+      cfg.camera = saved.camera
+    else if (saved.cabin === true) cfg.camera = 'hood'
+    cfg.cabin = cfg.camera === 'cabin'
+    if (saved.profile === 'sport') cfg.profile = 'sport'
+    cfg.sensitivity = Math.max(0.6, number(saved.sensitivity, 1, 1.5))
+    cfg.stability = number(saved.stability, cfg.stability)
     cfg.volume = number(saved.volume, cfg.volume)
     cfg.density = number(saved.density, cfg.density)
     cfg.difficulty = Math.round(number(saved.difficulty, 1, 2))

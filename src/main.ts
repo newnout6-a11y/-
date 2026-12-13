@@ -57,6 +57,11 @@ async function run() {
       redraw = true
     },
     quality,
+    clock() {
+      lastTime = performance.now()
+      stepper.reset()
+      redraw = true
+    },
   })
 
   function size() {
@@ -99,13 +104,18 @@ async function run() {
       const realDt = clamp(dt, 0, 0.14)
       const driving = race.phase === 'racing' && !race.paused
       const delta = race.paused ? 0 : Math.min(0.25, realDt * (driving ? rate : 1))
-      const input = hud.input.controls
+      if (race.active && !race.paused) hud.input.poll(now)
       let hit = 0
-      const alpha = stepper.frame(delta, () => {
-        const command = auto && race.phase === 'racing' ? pilot.control(race.me, race.cars) : input
-        race.step(command)
-        hit = Math.max(hit, race.me.hit)
-      })
+      const alpha = stepper.frame(
+        delta,
+        (at) => {
+          const command =
+            auto && race.phase === 'racing' ? pilot.control(race.me, race.cars) : hud.input.sample(at)
+          race.step(command)
+          hit = Math.max(hit, race.me.hit)
+        },
+        now,
+      )
       hud.update()
       world.draw(race, alpha, delta)
       audio.update(race, settings, hud.progress, world.optics.pane.stroke, world.spray.wake, hit)
@@ -122,6 +132,23 @@ async function run() {
         t: race.time,
         s: race.me.s,
         d: race.me.on.d,
+        h: race.me.h,
+        x: race.me.x,
+        y: race.me.y,
+        u: race.me.lateral,
+        forward: race.me.forward,
+        yaw: race.me.yawRate,
+        steer: race.me.steerAngle,
+        throttle: race.me.throttle,
+        brake: race.me.braking,
+        gear: race.me.gear,
+        rpm: race.me.rpm,
+        wall: race.me.wall,
+        invalid: race.progress.invalid,
+        frontSlip: race.me.frontSlip,
+        rearSlip: race.me.rearSlip,
+        wet: race.me.wet,
+        controls: hud.input.controls,
         v: race.me.speed,
         lap: race.progress.laps.length,
         times: race.progress.laps,

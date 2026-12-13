@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import R from '@dimforge/rapier2d-compat'
 import { angle, short } from '../src/math'
 import { Car, DT, makeWorld, neutral } from '../src/physics/vehicle'
+import { Input } from '../src/ui/input'
 import { Driver } from '../src/simulation/driver'
 import { replay } from '../src/simulation/ghost'
 import { Progress } from '../src/simulation/progress'
@@ -90,10 +91,15 @@ test('100 km/h braking on a level straight, tyre water fraction is the only vari
   assert.ok(dry.distance < rain.distance && pool.distance > dry.distance * 1.5)
   assert.ok(pool.maxD < 0.02 && pool.speed < 0.05)
 })
-test('rail contacts lose speed, contain the body and release a pinned nose', () => {
+test('rail contacts dissipate energy, contain the body and stop a pinned nose', () => {
   for (const h of [0.32, -0.65, 1.3, Math.PI / 2]) {
     const r = exercise(h, 0.33, false)
-    assert.ok(r.hit > 0.04 && r.maxD < HALF - 0.8 && r.distance > 28 && r.speed > 16, JSON.stringify(r))
+    assert.ok(
+      r.hit > 0.04 &&
+        r.maxD < HALF - 0.8 &&
+        (Math.abs(h) < 0.8 ? r.distance > 28 && r.speed > 6 : r.speed < 12),
+      JSON.stringify(r),
+    )
   }
 })
 test('handbrake unbalances the rear axle and permits rotation', () => {
@@ -197,13 +203,18 @@ test('an AI driver reverses out of a bad angle at the rail and recovers without 
   }
 })
 
-test('a keyboard-like driver can beat holding gas against the rails', (t) => {
+test('an 8 Hz keyboard driver finishes while riding the barriers loses pace and invalidates records', (t) => {
   function drive(steering: boolean) {
     const race = new Race()
     try {
       race.reset('race', 'racing')
       const pilot = new Driver(race.me)
       let cmd = { ...neutral(), gas: 1 }
+      const input = new Input()
+      let near = 0,
+        wall = 0,
+        wallMetres = 0,
+        energy = 0
       while (race.active && race.time < 315) {
         if (steering) {
           const proposal = pilot.control(race.me, race.cars)
@@ -216,10 +227,33 @@ test('a keyboard-like driver can beat holding gas against the rails', (t) => {
               hand: false,
             }
         }
-        race.step(cmd)
+        const ms = race.time * 1000
+        input.key('KeyW', !!cmd.gas, ms)
+        input.key('KeyS', !!cmd.brake, ms)
+        input.key('KeyA', cmd.steer < 0, ms)
+        input.key('KeyD', cmd.steer > 0, ms)
+        const c = race.me,
+          before = c.speed
+        race.step(input.sample(ms + DT * 500))
+        if (c.clearance < 0.15) near += DT
+        if (c.wallTouch) {
+          wall += DT
+          wallMetres += c.speed * DT
+          energy += 0.5 * c.spec.mass * Math.max(0, before ** 2 - c.speed ** 2)
+        }
       }
-      assert.equal(race.phase, 'finish')
-      return { rank: race.order().indexOf(race.me) + 1, time: race.time }
+      return {
+        rank: race.order().indexOf(race.me) + 1,
+        time: race.time,
+        finished: race.phase === 'finish',
+        distance: race.me.s + 11,
+        wall,
+        near,
+        wallMetres,
+        energy,
+        valid: race.progress.valid,
+        record: race.best?.time ?? null,
+      }
     } finally {
       race.world.free()
     }
@@ -227,7 +261,11 @@ test('a keyboard-like driver can beat holding gas against the rails', (t) => {
   const keys = drive(true),
     held = drive(false)
   t.diagnostic(JSON.stringify({ keys, held }))
-  assert.ok(keys.time + 15 < held.time && keys.rank === 1 && held.rank === 4)
+  assert.ok(keys.finished && keys.time < 290 && keys.rank === 1 && keys.wall < 1 && keys.valid.every(Boolean))
+  assert.ok(!held.finished && held.rank === 4 && held.distance < 3 * LENGTH * 0.89)
+  assert.ok(
+    held.wall > 12 && held.wallMetres > 100 && held.energy > 1e6 && !held.valid.some(Boolean) && !held.record,
+  )
 })
 
 function run(hz: number, pace: number) {

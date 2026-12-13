@@ -1164,6 +1164,7 @@ select {
   }
   .steering button.held,
   .pedals button.held,
+  #wheel.held,
   #gas.held {
     background: #ff7232eb;
     transform: scale(0.97);
@@ -1400,4 +1401,49 @@ select {
     animation-duration: 0.01s !important;
     transition: none !important;
   }
+}
+#panel {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#settings output {
+  font-variant-numeric: tabular-nums;
+  color: #b5c8d5;
+  font-size: 0.87em;
+}
+#panel .subtle {
+  padding: 0.8em 0;
+  color: #ff9d66;
+  font-size: 0.86em;
+  text-align: left;
+}
+.steering #wheel {
+  width: clamp(132px, 23vw, 266px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  background: linear-gradient(0deg, #0b1625a8, #32425466);
+  padding: 0 6px;
+  border-radius: 60px;
+  transform: none;
+}
+#touch #wheel i {
+  position: absolute;
+  left: calc(50% + var(--axis, 0) * 41%);
+  top: 13%;
+  height: 74%;
+  width: 18%;
+  transform: translateX(-50%);
+  background: #d8eeff55;
+  box-shadow: inset 0 1px 2px #fff8;
+  border-radius: 45%;
+  border: 1px solid #c6d3df4d;
+}
+#touch #wheel.held i {
+  background: #ff7537;
+}
+#touch .pedals button.held {
+  background: linear-gradient(to top, #fd6e27db calc(var(--axis, 1) * 100%), #1b2e40a0 0);
+  transform: none;
 }

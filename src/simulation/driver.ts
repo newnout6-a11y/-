@@ -1,5 +1,5 @@
 import { angle, clamp, damp, short, smooth, square } from '../math'
-import { type Car, type Controls, lock, WHEELBASE, DT } from '../physics/vehicle'
+import { type Car, type Controls, lock, DT } from '../physics/vehicle'
 import { grip, LENGTH, road, water } from './track'
 
 interface Line {
@@ -117,18 +117,20 @@ export class Driver {
     }
     if (this.reversing > 0) {
       this.reversing -= DT
+      if (me.blockedReverse && me.forward < 0.5) return { gas: 0, brake: 0, steer: 0, hand: false }
       return { gas: 0, brake: 1, steer: -Math.sign(error), hand: false }
     }
     const sideSlip = Math.atan2(me.lateral, v + 2)
     const curvature = (2 * Math.sin(clamp(error - sideSlip * 0.62, -1.55, 1.55))) / reach
     const steer = clamp(
-      (Math.atan(curvature * WHEELBASE) + (curvature * v - me.yawRate) * 0.027) / lock(v),
+      (Math.atan(curvature * me.spec.wheelbase) + (curvature * v - me.yawRate) * 0.027) /
+        lock(v, me.spec.wheelbase),
       -1,
       1,
     )
     const target = this.line.speed * (1 - 0.79 * smooth(0.37, 1.24, wrong))
     const delta = target - v
-    const coasting = (0.0014 * v * v + 0.5) / (10.1 - 0.065 * v)
+    const coasting = (me.spec.drag * v * v + 0.48) / (11.5 - 0.139 * v)
     return { gas: clamp(delta * 0.6 + coasting), brake: clamp((-delta - 0.18) * 0.45), steer, hand: false }
   }
 }

@@ -151,9 +151,11 @@ export class Instruments {
         ? 'Против хода  ·  R'
         : r.cooldown > 0.18
           ? 'Возврат на трассу'
-          : r.progress.laps.length > 0 && r.lapTime < 2.5
-            ? 'Круг ' + r.progress.laps.length + '   ' + clock(r.progress.laps.at(-1)!)
-            : ''
+          : r.mode === 'trial' && r.progress.invalid
+            ? 'Круг без зачёта'
+            : r.progress.laps.length > 0 && r.lapTime < 2.5
+              ? 'Круг ' + r.progress.laps.length + '   ' + clock(r.progress.laps.at(-1)!)
+              : ''
     get('notice').hidden = !notice
     write('notice', notice)
   }

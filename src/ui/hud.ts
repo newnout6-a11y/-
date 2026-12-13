@@ -1,3 +1,4 @@
+import { steeringDefaults } from '../physics/cars'
 import { clamp } from '../math'
 import { DRIVERS, type Mode, type Race } from '../simulation/race'
 import { LENGTH } from '../simulation/track'
@@ -15,6 +16,7 @@ import './style.css'
 type Actions = {
   reset: (mode: Mode, phase: 'menu' | 'intro' | 'racing') => void
   quality: () => void
+  clock: () => void
 }
 export class HUD {
   readonly input = new Input()
@@ -108,6 +110,8 @@ export class HUD {
             this.camera()
             break
           case 'reset':
+            this.input.clear()
+            this.call.clock()
             this.race.returnToRoad()
             break
         }
@@ -159,6 +163,13 @@ export class HUD {
         this.sync()
       })
     }
+    select('steerProfile', s.profile, (x) => (s.profile = x === 'sport' ? 'sport' : 'standard'))
+    range('sensitivity', s.sensitivity, (x) => (s.sensitivity = x))
+    range('stability', s.stability, (x) => (s.stability = x))
+    get('steerReset').addEventListener('click', () => {
+      Object.assign(s, steeringDefaults())
+      this.sync()
+    })
     checkbox('reduced', s.reduced, (x) => (s.reduced = x))
     checkbox('fps', s.fps, (x) => (s.fps = x))
     checkbox('soundEnabled', !s.mute, (x) => {
@@ -178,7 +189,10 @@ export class HUD {
       this.world.optics.pane.density = x
       this.world.optics.pane.reset(this.world.optics.pane.view, this.world.aspect, !this.race.active)
     })
-    select('camSelect', s.cabin ? 'inside' : 'behind', (x) => (s.cabin = x === 'inside'))
+    select('camSelect', s.camera, (x) => {
+      s.camera = x as Settings['camera']
+      s.cabin = s.camera === 'cabin'
+    })
     select('difficulty', String(s.difficulty), (x) => (s.difficulty = Number(x)))
     select('quality', s.quality, (x) => {
       s.quality = x as Settings['quality']
@@ -198,7 +212,16 @@ export class HUD {
     const s = this.settings
     this.saves.save(s)
     this.race.difficulty = s.difficulty
+    const { profile, sensitivity, stability } = s
+    Object.assign(this.race.setup, { profile, sensitivity, stability })
+    get<HTMLSelectElement>('steerProfile').value = s.profile
+    for (const k of ['sensitivity', 'stability'] as const) {
+      const n = Math.round(100 * s[k])
+      get<HTMLInputElement>(k).value = String(n)
+      get(k + 'Value').textContent = n + '%'
+    }
     this.world.rig.cabin = s.cabin
+    this.world.rig.view = s.camera
     this.world.rig.reduced = s.reduced
     this.world.optics.pane.density = s.density
     document
@@ -215,7 +238,7 @@ export class HUD {
     audio.innerHTML = icon(s.mute ? 'muted' : 'sound')
     audio.setAttribute('aria-label', s.mute ? 'Включить звук' : 'Выключить звук')
     get<HTMLInputElement>('soundEnabled').checked = !s.mute
-    get<HTMLSelectElement>('camSelect').value = s.cabin ? 'inside' : 'behind'
+    get<HTMLSelectElement>('camSelect').value = s.camera
     get<HTMLInputElement>('volume').value = String(Math.round(s.volume * 100))
     get('performance').hidden = !s.fps
     get('record').hidden = !this.race.best
@@ -235,7 +258,9 @@ export class HUD {
     this.sync()
   }
   private camera() {
-    this.settings.cabin = !this.settings.cabin
+    const order: Settings['camera'][] = ['behind', 'hood']
+    this.settings.camera = order[(order.indexOf(this.settings.camera) + 1) % order.length]
+    this.settings.cabin = this.settings.camera === 'cabin'
     this.sync()
   }
   private async fullscreen() {
@@ -272,7 +297,11 @@ export class HUD {
     if (code === 'KeyM') this.mute()
     if (code === 'KeyF') void this.fullscreen()
     if (code === 'KeyC' && r.active) this.camera()
-    if (code === 'KeyR') r.returnToRoad()
+    if (code === 'KeyR' && r.phase === 'racing' && !r.paused) {
+      this.input.clear()
+      this.call.clock()
+      r.returnToRoad()
+    }
     if (code === 'Escape') {
       if (r.active) this.pause(!r.paused)
       else if (r.phase === 'finish') this.menu()
@@ -285,6 +314,7 @@ export class HUD {
   private pause(value: boolean) {
     this.input.clear()
     document.querySelectorAll('.held').forEach((el) => el.classList.remove('held'))
+    this.call.clock()
     this.race.pause(value)
     this.sound.pause(value)
     this.focus()
@@ -382,7 +412,14 @@ export class HUD {
       '</span></div>'
     get('rows').innerHTML = trial
       ? r.progress.laps
-          .map((t, i) => row(i + 1, 'Круг ' + (i + 1), clock(t), t === r.progress.bestLap))
+          .map((t, i) =>
+            row(
+              i + 1,
+              'Круг ' + (i + 1) + (r.progress.valid[i] ? '' : ' · без зачёта'),
+              clock(t),
+              r.progress.valid[i] && t === r.progress.bestLap,
+            ),
+          )
           .join('')
       : r
           .order()

@@ -105,8 +105,9 @@
       <button class="round" data-act="reset" data-icon="restart" aria-label="Вернуть на трассу"></button>
     </div>
     <div class="steering">
-      <button data-control="KeyA" data-icon="left" aria-label="Влево"></button>
-      <button data-control="KeyD" data-icon="right" aria-label="Вправо"></button>
+      <button data-control="wheel" id="wheel" aria-label="Руль, ведите пальцем влево и вправо">
+        <span data-icon="left"></span><i></i><span data-icon="right"></span>
+      </button>
     </div>
     <div class="pedals">
       <button data-control="Space" id="hand">Ручник</button>
@@ -154,6 +155,20 @@
     <button class="round" data-act="close" data-icon="close" aria-label="Закрыть"></button>
   </div>
   <div id="settings">
+    <label
+      >Профиль руля<select id="steerProfile">
+        <option value="standard">Стандарт</option>
+        <option value="sport">Спорт</option>
+      </select></label
+    >
+    <label
+      >Чувствительность <output id="sensitivityValue"></output
+      ><input type="range" id="sensitivity" min="60" max="150"
+    /></label>
+    <label
+      >Стабилизация <output id="stabilityValue"></output><input type="range" id="stability" min="0" max="100"
+    /></label>
+    <button id="steerReset" class="subtle">Сбросить настройки руля</button>
     <label>Звук<input type="checkbox" id="soundEnabled" /></label>
     <label>Громкость<input type="range" id="volume" min="0" max="100" step="1" /></label>
     <label>Капли на стекле<input type="range" id="density" min="0" max="100" step="1" /></label>
@@ -161,7 +176,7 @@
     <label
       >Камера<select id="camSelect">
         <option value="behind">Сзади</option>
-        <option value="inside">Из салона</option>
+        <option value="hood">Капот</option>
       </select></label
     >
     <label
@@ -186,7 +201,7 @@
       <span>Газ</span><span><kbd>W</kbd> <kbd>↑</kbd></span>
     </div>
     <div class="binding">
-      <span>Тормоз, затем задний ход</span><span><kbd>S</kbd> <kbd>↓</kbd></span>
+      <span>Тормоз · повторно для заднего хода</span><span><kbd>S</kbd> <kbd>↓</kbd></span>
     </div>
     <div class="binding">
       <span>Руль</span><span><kbd>A</kbd> <kbd>D</kbd>  <kbd>←</kbd> <kbd>→</kbd></span>
@@ -198,8 +213,14 @@
     <div class="binding">
       <span>Звук / во весь экран</span><span><kbd>M</kbd> <kbd>F</kbd></span>
     </div>
+    <p>
+      После остановки отпустите тормоз и нажмите снова для заднего хода. На геймпаде используйте левый стик,
+      RT / LT и A для ручника.
+    </p>
     <p>Тормозите по щитам перед поворотом. В шпильке после тоннеля лужа справа удлиняет тормозной путь.</p>
-    <p class="touch-info">Поверните телефон горизонтально. Зажимайте газ и руль одновременно.</p>
+    <p class="touch-info">
+      Поверните телефон горизонтально. Ведите пальцем по рулю. Нижний край педали даёт малое усилие.
+    </p>
     <button class="primary" data-act="close">Понятно</button>
   </div>
 </dialog>

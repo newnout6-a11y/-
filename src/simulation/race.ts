@@ -1,6 +1,7 @@
 import type R from '@dimforge/rapier2d-compat'
 import { clamp, short } from '../math'
 import { Car, DT, interpolate, makeWorld, type Controls } from '../physics/vehicle'
+import { stock } from '../physics/cars'
 import { Driver } from './driver'
 import { sample, type Sample, type Ghost } from './ghost'
 import { Progress } from './progress'
@@ -30,6 +31,7 @@ export class Race {
   ticks = 0
   cooldown = 0
   difficulty = 1
+  setup = stock()
   best: Ghost | null = null
   newBest = false
   private recording: Sample[] = []
@@ -59,7 +61,9 @@ export class Race {
     this.time = this.ticks = this.phaseTime = this.cooldown = 0
     this.paused = this.newBest = false
     this.cars.forEach((c) => this.world.removeRigidBody(c.body))
-    this.cars = (mode === 'race' ? GRID : [GRID[0]]).map(([s, d], i) => new Car(this.world, i, s, d))
+    this.cars = (mode === 'race' ? GRID : [GRID[0]]).map(
+      ([s, d], i) => new Car(this.world, i, s, d, i === 0 ? this.setup : stock()),
+    )
     this.standings = this.cars.map(() => new Progress())
     this.rivals = this.cars.map(
       (c) => new Driver(c, [0.96, 0.87, 0.9, 0.93][c.id] + (this.difficulty - 1) * 0.065),
@@ -78,6 +82,7 @@ export class Race {
       s -= 14
     }
     this.me.place(s, 0)
+    this.progress.resetCar()
     this.cooldown = 1
   }
   order() {
@@ -110,6 +115,7 @@ export class Race {
     for (const car of this.cars) {
       car.sync()
       const prog = this.standings[car.id]
+      prog.contact(car.wallTouch ? DT : 0, car.wallTouch ? car.speed * DT : 0, car.hit)
       const lap = prog.laps.length
       const completed = prog.advance(car.prev.s, car.s, car.on.d, this.time, DT)
       if (car.id !== 0) continue
@@ -117,7 +123,7 @@ export class Race {
         const time = prog.laps[lap]
         const crossing = interpolate(car.prev, car, clamp(1 - (this.time - prog.lapStart) / DT))
         this.recording.push(sample(time, crossing, lap))
-        if (!this.best || time < this.best.time) {
+        if (prog.valid[lap] && (!this.best || time < this.best.time)) {
           this.best = { time, frames: this.recording }
           this.newBest = true
           this.onBest?.(this.best)
@@ -146,10 +152,12 @@ export class Stepper {
   reset() {
     this.left = 0
   }
-  frame(seconds: number, step: () => void) {
+  // Place each tick at its midpoint on the DOM high-resolution clock. On a
+  // stalled frame only the last 250 ms are simulated, so keys cannot back up.
+  frame(seconds: number, step: (at: number) => void, endMs = 0) {
     this.left += clamp(seconds, 0, 0.25)
     while (this.left + 1e-10 >= DT) {
-      step()
+      step(endMs - 1000 * (this.left - DT * 0.5))
       this.left -= DT
     }
     return clamp(this.left / DT)

@@ -8,6 +8,7 @@ import { V } from './geometry'
 export class Rig {
   camera = new T.PerspectiveCamera(54, 16 / 9, 0.075, 610)
   cabin = false
+  view: 'behind' | 'hood' | 'cabin' = 'behind'
   reduced = false
   private yaw = 0
   private speed = 0
@@ -50,7 +51,7 @@ export class Rig {
     const offX = hero * mix(0.057, 0.228, w)
     const offY = hero * mix(0.049, 0.07, w)
     const yShift = 0.012 * Math.sin(time * 39) * shake
-    const immersion = this.cabin ? smooth(0.65, 1, intro) : 0
+    const immersion = this.view !== 'behind' ? smooth(0.65, 1, intro) : 0
     this.cockpit = immersion > 0.93
     const pos = cam.position
     pos.set(

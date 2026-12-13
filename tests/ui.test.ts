@@ -82,11 +82,11 @@ test('invalid saves, settings limits, quota failure and test isolation', () => {
   const current = defaults(true)
   normal.save(current)
   assert.deepEqual(normal.read(), current)
-  map.set('liven.1.options', '{"volume":-7,"density":35,"quality":"bad","mute":"false"}')
+  map.set('liven.2.options', '{"volume":-7,"density":35,"quality":"bad","mute":"false"}')
   assert.deepEqual(normal.read(), { ...defaults(), volume: 0 })
-  map.set('liven.1.lap', '{"time":31,"frames":[[0,0,1,2,3],[4,5]]}')
+  map.set('liven.2.lap', '{"time":31,"frames":[[0,0,1,2,3],[4,5]]}')
   assert.equal(normal.readGhost(), null)
-  map.set('liven.1.options', '!')
+  map.set('liven.2.options', '!')
   assert.deepEqual(normal.read(), defaults())
   const full = new Saves({
     getItem: () => null,
