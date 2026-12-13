@@ -182,12 +182,20 @@ export function portMaterial(uniforms: Common, signs: T.Texture) {
       float micro=texture2D(uNoise,wall*.305).b-.5;
       if(kind<.5) { // steel
         c*=diffuse+grain*.2+micro*.08;
+        vec2 stainCoord=wall*vec2(.277,.034);
+        float oxide=smoothstep(.56,.79,texture2D(uNoise,stainCoord).r+.12*micro+.09*sin(p.y*.816));
+        c=mix(c,vec3(.389,.187,.112)*(.83+grain),oxide*.72);
+        c+=vec3(.062,.084,.101)*pow(1.-abs(dot(n,normalize(cameraPosition-p))),3.)*(.8+grain);
       } else if(kind<1.5) { // luminous strips and beacons
         c*=1.07;
       } else if(kind<2.5) { // concrete
         c*=diffuse+.34*grain+.12*micro;
         c*=.77+.23*smoothstep(.0,.1,abs(fract(wall.x/3.)-.5));
         c*=.66+.34*smoothstep(0.,.48,tex.y);
+        float streak=smoothstep(.39,.89,texture2D(uNoise,wall*vec2(.149,.014)).r+.18*grain);
+        c*=1.-.288*streak;
+        float shine=pow(1.-abs(dot(n,normalize(cameraPosition-p))),5.);
+        c+=vec3(.052,.083,.106)*shine*(.97+micro)*(.66+.61*streak);
       } else if(kind<3.5) { // harbour buildings
         vec2 win=wall/vec2(2.9,3.9);
         vec2 cell=fract(win);
@@ -224,6 +232,10 @@ export function portMaterial(uniforms: Common, signs: T.Texture) {
         c*=diffuse*.64+crest.x*.4;
         c+=vec3(.14,.255,.338)*(.51+crest.y*.72)*(1.+fres*.46);
         c+=vec3(.14,.19,.21)*smoothstep(.52,.92,foam+crest.x*.29);
+        float wake=smoothstep(.46,.87,C.r)*smoothstep(.397,.782,foam+crest.x*.48);
+        c+=vec3(.245,.31,.361)*wake;
+        float glitter=pow(sat(crest.y*2.91+crest.x*.69),4.);
+        c+=glitter*vec3(.28,.34,.413)*fres;
       } else { // chevron
         float a=abs(tex.y-.5)*.9;
         float dir=kind>10.5?1.:-1.;

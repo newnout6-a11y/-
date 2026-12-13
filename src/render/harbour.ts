@@ -3,6 +3,7 @@ import { randomStream, TAU } from '../math'
 import { BENDS, BRIDGE, ENTRY, EXIT, HALF, HAIRPIN, LENGTH, road } from '../simulation/track'
 import { at, Batch, texture, V, type Vec } from './geometry'
 import { frequency, portMaterial, type Common } from './atmosphere'
+import { landmarks } from './landmarks'
 import { Lights } from './glow'
 
 const steel = 0x263945,
@@ -344,6 +345,24 @@ function freighter(b: Batch, lights: Lights, x: number, z: number, h: number) {
     ]) {
       b.panel(24, 2, (u, v) => point(u, y1 + (y2 - y1) * v, side), color)
     }
+    for (let i = 0; i < 16; i++) {
+      const pos = i / 17
+      const lamp = point(pos, 3.61, side)
+      const end = point(pos + 0.04, 3.61, side)
+      const n = V(side * Math.cos(h), 0, side * Math.sin(h))
+      b.bar(lamp.addScaledVector(n, 0.061), end.addScaledVector(n, 0.061), 0.074, 0xffce81, 1)
+      if (i % 2 === 0) lights.add(lamp.clone().addScaledVector(n, 0.159), 0xffaf68, 5.6, 0.638)
+      const low = point(pos, 1.163, side)
+      b.bar(low.clone().addScaledVector(n, 0.082), low.clone().addScaledVector(n, 0.133), 0.265, steel, 0, 11)
+      b.bar(
+        low.clone().addScaledVector(n, 0.13),
+        low.clone().addScaledVector(n, 0.155),
+        0.169,
+        i % 4 ? 0xf4b566 : 0x162d3c,
+        i % 4 ? 1 : 0,
+        10,
+      )
+    }
     for (let j = 0; j < 22; j++) {
       const u = j / 22
       b.bar(point(u, 4.18, side), point(u, 5.02, side), 0.067, steel)
@@ -500,7 +519,7 @@ export function harbour(common: Common) {
   dockGate(gate, lights, 2078)
   add(gate)
   for (const [x, z, h] of [
-    [219, 31, 0.08],
+    [226, 21, 0.08],
     [163, -571, 1.21],
   ]) {
     const ship = new Batch()
@@ -559,15 +578,16 @@ export function harbour(common: Common) {
   const tankBatch = new Batch()
   for (let i = 0; i < 5; i++) {
     tanks(tankBatch, lights, 586 + rand() * 9, -188 + i * 38, 14 + 8 * rand())
-    tanks(tankBatch, lights, 292 + rand() * 24, 118 - i * 37, 15 + 9 * rand())
+    if (i < 4) tanks(tankBatch, lights, 309 + rand() * 15, 118 - i * 37, 15 + 9 * rand())
   }
   add(tankBatch)
 
   const paint = [0x674744, 0x9b4d38, 0x315563, 0x5b7277, 0x8b774f, 0x243b53, 0xa56432, 0x304951]
   for (const [x, z, h, n] of [
-    [24, -301, 0, 25],
+    [24, -301, 0, 13],
+    [26, -83, 0.135, 7],
     [50, -298, 0, 25],
-    [568, -252, 0, 22],
+    [568, -252, 0, 13],
     [448, -163, 0, 13],
     [294, 204, Math.PI / 2, 22],
     [401, -15, 0, 10],
@@ -605,13 +625,21 @@ export function harbour(common: Common) {
     [90, 241, 1.57],
   ]) {
     const block = new Batch().frame(V(x, 0, z), h)
-    block.box(0, 6.2, 0, 48, 16, 75, 0x485968, 4)
-    block.box(0, 14.4, 0, 49, 0.88, 76, 0x263644)
+    const height = 12 + rand() * 8
+    block.box(0, height * 0.5 - 1, 0, 48, height + 1, 75, paint[Math.floor(rand() * paint.length)], 4)
+    block.box(0, height - 0.52, 0, 49, 0.88, 76, 0x263644)
+    for (let j = 0; j < 4; j++) {
+      const z = -27 + 18 * j
+      block.box(6, height + 1.211, z, 7.62, 2.43, 4.715, 0x293948)
+      for (let k = 0; k < 5; k++)
+        block.box(2.153, height + 0.382 + 0.376 * k, z, 0.291, 0.125, 4.443, 0x7a8180)
+    }
     for (let i = 0; i < 8; i++) {
       const z = i * 9 - 32
       block.box(-24, 4.42, z, 0.46, 9.5, 7, 0x303c47, 4)
       block.box(-24, 10.2, z, 0.5, 0.43, 7.1, 0xffd389, 1)
-      block.box(-24, 13.1, z, 0.45, 0.22, 9, 0xb26439)
+      block.box(-24, height - 1.48, z, 0.45, 0.22, 9, 0xb26439)
+      if (i === 2 || i === 5) sign(block, -21.44, 4.391, z + 3.471, 4.05, 3.41, 7)
       lights.add(block.point(-24.5, 10.1, z), 0xffaf4c, 9, 0.94)
     }
     add(block)
@@ -655,15 +683,21 @@ export function harbour(common: Common) {
     }
   }
   add(fence)
-  const glows = lights.build(common)
-  group.add(glows)
+  const glows = lights.build(common),
+    features = landmarks(common, material)
+  group.add(glows, features.root)
   return {
     group,
     glows,
-    cull(camera: Vec) {
+    lightSize(h: number) {
+      glows.material.uniforms.viewportH.value = h
+      for (const g of features.glows) g.material.uniforms.viewportH.value = h
+    },
+    cull(camera: Vec, quality = 2) {
+      features.update(camera, quality)
       for (const chunk of chunks) {
         const ball = chunk.geometry.boundingSphere!
-        chunk.visible = ball.center.distanceTo(camera) - ball.radius < 365
+        chunk.visible = ball.center.distanceTo(camera) - ball.radius < 346 + quality * 31
       }
     },
   }

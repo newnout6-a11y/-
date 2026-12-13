@@ -100,12 +100,12 @@ export class World {
     u.uSpeed.value = race.me.speed
     u.uHero.value = this.rig.hero
     u.uQuality.value = [0.18, 0.57, 1][this.quality]
-    this.city.cull(camera.position)
+    this.city.cull(camera.position, this.quality)
     this.surface.roadGroup.visible = this.ghost.root.visible = false
     this.rain.visible = this.spray.root.visible = false
     for (const v of this.vehicles) v.root.visible = false
     this.probe.position.copy(u.uFocus.value).y += 1.5
-    this.city.glows.material.uniforms.viewportH.value = 128
+    this.city.lightSize(128)
     if (this.rebuild) {
       this.probe.update(r, this.scene)
     } else if (race.phase === 'racing' && this.frame % (this.quality === 2 ? 1 : 3) === 0) {
@@ -190,7 +190,7 @@ export class World {
     }
   }
   private lightSize(h: number) {
-    this.city.glows.material.uniforms.viewportH.value = h
+    this.city.lightSize(h)
     for (const car of this.vehicles) car.glow.material.uniforms.viewportH.value = h
   }
 }

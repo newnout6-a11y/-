@@ -1,5 +1,5 @@
 import { clamp, randomStream } from './math'
-import { inTunnel } from './simulation/track'
+import { inTunnel, bridgeJoint } from './simulation/track'
 import type { Race } from './simulation/race'
 import type { Settings } from './ui/storage'
 
@@ -101,6 +101,7 @@ export class Sound {
   private launch = -10
   private scrape = 0
   private last = -1
+  private lastJoint = -1
   failed = false
   private stopped = false
   level() {
@@ -215,6 +216,13 @@ export class Sound {
       p.exponentialRampToValueAtTime(level, t + 0.022)
       p.exponentialRampToValueAtTime(0.0001, t + secs)
     }
+    const joint = bridgeJoint(me.s)
+    if (joint !== this.lastJoint && joint >= 0 && race && me.speed > 2) {
+      pulse(n.hit.gain, 0.054 + Math.min(0.16, 0.148 * v), 0.104)
+      n.hit.freq.setValueAtTime(148, t)
+      n.hit.freq.exponentialRampToValueAtTime(78, t + 0.071)
+    }
+    this.lastJoint = joint
     if (blade && race) {
       pulse(n.blade.gain, 0.185, 0.34)
       n.blade.freq.setValueAtTime(1230, t)
@@ -222,6 +230,7 @@ export class Sound {
     }
     if (impact > 0.1 && t - this.scrape > 0.18) {
       this.scrape = t
+      n.hit.freq.setValueAtTime(214, t)
       pulse(n.hit.gain, 0.42 + impact * 0.86, 0.26)
     }
     const cue = r.phase === 'countdown' ? 3 - Math.floor(r.phaseTime) : race ? 0 : done ? -2 : -1

@@ -90,6 +90,12 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
         c*=.85+stone*.3;
       }
       float chips=clamp(.79+stone*.53+blotch*.46,.12,1.);
+      if(s>355.&&s<862.) {
+        float joint=abs(mod(s-355.,24.)-12.);
+        float lip=strip(joint-.086,.022,min(.059,fwidth(s)*.41));
+        c*=1.-.54*strip(joint,.081,min(.115,fwidth(s)*.57));
+        c+=vec3(.225,.245,.27)*lip;
+      }
       float lit=beams(p);
       c=mix(c,paint*(.49+.19*grazing+.18*lit),line*chips);
       float z=mod(s+lamps,2.*lamps)-lamps;
@@ -115,7 +121,10 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
       float rf=(.14+.45*grazing+.31*standing)*film*(.87+stone*.33)*(1.-.77*line);
       rf*=1.-smoothstep(52.,179.,dist);
       c=mix(c,ref,rf);
-      c+=vec3(.042,.093,.122)*standing+edge*vec3(.099,.137,.169)*grazing;
+      c+=vec3(.057,.122,.147)*standing+edge*vec3(.099,.137,.169)*grazing;
+      float wetTrack=exp(-abs(entry-s)*.062)*grooves;
+      c+=vec3(.111,.132,.168)*wetTrack*grazing*(.83+stone);
+      c+=edge*vec3(.141,.19,.237)*smoothstep(.57,.948,wet)*(.8+rough.x*.42);
       // Ring wavelets of fresh impacts are easier to see in the deeper patches.
       if(standing>.02 && dist<41.) {
         vec2 cell=st*2.7;

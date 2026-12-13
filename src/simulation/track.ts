@@ -62,6 +62,11 @@ export const HAIRPIN = parts.find((p) => p.k === 1 / 42)!.start
 export const EXIT = HAIRPIN - 190
 export const ENTRY = EXIT - 202
 export const BRIDGE = { start: 355, end: 862 }
+export function bridgeJoint(distance: number) {
+  const at = wrap(distance, LENGTH)
+  if (at < BRIDGE.start + 12 || at >= BRIDGE.end) return -1
+  return Math.floor((at - BRIDGE.start - 12) / 24)
+}
 export const inTunnel = (distance: number) => {
   const s = wrap(distance, LENGTH)
   return s >= ENTRY && s < EXIT
