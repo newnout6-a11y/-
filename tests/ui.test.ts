@@ -82,9 +82,10 @@ test('invalid saves, settings limits, quota failure and test isolation', () => {
   const current = defaults(true)
   normal.save(current)
   assert.deepEqual(normal.read(), current)
+  map.delete('liven.2.options.2.0.port.race.volna')
   map.set('liven.2.options', '{"volume":-7,"density":35,"quality":"bad","mute":"false"}')
   assert.deepEqual(normal.read(), { ...defaults(), volume: 0 })
-  map.set('liven.2.lap', '{"time":31,"frames":[[0,0,1,2,3],[4,5]]}')
+  map.set('liven.2.lap.2.0.port.race.volna', '{"time":31,"frames":[[0,0,1,2,3],[4,5]]}')
   assert.equal(normal.readGhost(), null)
   map.set('liven.2.options', '!')
   assert.deepEqual(normal.read(), defaults())
@@ -218,13 +219,17 @@ test('three separate eye points, reverse view release, true parallax and steerin
   s.camera = 'cabin'
   draw()
   const a = rig.camera.position.clone(),
-    pillar = pillarPoint(-1, 0.65).add({x:p.x,y:0,z:-p.y}).project(rig.camera)
+    pillar = pillarPoint(-1, 0.65).add({ x: p.x, y: 0, z: -p.y }).project(rig.camera)
   assert.ok(rig.cabin && Math.abs(a.x - seat(s).x) < 0.001)
   s.seatHeight = 1
   s.seatDepth = 1
   draw()
   const b = rig.camera.position.clone()
-  assert.ok(b.z > a.z && b.y > a.y && pillarPoint(-1, 0.65).add({x:p.x,y:0,z:-p.y}).project(rig.camera).distanceTo(pillar) > 0.04)
+  assert.ok(
+    b.z > a.z &&
+      b.y > a.y &&
+      pillarPoint(-1, 0.65).add({ x: p.x, y: 0, z: -p.y }).project(rig.camera).distanceTo(pillar) > 0.04,
+  )
   rig.back = true
   draw()
   assert.ok(!rig.cockpit && rig.camera.getWorldDirection(a).z > 0.95)

@@ -1,7 +1,10 @@
+import type { Client } from '../net/client'
 import { steeringDefaults } from '../physics/cars'
 import { clamp } from '../math'
-import { DRIVERS, type Mode, type Race } from '../simulation/race'
-import { LENGTH } from '../simulation/track'
+import { type Mode, type Race } from '../simulation/race'
+import { countLabel, events, lengthLabel, nextMode } from '../simulation/events'
+import { inRace, link, localLinks } from './navigation'
+import { results } from './results'
 import type { Sound } from '../audio'
 import type { World } from '../render/world'
 import { H } from '../render/pane'
@@ -14,6 +17,8 @@ import wordmark from './wordmark.svg?inline'
 import './style.css'
 
 type Actions = {
+  client?: Client
+  clear: (reset?: boolean) => void
   reset: (mode: Mode, phase: 'menu' | 'intro' | 'racing') => void
   quality: () => void
   clock: () => void
@@ -53,19 +58,41 @@ export class HUD {
     get<HTMLImageElement>('wordmark').src = wordmark
     this.panel = get<HTMLDialogElement>('panel')
     this.gauges = new Instruments()
-    get('length').textContent = (LENGTH / 1000).toFixed(2).replace('.', ',') + ' км'
+    localLinks()
     this.buttons()
     this.slider()
     this.options()
     this.sync()
     this.input.bind(
-      (code) => this.command(code),
+      (code) => {
+        if (!this.call.client || this.call.client.playing) this.command(code)
+      },
       () => r.active && !r.paused,
       () => {
         this.release()
+        if (this.call.client) {
+          this.call.clear()
+          return
+        }
         if (r.active) this.pause(true)
       },
     )
+    this.update()
+  }
+  beginOnline() {
+    this.input.clear()
+    this.last = ''
+    this.world.rig.reset()
+    this.sync()
+    get('nextRace').hidden = true
+    get('pauseScreen').querySelector('h2')!.textContent = 'Меню'
+    get('pauseScreen').querySelector<HTMLElement>('[data-act=restart]')!.hidden = true
+    get('finish').querySelector<HTMLElement>('[data-act=restart]')!.textContent = 'Реванш'
+    for (const id of ['difficulty', 'steerProfile', 'sensitivity', 'stability', 'steerReset'])
+      get<HTMLInputElement>(id).disabled = true
+    for (const el of document.querySelectorAll<HTMLButtonElement>('[data-act="menu"]'))
+      el.textContent = 'Выйти из комнаты'
+    if (this.sound.context) this.sound.pause(false)
     this.update()
   }
   private buttons() {
@@ -73,11 +100,11 @@ export class HUD {
       el.addEventListener('click', () => {
         el.blur()
         switch (el.dataset.act) {
-          case 'race':
-            this.mode('race')
+          case 'last':
+            this.start(false, this.saves.last() ?? this.settings.mode)
             break
-          case 'trial':
-            this.mode('trial')
+          case 'next':
+            this.start(false, nextMode(this.race.mode))
             break
           case 'audio':
             this.mute()
@@ -112,7 +139,8 @@ export class HUD {
           case 'reset':
             this.input.clear()
             this.call.clock()
-            this.race.returnToRoad()
+            if (this.call.client) this.call.clear(true)
+            else this.race.returnToRoad()
             break
         }
       })
@@ -207,14 +235,9 @@ export class HUD {
   private focus() {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
-  private mode(mode: Mode) {
-    if (this.race.phase !== 'menu') return
-    this.settings.mode = mode
-    this.sync()
-  }
   private sync() {
     const s = this.settings
-    this.saves.save(s)
+    if (!this.race.testing && (!this.call.client || this.race.network)) this.saves.save(s, this.race.network)
     this.race.difficulty = s.difficulty
     const { profile, sensitivity, stability } = s
     Object.assign(this.race.setup, { profile, sensitivity, stability })
@@ -224,18 +247,22 @@ export class HUD {
       get<HTMLInputElement>(k).value = String(n)
       get(k + 'Value').textContent = n + '%'
     }
+    get<HTMLSelectElement>('difficulty').value = String(s.difficulty)
+    get<HTMLSelectElement>('quality').value = s.quality
+    for (const key of ['distance', 'shake', 'seatDepth', 'seatHeight', 'fov', 'density'] as const)
+      get<HTMLInputElement>(key).value = String(s[key] * 100)
+    for (const key of ['fps', 'reduced'] as const) get<HTMLInputElement>(key).checked = s[key]
     this.world.rig.settings = s
     this.world.optics.pane.density = s.density
-    document
-      .querySelectorAll<HTMLElement>('#modes button')
-      .forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.act === s.mode)))
     const trial = s.mode === 'trial'
-    get('eventType').textContent = trial
-      ? this.race.best
-        ? 'Против призрака'
-        : 'На время'
-      : 'Кольцевая гонка'
+    get('eventType').textContent = trial && this.race.best ? 'Против призрака' : events[s.mode].name
+    get('length').textContent = lengthLabel(s.mode)
+    get('eventCount').textContent = countLabel(s.mode)
     get('eventIcon').innerHTML = icon(trial ? 'timer' : 'flag')
+    get('noSession').hidden = !inRace() || this.race.phase !== 'menu'
+    const last = this.saves.last()
+    get('resumeLast').hidden = !last || inRace()
+    if (last) get('resumeLast').textContent = 'Продолжить · ' + events[last].name
     const audio = get('audio')
     audio.innerHTML = icon(s.mute ? 'muted' : 'sound')
     audio.setAttribute('aria-label', s.mute ? 'Включить звук' : 'Выключить звук')
@@ -283,7 +310,8 @@ export class HUD {
     get('dialogTitle').textContent = settings ? 'Настройки' : 'Управление'
     get('controls').hidden = settings
     get('settings').hidden = !settings
-    get<HTMLSelectElement>('difficulty').disabled = this.race.active || this.settings.mode === 'trial'
+    get<HTMLSelectElement>('difficulty').disabled =
+      !!this.call.client || this.race.active || events[this.settings.mode].drivers === 1
     this.panel.showModal()
   }
   private command(code: string) {
@@ -302,7 +330,8 @@ export class HUD {
     if (code === 'KeyR' && r.phase === 'racing' && !r.paused) {
       this.input.clear()
       this.call.clock()
-      r.returnToRoad()
+      if (this.call.client) this.call.clear(true)
+      else r.returnToRoad()
     }
     if (code === 'Escape') {
       if (r.active) this.pause(!r.paused)
@@ -315,6 +344,7 @@ export class HUD {
   }
   private pause(value: boolean) {
     this.input.clear()
+    if (value) this.call.clear()
     document.querySelectorAll('.held').forEach((el) => el.classList.remove('held'))
     this.call.clock()
     this.race.pause(value)
@@ -322,7 +352,15 @@ export class HUD {
     this.focus()
     this.update()
   }
-  private menu() {
+  menu() {
+    if (this.call.client) {
+      this.call.client.leave()
+      return
+    }
+    if (this.race.testing) {
+      location.assign(link('/'))
+      return
+    }
     this.input.clear()
     this.sound.pause(false)
     this.call.reset(this.settings.mode, 'menu')
@@ -330,15 +368,22 @@ export class HUD {
     this.focus()
     this.update()
   }
-  private start(repeat = false) {
+  start(repeat = false, mode = this.settings.mode, deferAudio = false) {
+    if (this.call.client) {
+      if (this.race.phase === 'finish') this.call.client.readyUp()
+      return
+    }
     this.input.clear()
     this.launchFrom = this.progress
     this.travel = get('ignite').clientWidth - get('thumb').offsetWidth - 10
     this.release()
     this.focus()
-    this.sound.pause(false)
-    this.sound.start()
-    this.call.reset(this.settings.mode, repeat ? 'racing' : 'intro')
+    if (!deferAudio || navigator.userActivation?.isActive) {
+      this.sound.pause(false)
+      this.sound.start()
+    }
+    this.call.reset(mode, repeat ? 'racing' : 'intro')
+    this.sync()
     this.update()
   }
 
@@ -389,51 +434,6 @@ export class HUD {
     btn.style.setProperty('--travel', this.progress * this.travel + 'px')
     btn.style.setProperty('--bulge', this.dragId >= 0 ? '1.086' : '1')
   }
-  private finish() {
-    const r = this.race
-    const trial = r.mode === 'trial'
-    const rank = r.order().indexOf(r.me) + 1
-    get('resultMode').textContent = trial ? 'На время' : 'Северный порт'
-    get('finishTitle').textContent = !trial && rank === 1 ? 'Победа' : 'Финиш'
-    get('summary').textContent = trial ? '3 круга завершены' : rank + '-е место из 4'
-    get('total').textContent = clock(r.time)
-    get('fastest').textContent = clock(r.progress.bestLap)
-    get('boardTitle').textContent = trial ? 'Время круга' : 'Итоги гонки'
-    get('personal').textContent = r.newBest
-      ? 'Новый рекорд круга'
-      : 'Рекорд круга   ' + clock(r.best?.time ?? null)
-    const row = (id: number, name: string, time: string, mark: boolean) =>
-      '<div class="row"><b class="' +
-      (mark ? 'mark' : '') +
-      '">0' +
-      id +
-      '</b><span>' +
-      name +
-      '</span><span class="digits">' +
-      time +
-      '</span></div>'
-    get('rows').innerHTML = trial
-      ? r.progress.laps
-          .map((t, i) =>
-            row(
-              i + 1,
-              'Круг ' + (i + 1) + (r.progress.valid[i] ? '' : ' · без зачёта'),
-              clock(t),
-              r.progress.valid[i] && t === r.progress.bestLap,
-            ),
-          )
-          .join('')
-      : r
-          .order()
-          .map((c, i) => {
-            const time = r.standings[c.id].finish
-            const gap = Math.max(1, Math.round(LENGTH * 3 - c.s))
-            return row(i + 1, DRIVERS[c.id], time === null ? '−' + gap + ' м' : clock(time), c.id === 0)
-          })
-          .join('')
-    this.sync()
-  }
-
   update() {
     const r = this.race
     const signature = r.phase + String(r.paused)
@@ -444,7 +444,11 @@ export class HUD {
       get('menu').inert = r.phase !== 'menu'
       get('pauseScreen').hidden = !r.paused
       get('finish').hidden = r.phase !== 'finish'
-      if (r.phase === 'finish') this.finish()
+      if (r.phase === 'finish') {
+        results(r)
+        if (r.network) this.input.clear()
+        this.sync()
+      }
       document.body.dataset.view = r.paused ? 'paused' : r.phase
     }
     if (r.phase === 'intro' && r.phaseTime < 0.4) {

@@ -1,4 +1,5 @@
 import { clamp } from '../math'
+import { courses, events } from '../simulation/events'
 import { type Race } from '../simulation/race'
 import { ghostTimeAt, replay } from '../simulation/ghost'
 import { LENGTH, road, sector } from '../simulation/track'
@@ -16,6 +17,7 @@ const mat = (x: number, y: number) => [220 + (x - 251) * 0.36, 170 - (y - 223) *
 
 export class Instruments {
   private path = new Path2D()
+  private sprint = new Path2D()
   private canvas = get<HTMLCanvasElement>('map')
   private context = this.canvas.getContext('2d')!
   private count = ''
@@ -28,6 +30,11 @@ export class Instruments {
       this.path.lineTo(...mat(p.x, p.y))
     }
     this.path.closePath()
+    const docks = courses.docks
+    for (let i = 0; i <= 220; i++) {
+      const p = road(docks.start + (docks.length * i) / 220)
+      this.sprint.lineTo(...mat(p.x, p.y))
+    }
     const dial = document.getElementById('dial')!
     for (let i = 0; i <= 40; i++) {
       const a = ((i * 6 - 120) * Math.PI) / 180
@@ -52,7 +59,13 @@ export class Instruments {
     ctx.lineWidth = 7
     ctx.strokeStyle = '#dae9f4da'
     ctx.stroke(this.path)
-    const [fx, fy] = mat(0, 0)
+    if (r.mode === 'sprint') {
+      ctx.lineWidth = 10
+      ctx.strokeStyle = '#ff7c38'
+      ctx.stroke(this.sprint)
+    }
+    const end = road(r.course.start + r.course.length)
+    const [fx, fy] = mat(end.x, end.y)
     ctx.fillStyle = '#fff'
     ctx.fillRect(fx - 12, fy, 24, 4)
     const dot = (x: number, y: number, color: string) => {
@@ -68,7 +81,9 @@ export class Instruments {
       const g = replay(r.best, r.lapTime)
       if (g) dot(g.x, g.y, '#61ebff')
     }
-    for (const c of r.cars) if (c.id) dot(c.x, c.y, ['', '#81baff', '#ffce53', '#fb5364'][c.id])
+    for (const c of r.cars)
+      if (c !== r.me && !r.standings[c.id].dnf)
+        dot(c.x, c.y, ['#f0eeee', '#81baff', '#ffce53', '#fb5364'][c.id])
     const p = r.me
     ctx.save()
     ctx.translate(...mat(p.x, p.y))
@@ -121,16 +136,32 @@ export class Instruments {
       write('rank', String(r.order().indexOf(c) + 1))
       write('sector', sector(c.s))
     }
-    get('placebox').hidden = r.mode === 'trial'
+    const sprint = r.mode === 'sprint'
+    get('placebox').hidden = r.cars.length <= 1
+    write('gridSize', ' / ' + r.cars.length)
+    write('lapTag', sprint ? 'Ворота' : 'Круг')
+    write(
+      'lapLimit',
+      sprint ? ' / ' + r.course.gates : r.mode === 'practice' ? ' / ∞' : ' / ' + events[r.mode].laps,
+    )
+    write('currentLabel', sprint ? 'Осталось' : 'Круг')
     write('speed', String(Math.round(c.speed * 3.6)))
     write('gear', c.gear < 0 ? 'R' : String(c.gear))
     const rev = document.getElementById('rev')!
     rev.style.strokeDasharray = clamp(c.rpm / 8200) * 100 + ' 100'
     get('revTouch').style.setProperty('--rpm', String(clamp(c.rpm / 8200)))
     rev.style.stroke = c.rpm > 7200 ? '#ff331b' : ''
-    write('timer', clock(r.time))
-    write('lapClock', clock(r.lapTime))
-    write('lap', String(r.progress.laps.length + 1))
+    write('timer', clock(r.progress.finish ?? r.time))
+    write(
+      'lapClock',
+      sprint ? Math.max(0, Math.ceil(r.course.start + r.course.length - c.s)) + ' м' : clock(r.lapTime),
+    )
+    write(
+      'lap',
+      String(
+        sprint ? r.progress.next - 1 : Math.min(r.progress.laps.length + 1, r.progress.limit || Infinity),
+      ),
+    )
     const countdown = r.phase === 'countdown'
     const text = countdown ? String(3 - Math.floor(r.phaseTime)) : r.time < 0.82 ? 'Старт' : ''
     if (text !== this.count) {
@@ -147,15 +178,19 @@ export class Instruments {
     if (r.time > 4) this.driven = true
     get('start-hint').hidden = this.driven || r.time > 2.65
     const notice =
-      r.progress.wrongFor > 0.83
-        ? 'Против хода  ·  R'
-        : r.cooldown > 0.18
-          ? 'Возврат на трассу'
-          : r.mode === 'trial' && r.progress.invalid
-            ? 'Круг без зачёта'
-            : r.progress.laps.length > 0 && r.lapTime < 2.5
-              ? 'Круг ' + r.progress.laps.length + '   ' + clock(r.progress.laps.at(-1)!)
-              : ''
+      r.network && r.progress.finish !== null
+        ? 'Финиш · Ждём соперников'
+        : r.progress.wrongFor > 0.83
+          ? 'Против хода  ·  R'
+          : r.cooldown > 0.18
+            ? 'Возврат на трассу'
+            : r.progress.invalid
+              ? sprint
+                ? 'Без зачёта'
+                : 'Круг без зачёта'
+              : r.progress.laps.length > 0 && r.lapTime < 2.5
+                ? 'Круг ' + r.progress.laps.length + '   ' + clock(r.progress.laps.at(-1)!)
+                : ''
     get('notice').hidden = !notice
     write('notice', notice)
   }

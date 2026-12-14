@@ -313,12 +313,16 @@ function cockpitShell(b: Batch, detail: boolean, hatch: boolean) {
       )
     pad(b, WHEEL_X + k * 0.109, 0.696, -0.257, 0.031, 0.108, 0.022, metal, 1)
   }
-  b.rod([-0.162, 1.344, -0.04], [-0.071, 1.285, -0.303], 0.011, ink, 0, 12)
-  b.rod([-0.162, 1.328, -0.041], [-0.162, 1.312, -0.058], 0.036, shadow, 0, 12)
-  pad(b, -0.073, 1.259, -0.319, 0.086, 0.064, 0.058, ink)
-  pad(b, -0.072, 1.264, -0.308, 0.31, 0.09, 0.039, shadow, 0, 0.29, 36)
-  pad(b, -0.072, 1.264, -0.292, 0.297, 0.085, 0.019, 0x57636a, 1, 0.3, 32)
-  b.box(0.009, 1.224, -0.272, 0.009, 0.002, 0.002, 0x7ae8be, 2)
+  // The arm descends behind the mirror. A straight strut from the roof cuts
+  // through the reflection, especially from the high, rearward seat position.
+  const elbow: [number, number, number] = [-0.085, 1.332, -0.316]
+  b.rod([-0.162, 1.344 + height, -0.04], elbow, 0.009, ink, 0, 12)
+  b.rod(elbow, [-0.072, 1.277, -0.329], 0.009, ink, 0, 12, 0.012)
+  pad(b, ...elbow, 0.025, 0.025, 0.025, graphite, 0, 0.91, 14)
+  pad(b, -0.072, 1.264, -0.323, 0.072, 0.052, 0.054, ink)
+  pad(b, -0.072, 1.264, -0.3, 0.31, 0.096, 0.038, shadow, 0, 0.24, 36)
+  pad(b, -0.072, 1.264, -0.282, 0.296, 0.084, 0.011, 0x57636a, 1, 0.21, 36)
+  b.box(0.009, 1.224, -0.275, 0.009, 0.002, 0.002, 0x7ae8be, 2)
 }
 function steeringMesh(b: Batch, detail: boolean, hatch: boolean) {
   const ring = (u: number, v: number) => {

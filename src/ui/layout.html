@@ -37,21 +37,25 @@
     <div class="event">
       <span data-icon="flag" id="eventIcon"></span>
       <span id="eventType">Кольцевая гонка</span>
-      <b></b><span>3 круга</span><b></b><span id="length">2,73 км</span>
+      <b></b><span id="eventCount">3 круга</span><b></b><span id="length">2,73 км</span>
     </div>
-    <button id="ignite" aria-label="На старт" title="Нажмите или сдвиньте вправо">
+    <button id="ignite" aria-label="Быстрый старт" title="Нажмите или сдвиньте вправо">
       <span class="fill"></span>
       <span id="tach"></span>
-      <span class="launch-text">На старт</span>
+      <span class="launch-text">Быстрый старт</span>
       <span class="key-enter" data-icon="enter"></span>
       <span id="thumb" data-icon="slide"></span>
     </button>
+    <button id="resumeLast" data-act="last" hidden></button>
+    <a id="noSession" href="/" hidden>Заезд не запущен · Вернуться на главную</a>
   </div>
   <footer>
-    <div id="modes" aria-label="Режим">
-      <button data-act="race" aria-pressed="true"><span data-icon="flag"></span>Гонка</button>
-      <button data-act="trial" aria-pressed="false"><span data-icon="timer"></span>На время</button>
-    </div>
+    <nav id="modes" aria-label="Разделы">
+      <a href="/garage/"><span data-icon="garage"></span>Гараж</a>
+      <a href="/events/"><span data-icon="flag"></span>Заезды</a>
+      <a href="/profile/"><span data-icon="profile"></span>Профиль</a>
+      <a href="/online/"><span data-icon="online"></span>По сети</a>
+    </nav>
     <div id="record" hidden><span data-icon="cup"></span><span>Лучший круг</span><b id="best"></b></div>
     <button class="help" data-act="help"><span data-icon="keyboard"></span>Управление</button>
   </footer>
@@ -60,17 +64,19 @@
   <div class="place">
     <div id="placebox">
       <div class="tag">Место</div>
-      <div><strong id="rank">4</strong><small> / 4</small></div>
+      <div><strong id="rank">4</strong><small id="gridSize"> / 4</small></div>
     </div>
     <div>
-      <div class="tag">Круг</div>
-      <div><strong id="lap">1</strong><small> / 3</small></div>
+      <div class="tag" id="lapTag">Круг</div>
+      <div><strong id="lap">1</strong><small id="lapLimit"> / 3</small></div>
     </div>
   </div>
   <div class="timing">
     <div>
       <div id="timer" class="digits">0:00,000</div>
-      <div class="current">Круг <b id="lapClock" class="digits">0:00,000</b></div>
+      <div class="current">
+        <span id="currentLabel">Круг</span> <b id="lapClock" class="digits">0:00,000</b>
+      </div>
       <div id="split" class="digits"></div>
     </div>
     <button
@@ -126,6 +132,7 @@
       <button data-act="restart"><span data-icon="restart"></span>Заново</button>
       <button data-act="settings"><span data-icon="settings"></span>Настройки</button>
       <button data-act="help"><span data-icon="keyboard"></span>Управление</button>
+      <a href="/garage/" class="to-garage"><span data-icon="garage"></span>В гараж</a>
       <button data-act="menu"><span data-icon="home"></span>Главное меню</button>
     </div>
   </div>
@@ -137,16 +144,32 @@
     <div id="summary"></div>
     <div class="results">
       <div><small>Время заезда</small><b class="digits" id="total"></b></div>
-      <div><small>Лучший круг</small><b class="digits" id="fastest"></b></div>
+      <div><small id="bestTitle">Лучший круг</small><b class="digits" id="fastest"></b></div>
     </div>
     <div class="finish-buttons">
       <button class="primary" data-act="restart"><span data-icon="restart"></span>Ещё раз</button>
+      <button data-act="next" id="nextRace">Дальше</button>
+    </div>
+    <div class="finish-links">
+      <a href="/garage/" class="to-garage"><span data-icon="garage"></span>В гараж</a>
       <button data-act="menu">В меню</button>
     </div>
   </div>
   <div class="board">
     <div id="boardTitle" class="eyebrow"></div>
     <div id="rows"></div>
+    <table id="splits">
+      <thead>
+        <tr>
+          <th>Круг</th>
+          <th>С1</th>
+          <th>С2</th>
+          <th>С3</th>
+          <th>Итог</th>
+        </tr>
+      </thead>
+      <tbody id="lapRows"></tbody>
+    </table>
     <div id="personal"></div>
   </div>
 </section>

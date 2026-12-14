@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { MAX_CARS } from '../simulation/entry'
+import { courses } from '../simulation/events'
 import { HALF, LENGTH, water } from '../simulation/track'
 import { at } from './geometry'
 import { shared, type Common } from './atmosphere'
@@ -19,7 +21,7 @@ function waterTexture() {
 }
 
 export function asphalt(uniforms: Common, mirror: T.Texture) {
-  const traffic = Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, -1))
+  const traffic = Array.from({ length: MAX_CARS }, () => new T.Vector4(0, 0, 0, -1))
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
     uniforms: {
@@ -27,6 +29,8 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
       mirror: { value: mirror },
       moisture: { value: waterTexture() },
       cars: { value: traffic },
+      heroIndex: { value: 0 },
+      sprint: { value: false },
     },
     vertexShader: `
     varying vec3 p;
@@ -45,7 +49,9 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
     varying vec2 st;
     varying vec4 clip;
     uniform sampler2D mirror,moisture;
-    uniform vec4 cars[4];
+    uniform vec4 cars[${MAX_CARS}];
+    uniform int heroIndex;
+    uniform bool sprint;
     float strip(float x,float width,float aa){
       return 1.-smoothstep(width-aa,width+aa,abs(x));
     }
@@ -75,11 +81,14 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
       line=max(line,strip(d,.076,aa)*dash);
       line=max(line,strip(d-6.82,.044,aa)*step(.96,fract(s*.22)));
       vec3 paint=vec3(.87,.89,.86);
-      float start=mod(s+30.,roadLength)-30.;
+      float start=sprint?s-${courses.docks.start.toFixed(1)}:mod(s+30.,roadLength)-30.;
+      if(sprint && abs(start-${courses.docks.length.toFixed(1)})<.64){
+        line=max(line,step(1.,mod(floor(x*2.5)+floor(start*2.5),2.)));
+      }
       if(abs(start)<.55) {
         line=max(line,step(1.,mod(floor(x*2.)+floor(start*2.),2.)));
       }
-      for(int i=0;i<4;i++){
+      for(int i=0;i<${MAX_CARS};i++){
         float dx=abs(x-(i==0||i==2?2.2:-2.2));
         float dz=start-(-11.+float(i)*4.+2.45);
         line=max(line,strip(dz,.067,aa)*step(dx,1.28));
@@ -140,7 +149,7 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
 
       float shadow=0.;
       vec3 reflection=vec3(0.);
-      for(int i=0;i<4;i++){
+      for(int i=0;i<${MAX_CARS};i++){
         vec4 car=cars[i];
         if(car.w<0.)continue;
         vec2 delta=p.xz-car.xy;
@@ -166,7 +175,7 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
           float wash=exp(-.82*abs(back)-.98*abs(dx));
           reflection+=vec3(1.,.041,.012)*(streak*(.45+wet*.55)+wash)*car.w*clamp(.72+stone*1.15+blotch,.06,1.4)*smoothstep(0.,.72,back);
         }
-        if(i>0 && dz>1.) reflection+=vec3(.13,.16,.19)*(1.-smoothstep(2.,27.,dz))*(1.-smoothstep(2.,2.+.36*dz,abs(dx)));
+        if(i!=heroIndex && dz>1.) reflection+=vec3(.13,.16,.19)*(1.-smoothstep(2.,27.,dz))*(1.-smoothstep(2.,2.+.36*dz,abs(dx)));
       }
       c*=1.-shadow;
       c+=reflection*(1.-shadow);
@@ -197,5 +206,5 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
     surface.renderOrder = 1
     roadGroup.add(surface)
   }
-  return { roadGroup, traffic }
+  return { roadGroup, traffic, uniforms: mat.uniforms }
 }

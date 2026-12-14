@@ -1,16 +1,15 @@
-import { chromium } from 'playwright'
+import { launchGame } from './support/game.mjs'
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
-import { pathToFileURL } from 'node:url'
 import { createHash } from 'node:crypto'
 import { strict as assert } from 'node:assert'
 
 const params = new Set(process.argv.slice(2))
 const quick = params.has('--fast')
 const losing = params.has('--lose')
-const root = 'output/playwright/' + (quick ? 'fast-' : 'live-') + (losing ? 'loss' : 'race')
+const root = process.env.LIVEN_OUT || 'output/v2/' + (quick ? 'fast-' : 'live-') + (losing ? 'loss' : 'race')
 await mkdir(root, { recursive: true })
 const executable = process.env.LIVEN_BROWSER || 'chrome'
-const browser = await chromium.launch({ channel: executable, headless: true })
+const {browser,url,close} = await launchGame()
 const errors = []
 const screenshots = []
 try {
@@ -31,14 +30,14 @@ try {
       phase,
       { timeout: 20000 },
     )
-  const url = new URL(process.env.LIVEN_URL || pathToFileURL('dist/index.html').href)
+
   url.search = new URLSearchParams({
     check: 'pilot',
     pace: losing ? '.87' : '1',
     rate: quick ? '8' : '1',
   }).toString()
   const sha256 = createHash('sha256')
-    .update(await readFile('dist/index.html'))
+    .update(await readFile((process.env.LIVEN_DIST||'dist')+'/index.html'))
     .digest('hex')
   const capture = async (name) => {
     const stats = await data()
@@ -51,7 +50,7 @@ try {
       name,
       stats.t.toFixed(2),
       stats.s.toFixed(0) + 'm',
-      stats.rank + '/4',
+      stats.rank + '/'+(stats.opponents.length+1),
       stats.fps.toFixed(1) + ' fps',
       stats.width + 'x' + stats.height,
       'Q' + stats.quality,
@@ -137,7 +136,7 @@ try {
   await at(999, 'viaduct')
   await at(track.ENTRY - 39, 'portal')
   await at(track.ENTRY + 63, 'tunnel')
-  await press('c')
+  assert.equal(screenshots.at(-1).camera,'cabin')
   await at(track.EXIT - 39, 'exit-glass')
   await at(track.EXIT + 8, 'out-glass')
   if (!quick) {
@@ -188,10 +187,10 @@ try {
   await writeFile(root + '/drive.json', JSON.stringify(report, null, 2))
   assert.equal(stats.lap, 3)
   assert.equal(stats.phase, 'finish')
-  assert.equal(stats.record, Math.min(...stats.times))
+  assert.equal(stats.record, Math.min(...stats.times.filter((_,i)=>stats.valid[i])))
   assert.equal(stats.rank === 1, !losing)
   assert.equal(stats.rank, losing ? 4 : 1)
-  assert.ok(result.includes(losing ? '4-е место из 4' : 'ПОБЕДА'))
+  assert.ok(result.toLowerCase().includes(losing ? '4-е место из 4' : 'победа'))
   if (!quick) {
     await page.setViewportSize({ width: 640, height: 320 })
     await page.waitForTimeout(180)
@@ -214,14 +213,17 @@ try {
   await page.reload()
   await state('menu')
   assert.equal((await data()).record, stats.record)
-  await page.getByRole('button', { name: 'На время', exact: true }).click()
-  await press('Enter')
+  await page.click('#modes a[href*="/events/"]')
+  await page.click('[data-event=trial]')
+  await page.click('#go')
+  await state('countdown')
+  assert.equal((await data()).record,null,'ring records are independent of time trials')
   await state('racing')
-  await page.waitForFunction(() => JSON.parse(document.getElementById('telemetry').textContent).ghost)
+  await page.waitForFunction(() => JSON.parse(document.getElementById('telemetry').textContent).ghost,null,{timeout:155000})
   await capture('ghost')
   assert.equal((await data()).opponents.length, 0)
   assert.ok(screenshots.at(-1).ghost)
-  await at(97, 'chasing')
+  await at(track.LENGTH+97, 'chasing')
   assert.ok(await page.locator('#split').isVisible())
   report.trial = { split: await page.locator('#split').innerText(), saved: (await data()).record }
   if (quick) {
@@ -230,8 +232,9 @@ try {
     const solo = await data()
     assert.equal(solo.lap, 3)
     assert.equal(solo.opponents.length, 0)
-    assert.equal(await page.locator('#rows .row').count(), 3)
-    assert.equal(solo.record, Math.min(stats.record, ...solo.times))
+    assert.equal(await page.locator('#lapRows tr').count(), 3)
+    assert.equal(await page.locator('#rows .row').count(), 0)
+    assert.equal(solo.record, Math.min(...solo.times.filter((_,i)=>solo.valid[i])))
     report.trial.finished = solo.times
     await page.keyboard.press('Enter')
     await state('racing')
@@ -244,5 +247,5 @@ try {
   console.error(errors.slice(0, 3))
   throw e
 } finally {
-  await browser.close()
+  await close()
 }

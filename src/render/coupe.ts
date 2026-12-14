@@ -1,8 +1,9 @@
+import type { Appearance } from '../simulation/entry'
 import * as T from 'three'
 import { clamp, mix, smooth, TAU, wrap } from '../math'
-import { type Car, type Pose, TYRE, WHEELBASE } from '../physics/vehicle'
+import type { Car, Pose } from '../physics/vehicle'
 import { elevation, grade, LENGTH, road, roof } from '../simulation/track'
-import { cars, type CarId } from '../physics/cars'
+import { cars, TYRE, WHEELBASE, type CarId } from '../physics/cars'
 import { interior } from './interior'
 import { Batch, V, rgb, type Vec } from './geometry'
 import { Lights } from './glow'
@@ -126,7 +127,7 @@ const canopyZ = (z: number) =>
     ],
     z,
   )
-function cabin(z: number, u: number) {
+function coupeRoof(z: number, u: number) {
   const w = mixLine(
     [
       [-1.06, 0.771],
@@ -140,34 +141,122 @@ function cabin(z: number, u: number) {
   )
   return V(u * w, canopyZ(z) - (0.039 + 0.037 * smooth(0.7, 1, Math.abs(u))) * u * u, z)
 }
-function windowSide(z: number, t: number, k: number) {
-  const upper = cabin(z, k),
-    lower = top(z, 0.891 * k)
-  lower.y -= 0.023
-  if (lower.y > upper.y) lower.y = upper.y - 0.003
-  return upper.lerp(lower, t).add(V(k * 0.026 * Math.sin(t * Math.PI), 0, 0))
+// The hatch has its own roof, sill, glass and hatch opening. These are sampled
+// along the longitudinal station rather than raising finished boot vertices.
+export function hatchRoof(z: number, u: number) {
+  const height = mixLine(
+    [
+      [-1.06, 0.833],
+      [-0.84, 1.038],
+      [-0.42, 1.371],
+      [-0.218, 1.491],
+      [0.046, 1.545],
+      [0.62, 1.568],
+      [1.109, 1.553],
+      [1.368, 1.515],
+      [1.635, 1.417],
+      [1.896, 1.225],
+      [2.09, 1.053],
+      [2.184, 0.949],
+    ],
+    z,
+  )
+  const half = mixLine(
+    [
+      [-1.06, 0.772],
+      [-0.3, 0.684],
+      [0.24, 0.695],
+      [1.12, 0.717],
+      [1.59, 0.702],
+      [2.184, 0.742],
+    ],
+    z,
+  )
+  return V(u * half, height - (0.043 + 0.029 * smooth(0.68, 1, Math.abs(u))) * u * u, z)
+}
+const compactEnd = 2.184
+function tailgate(b: Batch) {
+  const spoiler = (u: number, v: number) => {
+    const p = hatchRoof(1.251 + 0.206 * v, u)
+    p.z += 0.184 * v
+    p.y += 0.009 + 0.082 * v - 0.016 * Math.abs(u)
+    return p
+  }
+  b.panel(38, 9, (u, v) => spoiler((u * 2 - 1) * 0.986, v), INK, 1)
+  b.tube(
+    panelLine(46, (u) => spoiler((u * 2 - 1) * 0.987, 1)),
+    0.019,
+    INK,
+    1,
+    8,
+  )
+  for (const k of [-1, 1]) {
+    b.panel(7, 3, (u, v) => spoiler(k * 0.98, u).lerp(hatchRoof(1.251 + 0.36 * u, k * 0.973), v), INK, 1)
+    b.tube(
+      panelLine(27, (t) => hatchRoof(1.454 + 0.657 * t, k * 0.979).add(V(k * 0.012, 0.01, 0.016))),
+      0.036,
+      INK,
+      1,
+      9,
+    )
+    b.tube(
+      panelLine(24, (t) => hatchRoof(1.593 + 0.434 * t, k * 0.983).add(V(k * 0.015, 0.036, 0.038))),
+      0.014,
+      RED,
+      6,
+      8,
+    )
+    b.rod([k * 0.816, 0.183, -0.785], [k * 0.816, 0.183, 0.779], 0.03, INK, 1)
+  }
+  b.tube(
+    panelLine(18, (u) => spoiler((u * 2 - 1) * 0.42, 1).add(V(0, -0.014, 0.02))),
+    0.013,
+    RED,
+    6,
+    7,
+  )
+  const glassLine = (t: number) => hatchRoof(2.124 - t * 0.154, t * 0.554).add(V(0, 0.016, 0.029))
+  b.tube(panelLine(14, glassLine), 0.013, INK, 1)
+  b.tube(
+    panelLine(19, (u) => hatchRoof(1.983 - 0.025 * u, 0.282 + 0.55 * u).add(V(0, 0.021, 0.04))),
+    0.009,
+    INK,
+    1,
+  )
 }
 function panelLine(n: number, fn: (u: number) => Vec) {
   return Array.from({ length: n + 1 }, (_, i) => fn(i / n))
 }
-function skin(b: Batch, glazing: Batch, detailed: boolean) {
+function skin(b: Batch, glazing: Batch, detailed: boolean, compact: boolean) {
+  const cabin = compact ? hatchRoof : coupeRoof
+  const endZ = compact ? compactEnd : 1.81
+  const opening = compact ? 2.136 : 1.736
+  const rearGlass = compact ? 1.332 : 0.531
+  const pillar = (t: number) => (compact ? mix(1.012, 1.473, t) : mix(0.565, 1.123, t))
+  function windowSide(z: number, t: number, k: number) {
+    const upper = cabin(z, k),
+      lower = top(z, 0.891 * k)
+    lower.y -= 0.023
+    if (lower.y > upper.y) lower.y = upper.y - 0.003
+    return upper.lerp(lower, t).add(V(k * 0.026 * Math.sin(t * Math.PI), 0, 0))
+  }
   const m = detailed ? 1 : 0.52,
     zDiv = Math.round(140 * m)
   // Leave actual openings in the deck. In v1 both closures went through
   // the occupants and made even perfectly transparent glass look opaque.
   for (const [a, c] of [
     [FRONT, -1.024],
-    [1.736, BACK],
+    [opening, BACK],
   ]) {
     b.panel(Math.round(52 * m), Math.round(42 * m), (u, v) => top(mix(a, c, v), u * 2 - 1), 0xffffff)
   }
   for (const k of [-1, 1]) {
-    b.panel(14, 64, (u, v) => top(mix(-1.024, 1.736, v), k * mix(0.825, 1, u)), 0xffffff)
+    b.panel(14, 64, (u, v) => top(mix(-1.024, opening, v), k * mix(0.825, 1, u)), 0xffffff)
     b.panel(
       7,
       44,
       (u, v) => {
-        const z = mix(-1.056, 1.784, v)
+        const z = mix(-1.056, endZ - 0.026, v)
         return top(z, k * 0.826).lerp(windowSide(z, 1, k), u)
       },
       0x1c2024,
@@ -228,8 +317,8 @@ function skin(b: Batch, glazing: Batch, detailed: boolean) {
     )
     b.rod([0.934 * k, 0.144, -0.96], [0.977 * k, 0.144, 0.944], 0.029, 0x566572, 3)
     const fin = (z: number, y: number) => sideAt(z, y, k).add(V(0.011 * k, 0, 0))
-    b.quad(fin(0.39, 0.248), fin(0.868, 0.225), fin(0.851, 0.606), fin(0.788, 0.55), INK, 1)
-    b.tube([fin(0.4, 0.255), fin(0.792, 0.479), fin(0.863, 0.6)], 0.012, 0x3c4851, 3)
+    if (!compact) b.quad(fin(0.39, 0.248), fin(0.868, 0.225), fin(0.851, 0.606), fin(0.788, 0.55), INK, 1)
+    if (!compact) b.tube([fin(0.4, 0.255), fin(0.792, 0.479), fin(0.863, 0.6)], 0.012, 0x3c4851, 3)
     if (detailed) {
       b.tube(
         [
@@ -265,14 +354,15 @@ function skin(b: Batch, glazing: Batch, detailed: boolean) {
         INK,
         1,
       )
-      for (let j = 0; j < 3; j++) {
-        b.tube(
-          panelLine(6, (t) => fin(-1.021 + j * 0.061 - 0.074 * t, 0.718 - 0.175 * t)),
-          0.016,
-          INK,
-          1,
-        )
-      }
+      if (!compact)
+        for (let j = 0; j < 3; j++) {
+          b.tube(
+            panelLine(6, (t) => fin(-1.021 + j * 0.061 - 0.074 * t, 0.718 - 0.175 * t)),
+            0.016,
+            INK,
+            1,
+          )
+        }
       b.tube(
         panelLine(31, (t) => top(mix(1.62, 2.23, t), k * (0.742 - 0.05 * t)).add(V(0, 0.002, 0))),
         0.003,
@@ -284,8 +374,8 @@ function skin(b: Batch, glazing: Batch, detailed: boolean) {
   b.box(0, 0.165, 0, 1.61, 0.117, 4.21, INK, 1)
   for (const [min, max, style] of [
     [-1.06, -0.303, 2],
-    [-0.303, 0.531, 0],
-    [0.531, 1.807, 2],
+    [-0.303, rearGlass, 0],
+    [rearGlass, endZ - 0.003, 2],
   ]) {
     const piece = style === 2 ? glazing : b
     piece.panel(38, 24, (u, v) => cabin(mix(min, max, v), u * 2 - 1), INK, style)
@@ -304,7 +394,7 @@ function skin(b: Batch, glazing: Batch, detailed: boolean) {
         21,
         25,
         (u, v) => {
-          const z = end ? mix(mix(0.565, 1.123, v), 1.81, u) : mix(-1.06, mix(-0.286, -0.938, v), u)
+          const z = end ? mix(pillar(v), endZ, u) : mix(-1.06, mix(-0.286, -0.938, v), u)
           const p = windowSide(z, v, k)
           p.x += k * 0.011 * Math.sin(Math.PI * u)
           return p
@@ -313,7 +403,7 @@ function skin(b: Batch, glazing: Batch, detailed: boolean) {
       )
     }
     for (const y of [0, 0.905])
-      b.panel(52, 5, (u, v) => windowSide(mix(-1.06, 1.81, u), y + v * (y ? 0.095 : 0.061), k), 0xffffff)
+      b.panel(52, 5, (u, v) => windowSide(mix(-1.06, endZ, u), y + v * (y ? 0.095 : 0.061), k), 0xffffff)
     b.tube(
       panelLine(41, (t) => windowSide(mix(-0.97, 1.27, t), 0.948, k).add(V(k * 0.007, 0, 0))),
       0.006,
@@ -322,7 +412,7 @@ function skin(b: Batch, glazing: Batch, detailed: boolean) {
     )
     const glass = (u: number, v: number) => {
       const start = mix(-0.301, -0.94, v),
-        end = mix(0.574, 1.135, v)
+        end = pillar(v) + 0.011
       const z = mix(start, end, u)
       const p = windowSide(z, mix(0.05, 0.912, v), k)
       p.x += 0.013 * k
@@ -355,13 +445,13 @@ function skin(b: Batch, glazing: Batch, detailed: boolean) {
       1,
     )
     b.tube(
-      panelLine(18, (t) => glass(mix(0.868, 0.731, t), t)),
+      panelLine(18, (t) => glass(compact ? mix(0.65, 0.57, t) : mix(0.868, 0.731, t), t)),
       0.021,
       INK,
       1,
     )
     b.tube(
-      panelLine(38, (t) => cabin(mix(0.519, 1.715, t), k).add(V(0, 0.004, 0))),
+      panelLine(38, (t) => cabin(mix(rearGlass - 0.012, endZ - 0.095, t), k).add(V(0, 0.004, 0))),
       0.032,
       0xffffff,
       0,
@@ -388,6 +478,11 @@ function skin(b: Batch, glazing: Batch, detailed: boolean) {
       1,
     )
     b.rod([k * 0.971, 0.991, -0.731], [k * 1.186, 0.991, -0.693], 0.016, 0xffffff, 0, 6)
+  }
+  if (compact) {
+    b.rod([0, 1.558, 0.933], [0, 1.607, 1.073], 0.034, INK, 1, 7, 0.008)
+    tailgate(b)
+    return
   }
   b.rod([0, 1.359, 0.372], [0, 1.447, 0.537], 0.044, INK, 1, 6, 0.009)
   // Ducktail and carbon trailing edge.
@@ -429,7 +524,7 @@ function skin(b: Batch, glazing: Batch, detailed: boolean) {
   )
 }
 
-function rear(b: Batch, detailed: boolean) {
+function rear(b: Batch, detailed: boolean, compact: boolean) {
   const outline = (u: number, y: number) => {
     const v = clamp((shoulder(BACK) - 0.032 - y) / (shoulder(BACK) - 0.032 - arch(BACK)))
     const w =
@@ -497,12 +592,13 @@ function rear(b: Batch, detailed: boolean) {
     0xff4321,
     6,
   )
-  b.tube(
-    panelLine(26, (u) => V((u * 2 - 1) * 0.327, 1.016 - 0.011 * (u * 2 - 1) ** 2, 1.672)),
-    0.009,
-    0xb10004,
-    6,
-  )
+  if (!compact)
+    b.tube(
+      panelLine(26, (u) => V((u * 2 - 1) * 0.327, 1.016 - 0.011 * (u * 2 - 1) ** 2, 1.672)),
+      0.009,
+      0xb10004,
+      6,
+    )
   for (const k of [-1, 1]) {
     const led = (x: number, y: number) => back(x * k, line(x) + y, 0.048)
     const band = (a: number, b: number, y: number) => panelLine(25, (t) => led(mix(a, b, t), y))
@@ -882,14 +978,6 @@ function wheel(detailed: boolean) {
   return { disc, tyre, spokes: b.build() }
 }
 
-export type Finish = 'lacquer' | 'satin' | 'matte'
-export type Rim = 'silver' | 'graphite' | 'bronze'
-export interface Appearance {
-  color: number
-  finish: Finish
-  rim: Rim
-}
-export const factoryLook = (color = 0xe4e9eb): Appearance => ({ color, finish: 'lacquer', rim: 'silver' })
 const wheelColors = { silver: 0xb7c3c7, graphite: 0x454d57, bronze: 0xd58a45 }
 const coats = { lacquer: 1, satin: 0.58, matte: 0.21 }
 export const bodyLift = (s: number) => {
@@ -907,28 +995,15 @@ function hatch(g: T.BufferGeometry) {
     const x = a.getX(i),
       y = a.getY(i),
       z = a.getZ(i)
-    const top = smooth(0.858, 1.069, y),
-      aft = smooth(0.19, 1.55, z)
-    const lid = smooth(1.653, 2.083, z) * smooth(0.918, 1.072, y)
-    let depth = (z * 2.49) / 2.66
-    depth -= 0.212 * smooth(1.66, 2.36, z)
-    depth += 0.12 * smooth(-1.64, -2.3, z)
-    const cap = (0.14 + 0.223 * aft) * top + 0.084 * lid
-    a.setXYZ(i, x * 0.922, y * 0.973 + cap, depth + top * aft * 0.222 * (1 - smooth(1.052, 1.702, z)))
+    let depth = (z * cars.briz.wheelbase) / WHEELBASE
+    depth -= 0.156 * smooth(1.719, 2.36, z)
+    depth += 0.089 * smooth(-1.719, -2.3, z)
+    const archLower = 0.042 * smooth(0.59, 0.31, Math.abs(Math.abs(z) - AXLE)) * smooth(0.98, 0.717, y)
+    a.setXYZ(i, x * 0.922, y * 0.973 - archLower, depth)
   }
   g.computeVertexNormals()
   g.computeBoundingSphere()
   return g
-}
-function compactExtras(b: Batch) {
-  b.box(0, 1.474, 1.033, 1.318, 0.034, 0.234, INK, 1)
-  for (const k of [-1, 1]) {
-    b.rod([k * 0.563, 1.439, 0.987], [k * 0.553, 1.482, 1.045], 0.033, INK, 1)
-    b.rod([k * 0.67, 0.884, 1.76], [k * 0.579, 1.402, 1.064], 0.048, INK, 1, 8)
-    b.rod([k * 0.679, 0.89, 1.768], [k * 0.613, 1.281, 1.247], 0.019, RED, 6, 8)
-    b.rod([k * 0.789, 0.212, -0.785], [k * 0.789, 0.212, 0.779], 0.029, INK, 1)
-  }
-  b.rod([0, 0.937, 1.696], [0.394, 1.061, 1.59], 0.013, INK, 1)
 }
 function composites(b: Batch, splitStyles: Set<number>) {
   const g = b.build(),
@@ -954,12 +1029,11 @@ export function coupeModels(common: Common, env: T.Texture, mirror?: T.Texture) 
   function coachwork(id: CarId, high: boolean) {
     const b = new Batch(),
       glass = new Batch()
-    skin(b, glass, high)
-    rear(b, high)
+    skin(b, glass, high, id === 'briz')
+    rear(b, high, id === 'briz')
     front(b)
     const windows = glass.build(),
       hood = bonnet()
-    if (id === 'briz') compactExtras(b)
     const { g: chassis, optics } = composites(b, new Set([5, 6, 7, 9, 10]))
     if (id === 'briz') {
       hatch(chassis)

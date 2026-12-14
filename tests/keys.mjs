@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { launchGame } from './support/game.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { strict as assert } from 'node:assert'
@@ -137,7 +137,7 @@ export async function play(
 async function main() {
   const out = process.env.LIVEN_OUT || 'output/v2/keyboard'
   await mkdir(out, { recursive: true })
-  const browser = await chromium.launch({ channel: process.env.LIVEN_BROWSER || 'chrome' })
+  const {browser,url,close} = await launchGame()
   const errors = []
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
@@ -145,7 +145,7 @@ async function main() {
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text().slice(0, 500))
     })
-    const url = new URL(process.env.LIVEN_URL || pathToFileURL('dist/index.html').href)
+
     url.search = '?check=manual'
     await page.goto(url.href)
     await page.waitForSelector('#telemetry', { state: 'attached' })
@@ -187,7 +187,7 @@ async function main() {
     assert.ok(summary.end >= 1700 && summary.bridge.keys > 0 && summary.hairpin.keys > 0)
     assert.ok(!samples.at(-1).invalid && summary.bridge.wall < 0.18 && summary.hairpin.wall < 0.18)
   } finally {
-    await browser.close()
+    await close()
   }
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await main()

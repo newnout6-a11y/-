@@ -1,15 +1,21 @@
 {
   "name": "liven-north-port",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit",
-    "build": "npm run check && vite build",
+    "build": "npm run check && vite build && node tools/bundle-server.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "tsx --test tests/*.test.ts",
+    "server": "tsx server/main.ts",
+    "start": "node dist/server/main.mjs",
+    "play": "node dist/server/main.mjs --open",
+    "play:lan": "node dist/server/main.mjs --lan --open",
     "test:browser": "node tests/browser.mjs",
     "test:boot": "node tests/boot.mjs",
     "test:optics": "node tests/optics.mjs",
@@ -21,16 +27,17 @@
     "@dimforge/rapier2d-compat": "0.21.0",
     "@fontsource-variable/golos-text": "5.3.1",
     "@fontsource-variable/roboto-condensed": "5.3.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "ws": "8.23.2"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
     "@types/three": "0.187.0",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2",
     "playwright": "1.66.0",
-    "rollup": "4.70.2",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "vite": "8.4.2",
-    "vite-plugin-singlefile": "2.3.4"
+    "vite": "8.4.2"
   }
 }

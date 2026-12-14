@@ -4,6 +4,7 @@ import { BENDS, BRIDGE, ENTRY, EXIT, HALF, HAIRPIN, LENGTH, road } from '../simu
 import { at, Batch, texture, V, type Vec } from './geometry'
 import { frequency, portMaterial, type Common } from './atmosphere'
 import { landmarks } from './landmarks'
+import { dockCourse } from './start'
 import { Lights } from './glow'
 
 const steel = 0x263945,
@@ -250,17 +251,27 @@ function tunnel(b: Batch, lights: Lights) {
   }
 }
 
+export function brakingBoards(b: Batch, bend: (typeof BENDS)[number]) {
+  const outside = -Math.sign(bend.k)
+  const hairpin = bend.start === HAIRPIN
+  // At the tunnel exit either A-pillar can occlude the outside marker.
+  // Pair the boards here, keeping the posts on the concrete barriers.
+  for (const distance of hairpin ? [150, 100, 50] : [100, 50]) {
+    const s = bend.start - distance
+    if (road(s).k !== 0 && distance > 50) continue
+    for (const side of hairpin ? [-1, 1] : [outside]) {
+      b.local(s, (HALF + 0.36) * side)
+      b.box(0, 1.51, -0.112, 0.106, 1.32, 0.106, steel)
+      sign(b, 0, 2.34, 0, hairpin ? 2.24 : 1.87, hairpin ? 1.51 : 1.26, 4 - distance / 50)
+    }
+  }
+}
+
 function chevrons(b: Batch, lights: Lights) {
   for (const bend of BENDS) {
     const side = -Math.sign(bend.k)
     const hairpin = bend.start === HAIRPIN
-    for (const distance of hairpin ? [150, 100, 50] : [100, 50]) {
-      const s = bend.start - distance
-      if (road(s).k !== 0 && distance > 50) continue
-      b.local(s, 7.87 * side)
-      b.box(0, 1.4, 0, 0.09, 1.7, 0.09, steel)
-      sign(b, 0, 2.34, 0, 1.87, 1.26, distance === 150 ? 1 : distance === 100 ? 2 : 3)
-    }
+    brakingBoards(b, bend)
     const last = hairpin ? bend.end + 66 : bend.end
     for (let s = bend.start + 4; s < last; s += hairpin ? 12 : 20) {
       b.frame(at(s, 8.98 * side), road(s).h + side * 0.87)
@@ -685,9 +696,12 @@ export function harbour(common: Common) {
   add(fence)
   const glows = lights.build(common),
     features = landmarks(common, material)
-  group.add(glows, features.root)
+  const sprint = dockCourse(material)
+  sprint.visible = false
+  group.add(glows, features.root, sprint)
   return {
     group,
+    sprint,
     glows,
     lightSize(h: number) {
       glows.material.uniforms.viewportH.value = h

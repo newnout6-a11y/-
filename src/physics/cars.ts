@@ -37,6 +37,8 @@ export const cars = {
     torque: [0.76, 0.88, 1, 1, 0.97, 0.92, 0.88, 0.83, 0.71],
   },
 } as const
+export const WHEELBASE = cars.volna.wheelbase
+export const TYRE = cars.volna.tyre
 export type CarId = keyof typeof cars
 export type Steering = {
   profile: 'standard' | 'sport'

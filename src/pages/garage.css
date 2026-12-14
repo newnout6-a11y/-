@@ -1,0 +1,418 @@
+.port-page[data-page='garage'] #app {
+  height: 100dvh;
+  position: relative;
+  background: #0d1722;
+  overflow: hidden;
+}
+.service {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+#garage-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  outline-offset: -3px;
+}
+#garage-canvas:active {
+  cursor: grabbing;
+}
+.service:not(.inside)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, #030b14c4 0%, #030b1470 22%, transparent 46%, transparent 75%, #040b15b8 100%),
+    linear-gradient(90deg, transparent 62%, #04102078 88%);
+}
+#bayLoading {
+  position: absolute;
+  top: 49%;
+  left: 11vw;
+  font-size: 1.4em;
+  width: 40%;
+}
+.service-heading {
+  position: absolute;
+  top: calc(var(--head-h) + 4.3vh);
+  left: var(--edge);
+  pointer-events: none;
+  text-shadow: 0 2px 12px #0008;
+}
+.model-title {
+  display: flex;
+  gap: 1.36em;
+  align-items: center;
+}
+.model-title .display {
+  font-size: clamp(50px, 5.43vw, 110px);
+  margin: 0.15em 0 0.23em;
+}
+#carBody {
+  font-size: 1.1em;
+  color: #d0e0eb;
+}
+.car-data {
+  display: flex;
+  align-items: center;
+  gap: 1.62em;
+}
+.car-data div:not(:last-child) {
+  border-right: 1px solid #ffffff52;
+  padding-right: 1.62em;
+}
+.car-data .tiny {
+  color: #d5e3eb;
+  font-size: 0.72em;
+  letter-spacing: 0.09em;
+}
+.car-data b {
+  display: block;
+  font-size: 1.72em;
+  letter-spacing: -0.021em;
+  margin-top: 0.05em;
+  line-height: 1.2;
+}
+.car-data small {
+  font-size: 0.64em;
+  font-weight: 500;
+}
+.tuning {
+  position: absolute;
+  right: var(--edge);
+  width: clamp(285px, 23.5vw, 488px);
+  top: calc(50% + var(--head-h) * 0.5);
+  transform: translateY(-50%);
+  max-height: calc(100dvh - var(--head-h) - 6vh);
+  padding: clamp(18px, 1.86vw, 40px);
+  border: 1px solid #effbff38;
+  background: linear-gradient(144deg, #192e40f5, #09141ff2);
+  border-radius: 16px;
+  box-shadow: 0 21px 60px #03081066;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+.model-list,
+.tabs {
+  display: flex;
+  align-items: center;
+}
+.model-list {
+  padding: 0.2em;
+  background: #050f19b8;
+  border: 1px solid var(--hair);
+  border-radius: 2.5em;
+}
+.model-list button {
+  flex: 1;
+  color: var(--hint);
+  height: 2.75em;
+  border-radius: 2.5em;
+  font-weight: 680;
+}
+.model-list button[aria-pressed='true'] {
+  color: #f8fcff;
+  background: linear-gradient(to bottom, #496070, #2f4355);
+  box-shadow:
+    0 1px 1px #172632,
+    inset 0 1px #ffffff27;
+}
+.tabs {
+  gap: 1.36em;
+  border-bottom: 1px solid var(--hair);
+  margin: 1.16em 0 0.96em;
+}
+.tabs button {
+  padding: 0.74em 0;
+  font-size: 1em;
+  color: #98acb9;
+  text-align: left;
+  position: relative;
+}
+.tabs button[aria-pressed='true'] {
+  color: white;
+}
+.tabs button[aria-pressed='true']::after {
+  position: absolute;
+  content: '';
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  transform: skewX(-19deg);
+  background: var(--accent);
+}
+.tune-block {
+  display: grid;
+  gap: 0.87em;
+  margin-bottom: 1.73em;
+  font-size: 0.95em;
+}
+.color-title,
+.tune-block label,
+.balance-key,
+.slider span {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.32em;
+  align-items: center;
+}
+.tune-block label {
+  color: #d6e5ef;
+}
+.color-title strong,
+.slider output {
+  font-size: 0.95em;
+  font-weight: 500;
+  color: #c3d5e0;
+}
+#colors {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.57em;
+  margin: 0 0.25em 0.41em;
+}
+#colors .chip {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  flex: 1;
+  max-width: 2.78em;
+  border-radius: 50%;
+  background: linear-gradient(153deg, #ffffff5c, transparent 40%, #0004 99%), var(--paint);
+  box-shadow: inset 0 0 0 1px #ffffff42;
+  color: white;
+  font-weight: 700;
+  line-height: 1;
+}
+#colors .chip[aria-pressed='true'] {
+  outline: 2px solid #f1faff;
+  outline-offset: 3px;
+}
+#colors .chip:hover:not(:disabled) {
+  transform: scale(1.12);
+}
+#colors .chip:disabled {
+  filter: saturate(0.5) brightness(0.76);
+  text-shadow: 0 1px 3px black;
+}
+.tune-block .custom-select {
+  width: 56%;
+  padding: 0.55em 0.54em;
+  font-size: 0.96em;
+  background: #172b3a;
+}
+.tune-block .slider {
+  flex-direction: column;
+  align-items: stretch;
+}
+.slider input {
+  margin: 0;
+  width: 100%;
+}
+.balance-key {
+  font-size: 0.82em;
+  color: var(--hint);
+  margin-top: -0.6em;
+}
+.tuning .action,
+.tuning .quiet {
+  width: 100%;
+}
+.tuning .quiet {
+  margin-top: 1.2em;
+  font-size: 0.93em;
+}
+.unlock {
+  color: #ff9e6d !important;
+  text-align: left;
+  font-size: 0.91em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42em;
+  justify-self: start;
+}
+.view-tools {
+  position: absolute;
+  left: var(--edge);
+  bottom: 4.6vh;
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
+}
+.views {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.25em;
+  background: #05131eca;
+  border-radius: 3em;
+  border: 1px solid var(--hair);
+  backdrop-filter: blur(12px);
+}
+.views button {
+  display: inline-flex;
+  gap: 0.42em;
+  justify-content: center;
+  align-items: center;
+  padding: 0 1em;
+  height: 2.73em;
+  border-radius: 3em;
+  font-size: 0.93em;
+}
+.views button:hover,
+.views button[aria-pressed='true'] {
+  background-color: #3b5365;
+}
+.views #enterCabin {
+  background: #dcecf6;
+  color: #0c1c2a;
+  font-weight: 670;
+}
+.view-tools > span {
+  font-size: 0.84em;
+  color: #cbdde9;
+}
+#leaveCabin {
+  position: absolute;
+  right: var(--edge);
+  top: calc(var(--head-h) + 3vh);
+  background: #152538d4;
+  color: #fff;
+  border: 1px solid var(--hair);
+  font-size: 0.85em;
+}
+.service.inside :is(.tuning, .service-heading, .view-tools) {
+  display: none;
+}
+@media (max-width: 1160px) {
+  .view-tools > span {
+    display: none;
+  }
+  .tuning {
+    width: 27vw;
+    min-width: 265px;
+  }
+  .car-data {
+    font-size: 13px;
+    gap: 1.14em;
+  }
+  .car-data div:not(:last-child) {
+    padding-right: 1.14em;
+  }
+}
+@media (max-height: 600px) and (min-aspect-ratio: 1/1) {
+  .service-heading {
+    top: calc(var(--head-h) + 2.35vh);
+  }
+  .service-heading .kicker {
+    font-size: 9px;
+  }
+  .model-title .display {
+    font-size: clamp(26px, 4.4vw, 42px);
+  }
+  #carBody {
+    font-size: 0.92em;
+  }
+  .car-data {
+    font-size: 10px;
+  }
+  .tuning {
+    font-size: 11.5px;
+    padding: 11px 14px;
+    right: 2.6vw;
+    width: 28vw;
+    min-width: 204px;
+    max-height: calc(100dvh - var(--head-h) - 2.94vh);
+    border-radius: 12px;
+  }
+  .model-list button,
+  .views button {
+    height: 2.36em;
+  }
+  .tabs {
+    margin: 0.25em 0 0.59em;
+  }
+  .tune-block {
+    gap: 0.55em;
+    margin-bottom: 0.81em;
+  }
+  .tune-block .custom-select {
+    padding: 0.43em 0.22em;
+  }
+  .tuning .quiet {
+    margin-top: 0.66em;
+  }
+  .view-tools {
+    bottom: 2.65vh;
+    font-size: 12px;
+  }
+  .tuning .action {
+    padding-inline: 0.8em;
+  }
+  #tuneMode {
+    font-size: 9px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .port-page[data-page='garage'] #app {
+    height: auto;
+    overflow: auto;
+  }
+  .service {
+    position: relative;
+    padding-bottom: 1em;
+  }
+  #garage-canvas {
+    height: 55dvh;
+    min-height: 342px;
+  }
+  .service-heading {
+    top: 2.3vh;
+  }
+  .model-title .display {
+    font-size: 32px;
+  }
+  .car-data {
+    font-size: 10px;
+  }
+  #bayLoading {
+    width: 75%;
+    top: 23vh;
+  }
+  .tuning {
+    width: auto;
+    max-height: none;
+    transform: none;
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+    margin: 0 var(--edge);
+    padding: 1.4em;
+  }
+  .view-tools {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: auto;
+    top: max(47dvh, 292px);
+    font-size: 11px;
+  }
+  .service:not(.inside)::before {
+    bottom: auto;
+    height: 55dvh;
+  }
+  .views button {
+    padding: 0 0.86em;
+  }
+  #leaveCabin {
+    top: 2em;
+  }
+}

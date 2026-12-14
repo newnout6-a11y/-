@@ -1,0 +1,262 @@
+@import '@fontsource-variable/golos-text';
+@import '@fontsource-variable/roboto-condensed';
+
+.port-page {
+  --ice: #f1f7fb;
+  --hint: #afc2cf;
+  --accent: #ff7036;
+  --hair: #bef0ff32;
+  --cond: 'Roboto Condensed Variable', Arial, sans-serif;
+  --edge: max(clamp(22px, 4.3vw, 95px), env(safe-area-inset-left));
+  --head-h: clamp(66px, 9.2vh, 108px);
+  font:
+    500 clamp(14px, 1.05vw, 20px)/1.42 'Golos Text Variable',
+    Arial,
+    sans-serif;
+  background: #0a131d;
+  color: var(--ice);
+  color-scheme: dark;
+  min-height: 100dvh;
+  margin: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.port-page *,
+.port-page *::after,
+.port-page *::before {
+  box-sizing: border-box;
+}
+.port-page :is(p, h1, h2, h3, figure) {
+  margin: 0;
+}
+.port-page :is(button, input, select) {
+  font: inherit;
+  color: inherit;
+}
+.port-page button,
+.port-page a {
+  cursor: pointer;
+  touch-action: manipulation;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    color 0.18s,
+    background-color 0.18s;
+}
+.port-page button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.port-page button:disabled {
+  cursor: default;
+}
+.port-page input {
+  accent-color: var(--accent);
+}
+.port-page [hidden] {
+  display: none !important;
+}
+.port-page :focus-visible {
+  outline: 2px solid #ffc59f;
+  outline-offset: 4px;
+}
+.port-page svg {
+  width: 1.35em;
+  height: 1.35em;
+  display: block;
+  flex: none;
+}
+.port-page #app {
+  min-height: 100dvh;
+  background: linear-gradient(110deg, #0b1825, #142433 74%, #0a1721);
+  isolation: isolate;
+}
+.port-top {
+  position: relative;
+  z-index: 4;
+  height: var(--head-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--edge);
+  border-bottom: 1px solid var(--hair);
+  background: linear-gradient(to bottom, #07111bbc, #07111b45);
+  font-size: clamp(13px, 1.04vw, 21px);
+}
+.port-logo,
+.port-back,
+.port-top nav,
+.port-top nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.68em;
+}
+.port-logo svg {
+  color: var(--accent);
+  width: 2.37em;
+  height: auto;
+}
+.port-logo img {
+  height: 1.34em;
+  width: auto;
+}
+.port-top nav {
+  gap: clamp(20px, 3.4vw, 70px);
+  height: 100%;
+  margin-left: -3.4vw;
+}
+.port-top nav a {
+  height: 100%;
+  position: relative;
+  color: #bacbd8;
+  white-space: nowrap;
+}
+.port-top nav a[aria-current],
+.port-top nav a:hover {
+  color: white;
+}
+.port-top nav a[aria-current]::after {
+  position: absolute;
+  content: '';
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--accent);
+  transform: skewX(-20deg);
+}
+.port-back {
+  color: #dce8f2;
+  font-size: 0.94em;
+}
+.port-back:hover,
+.port-page .quiet:hover {
+  color: #ffab7a;
+}
+.port-page .kicker,
+.port-page .tiny {
+  display: flex;
+  gap: 0.92em;
+  align-items: center;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--hint);
+  font-size: clamp(10px, 0.76vw, 15px);
+  font-weight: 650;
+}
+.port-page .kicker::before {
+  content: '';
+  width: 2.85em;
+  height: 0.28em;
+  background: var(--accent);
+  transform: skewX(-25deg);
+}
+.port-page .display {
+  font:
+    900 clamp(48px, 6.1vw, 124px)/0.96 'Golos Text Variable',
+    sans-serif;
+  text-transform: uppercase;
+  transform: skew(-10deg);
+  letter-spacing: -0.062em;
+  margin: 0.25em 0 0.34em -0.015em;
+  max-width: 100%;
+}
+.port-page .action,
+.port-page .quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.72em;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.port-page .action {
+  min-height: 3.38em;
+  padding: 0.25em 1.86em;
+  background: var(--accent);
+  color: #111a20;
+  border-radius: 50px;
+  letter-spacing: -0.025em;
+}
+.port-page .action:is(:hover, :focus-visible) {
+  background: #ff9056;
+}
+.port-page .action:disabled {
+  opacity: 0.55;
+}
+.port-page .quiet {
+  color: #d7e3eb;
+}
+.port-page .dim {
+  color: var(--hint);
+}
+.port-page .digits {
+  font-family: var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+.port-page .save-error {
+  position: fixed;
+  bottom: 3vh;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #712610;
+  color: #fff;
+  padding: 1em 1.5em;
+  z-index: 9;
+  border-radius: 4px;
+}
+.port-page .custom-select,
+.port-page .field {
+  padding: 0.64em 0.9em;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: #162838cc;
+  min-width: 0;
+}
+.port-page .custom-select option {
+  background-color: #112333;
+}
+@media (max-height: 570px) {
+  .port-page {
+    --head-h: 50px;
+    --edge: 3.2vw;
+    font-size: 13px;
+  }
+  .port-top {
+    font-size: 12px;
+  }
+  .port-page .display {
+    font-size: clamp(36px, 6vw, 58px);
+  }
+  .port-page .action {
+    min-height: 2.94em;
+  }
+}
+@media (max-width: 850px) {
+  .port-top nav {
+    gap: 3vw;
+    margin-left: 0;
+  }
+  .port-back span {
+    display: none;
+  }
+}
+@media (max-width: 610px) {
+  .port-page {
+    --head-h: 62px;
+    --edge: 4.3vw;
+  }
+  .port-logo img {
+    display: none;
+  }
+  .port-top nav {
+    gap: 3.3vw;
+    font-size: clamp(11px, 3vw, 14px);
+  }
+  .port-back {
+    display: none;
+  }
+  .port-page .display {
+    font-size: clamp(40px, 10vw, 64px);
+  }
+}

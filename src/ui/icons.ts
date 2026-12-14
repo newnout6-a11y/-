@@ -1,4 +1,8 @@
 const icons: Record<string, string> = {
+  garage: '<path d="M2 20V7l10-5 10 5v13M6 20V10h12v10M6 14h12M6 18h12"/>',
+  online:
+    '<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
   sound: '<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/>',
   muted: '<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/>',
   settings:

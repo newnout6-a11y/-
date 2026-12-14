@@ -1,11 +1,10 @@
 import R from '@dimforge/rapier2d-compat'
-import { cars, engineForce, stock, type Setup } from './cars'
+import { cars, engineForce, stock, WHEELBASE, type Setup } from './cars'
 import { angle, clamp, damp, mix, smooth, square } from '../math'
 import { grade, grip, HALF, LENGTH, locate, road, water, type Placement } from '../simulation/track'
 
 export const DT = 1 / 120
-export const WHEELBASE = cars.volna.wheelbase
-export const TYRE = cars.volna.tyre
+export { WHEELBASE, TYRE } from './cars'
 export interface Controls {
   gas: number
   brake: number

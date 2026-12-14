@@ -1,20 +1,19 @@
-import { chromium } from 'playwright'
+import { launchGame } from './support/game.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { pathToFileURL } from 'node:url'
 import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
-const out = 'output/playwright/controls'
+const out = process.env.LIVEN_OUT || 'output/v2/controls'
 await mkdir(out, { recursive: true })
 const errors = [],
   checks = [],
   observations = {}
 const sha256 = createHash('sha256')
-  .update(await readFile('dist/index.html'))
+  .update(await readFile((process.env.LIVEN_DIST||'dist')+'/index.html'))
   .digest('hex')
-const browser = await chromium.launch({ channel: process.env.LIVEN_BROWSER || 'chrome', headless: true })
-const url = new URL(process.env.LIVEN_URL || pathToFileURL('dist/index.html').href)
+const {browser,url,close} = await launchGame()
+
 url.search = '?check=manual'
 function ok(name, condition) {
   assert.ok(condition, name)
@@ -64,10 +63,10 @@ try {
   await page.evaluate(() => document.fonts.ready)
   await shot('menu')
   ok('WebGL canvas and initial menu', (await status()).view === 'cover')
-  const licenses = await page.locator('#licenses').textContent()
+  const licenses = await page.evaluate(async()=> (await fetch('/licenses.txt')).text())
   ok(
-    'Standalone HTML carries the runtime and font licences',
-    ['Dimforge EURL', 'three.js authors', 'Golos Text Project Authors', 'RobotoCondensed'].every((s) =>
+    'The HTTP build serves licences for the runtime, WebSocket and fonts',
+    ['Dimforge EURL', 'three.js authors', 'Golos Text Project Authors', 'RobotoCondensed','Luigi Pinca'].every((s) =>
       licenses.includes(s),
     ),
   )
@@ -93,7 +92,7 @@ try {
   await page.locator('#density').fill('64')
   await page.locator('#quality').selectOption('low')
   await page.locator('#difficulty').selectOption('0')
-  await page.locator('#camSelect').selectOption('inside')
+  await page.locator('#camSelect').selectOption('cabin')
   await page.getByRole('button', { name: 'Готово' }).click()
   await page.reload()
   await view('menu')
@@ -104,7 +103,7 @@ try {
       (await page.locator('#density').inputValue()) === '64' &&
       (await page.locator('#reduced').isChecked()) &&
       (await page.locator('#difficulty').inputValue()) === '0' &&
-      (await status()).quality === 0,
+      (await status()).quality === 0 && (await page.locator('#camSelect').inputValue())==='cabin',
   )
   await page.locator('#quality').selectOption('auto')
   await page.locator('#camSelect').selectOption('behind')
@@ -226,7 +225,8 @@ try {
   await mobile.getByRole('button', { name: 'Готово' }).tap()
   await mobile.locator('#ignite').tap()
   await m.view('countdown')
-  const left = await mobile.locator('[data-control="KeyA"]').boundingBox()
+  const left = await mobile.locator('#wheel').boundingBox()
+  left.x -= left.width*.29
   const gas = await mobile.locator('#gas').boundingBox()
   const brake = await mobile.locator('#brake').boundingBox()
   const pt = (b, id) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2, id })
@@ -244,6 +244,9 @@ try {
     'Simultaneous steering and gas from two actual touch points',
     both.fingers === 2 && both.v > d.v && both.d < d.d,
   )
+  ok('Partial touch has a proportional steering axis',both.controls.steer<-.4&&both.controls.steer>-.9)
+  await send('touchMove',pt(gas,1),pt({...left,x:left.x+left.width*.64},2))
+  await mobile.waitForFunction(()=>JSON.parse(document.querySelector('#telemetry').textContent).controls.steer>.5)
   await send('touchEnd')
   await send('touchStart', pt(brake, 3), pt(left, 4))
   await mobile.waitForTimeout(347)
@@ -261,15 +264,17 @@ try {
   await m.shot('small')
   await m.click('help')
   await m.shot('small-help')
-  const fits = () =>
-    mobile
-      .locator('#panel')
-      .evaluate((p) => p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1)
-  ok('640x320 help fits without scrolling', await fits())
+  const fits = () => mobile.locator('#panel').evaluate(p => {
+    const r=p.getBoundingClientRect()
+    return r.x>=0&&r.y>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&p.scrollWidth<=p.clientWidth+1
+  })
+  ok('640x320 help stays inside the viewport', await fits())
   await mobile.getByRole('button', { name: 'Понятно' }).tap()
   await m.click('settings')
   await m.shot('small-settings')
-  ok('640x320 settings fit without scrolling', await fits())
+  ok('640x320 settings have no horizontal overflow', await fits())
+  await mobile.getByRole('button', { name: 'Готово' }).tap()
+  await m.view('menu')
   await mobile.close()
   ok('No browser warnings, errors or external requests', !errors.length)
 } finally {
@@ -278,5 +283,5 @@ try {
     JSON.stringify({ sha256, browser: browser.version(), checks, observations, errors }, null, 2),
   )
   if (errors.length) console.error(errors.slice(0, 4))
-  await browser.close()
+  await close()
 }

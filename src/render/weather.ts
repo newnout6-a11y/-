@@ -4,7 +4,7 @@ import { inTunnel, LENGTH, elevation } from '../simulation/track'
 import type { Race } from '../simulation/race'
 import { type Common, shared } from './atmosphere'
 
-export function rainfall(common: Common) {
+export function rainfall(common: Common, yard = false) {
   const rand = randomStream(3827)
   const count = 5100
   const data: number[] = [],
@@ -40,7 +40,7 @@ export function rainfall(common: Common) {
         float sun=beams(world);
         alpha=(.022+.093*end.y*end.y+.15*sun)*(.62+end.x*.38);
         alpha*=smoothstep(.95,3.2,distanceToEye)*(1.-smoothstep(15.,28.,distanceToEye));
-        alpha*=1.-roofAt(world);
+        alpha*=${yard ? 'smoothstep(10.12,10.8,world.z)*1.8' : '1.-roofAt(world)'};
         alpha*=smoothstep(-.1,.4,world.y-uFocus.y);
         color=mix(vec3(.62,.82,1.),vec3(1.,.77,.51),sun*.26);
         vec3 delta=(wind-uHead*uSpeed)*(.0085+.010*end.y);
@@ -66,7 +66,7 @@ export class Spray {
   private age = new Float32Array(capacity).fill(2)
   private lifetime = new Float32Array(capacity)
   private mist = new Float32Array(capacity * 3)
-  private emission = [0, 0, 0, 0]
+  private emission: number[] = []
   private index = 0
   private rand = randomStream(234)
   wake = 0
@@ -111,10 +111,10 @@ export class Spray {
     const rand = this.rand
     let close = 0
     for (const c of r.cars) {
-      if (inTunnel(c.s) || c.speed < 4) continue
+      if (inTunnel(c.s) || c.speed < 4 || r.standings[c.id].dnf) continue
       const gap = short(r.me.s, c.s, LENGTH)
       if (Math.abs(gap) > 89) continue
-      if (c.id && gap > 1.5 && gap < 25) {
+      if (c !== r.me && gap > 1.5 && gap < 25) {
         const dx = Math.abs(c.on.d - r.me.on.d)
         close = Math.max(
           close,
@@ -123,8 +123,9 @@ export class Spray {
       }
       const sin = Math.sin(c.h),
         cos = Math.cos(c.h)
+      this.emission[c.id] ??= 0
       this.emission[c.id] +=
-        dt * (0.55 + 0.23 * quality) * clamp(c.speed / 32) * (0.23 + c.wet * 1.07) * (c.id === 0 ? 552 : 908)
+        dt * (0.55 + 0.23 * quality) * clamp(c.speed / 32) * (0.23 + c.wet * 1.07) * (c === r.me ? 552 : 908)
       while (this.emission[c.id] >= 1) {
         this.emission[c.id]--
         const sign = rand() > 0.5 ? 1 : -1

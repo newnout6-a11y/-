@@ -1,3 +1,4 @@
+import { MAX_CARS } from './simulation/entry'
 import { clamp, randomStream } from './math'
 import { inTunnel, bridgeJoint } from './simulation/track'
 import type { Race } from './simulation/race'
@@ -84,7 +85,7 @@ function system(c: AudioContext) {
   const white = c.createBuffer(1, c.sampleRate * 3, c.sampleRate)
   const raw = white.getChannelData(0)
   for (let i = 0; i < raw.length; i++) raw[i] = rand() * 2 - 1
-  const engines = [0, 1, 2, 3].map(() => motor(c, mix))
+  const engines = Array.from({ length: MAX_CARS }, () => motor(c, mix))
   const wet = noise(c, white, mix, 3260, 0.89),
     wind = noise(c, white, mix, 941, 0.74)
   const grit = noise(c, white, mix, 174, 0.8),
@@ -178,15 +179,16 @@ export class Sound {
     const indoor = race && inTunnel(me.s)
     const load = race ? me.throttle : menu ? drag : 0.54
     const rpm = done ? 1240 : race ? me.rpm : starting
-    n.engines[0](
+    n.engines[r.player](
       rpm + Math.sin(t * 46) * 11,
       load,
       (0.157 + 0.18 * load) * (cabin ? 0.79 : hood ? 1.12 : 1) * motorOn * (me.shift > 0.002 ? 0.43 : 1),
       0,
     )
-    for (let i = 1; i < 4; i++) {
+    for (let i = 0; i < n.engines.length; i++) {
+      if (i === r.player) continue
       const car = r.cars[i]
-      if (!car || menu || done) {
+      if (!car || menu || done || r.standings[i].dnf || r.standings[i].finish !== null) {
         n.engines[i](980, 0, 0, 0)
         continue
       }

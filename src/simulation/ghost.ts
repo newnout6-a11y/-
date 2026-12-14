@@ -1,5 +1,6 @@
 import { angle, clamp, mix } from '../math'
-import { TYRE, type Pose } from '../physics/vehicle'
+import type { Pose } from '../physics/vehicle'
+import { TYRE } from '../physics/cars'
 import { LENGTH } from './track'
 
 // Time, world position, heading and unwrapped arc length. Frames are recorded
@@ -42,7 +43,7 @@ export function ghostTimeAt(g: Ghost, distance: number): number | null {
   return mix(a[0], b[0], (distance - a[4]) / (b[4] - a[4]))
 }
 
-export function replay(g: Ghost, t: number): Pose | null {
+export function replay(g: Ghost, t: number, radius: number = TYRE): Pose | null {
   if (t > g.time || t < 0 || g.frames.length < 2) return null
   let i = 0,
     j = g.frames.length - 1
@@ -60,7 +61,7 @@ export function replay(g: Ghost, t: number): Pose | null {
     y: mix(a[2], b[2], f),
     h: a[3] + angle(b[3] - a[3]) * f,
     s,
-    spin: s / TYRE,
+    spin: s / radius,
     pitch: 0,
     roll: 0,
   }

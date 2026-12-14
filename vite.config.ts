@@ -1,32 +1,30 @@
 import { defineConfig } from 'vite'
-import { viteSingleFile } from 'vite-plugin-singlefile'
 import { readFileSync } from 'node:fs'
 
-// Ship all licence notices with the game, even when only the standalone
-// HTML is copied out of the archive. A plain-text data block stays inert.
-const notices = ['third-party-three', 'rapier', 'golos-text', 'roboto-condensed']
+// Each entry works on a direct HTTP request. The browser only fetches the
+// renderer and the physics WASM on pages that actually use them.
+const paths = ['', 'garage/', 'events/', 'race/', 'profile/', 'online/']
+const notices = ['third-party-three', 'rapier', 'golos-text', 'roboto-condensed', 'ws']
   .map(
     (name) => name + '\n\n' + readFileSync(new URL('./licenses/' + name + '.txt', import.meta.url), 'utf8'),
   )
   .join('\n\n')
-
 export default defineConfig({
-  base: './',
+  appType: 'mpa',
+  base: '/',
   plugins: [
-    viteSingleFile(),
     {
       name: 'liven-notices',
-      transformIndexHtml() {
-        return [
-          {
-            tag: 'script',
-            attrs: { type: 'text/plain', id: 'licenses' },
-            children: notices,
-            injectTo: 'body' as const,
-          },
-        ]
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: notices })
       },
     },
   ],
-  build: { target: 'es2022', reportCompressedSize: true },
+  build: {
+    target: 'es2022',
+    reportCompressedSize: true,
+    // The physics compatibility package contains the full WASM payload.
+    chunkSizeWarningLimit: 2800,
+    rolldownOptions: { input: paths.map((path) => path + 'index.html') },
+  },
 })

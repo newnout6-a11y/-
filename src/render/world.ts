@@ -10,6 +10,9 @@ import type { Race } from '../simulation/race'
 import { elevation, LENGTH, roof } from '../simulation/track'
 import { wrap } from '../math'
 import { V } from './geometry'
+import type { Entry } from '../simulation/entry'
+import type { CarId } from '../physics/cars'
+type Vehicle = ReturnType<ReturnType<typeof coupeModels>>
 import { rainfall, Spray } from './weather'
 import { Optics } from './optics'
 
@@ -29,8 +32,34 @@ export class World {
   mirrorUpdates = 0
   private lastRear = -1
   garage = coupeModels(this.common, this.cube.texture, this.rear.texture)
-  vehicles = [0xf3f4f0, 0x2864ad, 0xf29121, 0xb31426].map((color, i) => this.garage(color, i === 0, false, i))
-  ghost = this.garage(0x45defa, false, true)
+  vehicles: Vehicle[] = []
+  private lineup?: Entry[]
+  private pool = new Map<string, Vehicle>()
+  private shadows = new Map<CarId, Vehicle>()
+  ghost!: Vehicle
+  private assemble(race: Race) {
+    this.lineup = race.entries
+    for (const v of this.vehicles) this.scene.remove(v.root)
+    for (const t of this.surface.traffic) t.w = -1
+    this.vehicles = race.entries.map((entry, i) => {
+      const own = i === race.player
+      const type = entry.setup.car
+      const id = type + '-' + i + '-' + own
+      if (!this.pool.has(id)) this.pool.set(id, this.garage(entry.look.color, own, false, i, type))
+      const v = this.pool.get(id)!
+      v.change(entry.look)
+      this.scene.add(v.root)
+      return v
+    })
+    if (this.ghost) this.scene.remove(this.ghost.root)
+    const kind = race.me.setup.car
+    if (!this.shadows.has(kind)) this.shadows.set(kind, this.garage(0x45defa, false, true, 0, kind))
+    this.ghost = this.shadows.get(kind)!
+    this.scene.add(this.ghost.root)
+    this.surface.uniforms.heroIndex.value = race.player
+    this.city.sprint.visible = this.surface.uniforms.sprint.value = race.mode === 'sprint'
+    this.rebuild = true
+  }
   spray = new Spray(this.common)
   rain = rainfall(this.common)
   optics = new Optics(this.common)
@@ -58,15 +87,7 @@ export class World {
       powerPreference: 'high-performance',
     }))
     r.info.autoReset = false
-    this.scene.add(
-      sky(this.common),
-      this.city.group,
-      this.surface.roadGroup,
-      this.ghost.root,
-      ...this.vehicles.map((v) => v.root),
-      this.rain,
-      this.spray.root,
-    )
+    this.scene.add(sky(this.common), this.city.group, this.surface.roadGroup, this.rain, this.spray.root)
     this.resize()
   }
   resize() {
@@ -84,13 +105,18 @@ export class World {
   }
 
   draw(race: Race, alpha: number, dt: number) {
+    if (this.lineup !== race.entries) this.assemble(race)
+    const self = race.player
     this.time += dt
     this.frame++
     const r = this.renderer
     r.info.reset()
     const camera = this.rig.camera
-    const cars = race.cars.map((c) => interpolate(c.prev, c, race.phase === 'finish' ? 1 : alpha))
-    const p = cars[0]
+    const cars = race.cars.map((c) => {
+      const pose = interpolate(c.prev, c, race.phase === 'finish' ? 1 : alpha)
+      return race.visual?.(c.id, pose) ?? pose
+    })
+    const p = cars[self]
     this.rig.update(race, p, dt, this.time, this.aspect)
     const u = this.common
     u.uTime.value = this.time
@@ -116,19 +142,25 @@ export class World {
     }
     this.vehicles.forEach((v, i) => {
       const traffic = this.surface.traffic[i]
-      const show = !!cars[i] && (i === 0 || this.rig.hero < 0.58)
+      const show =
+        i === self ||
+        (this.rig.hero < 0.58 &&
+          !race.standings[i].dnf &&
+          (!race.network || race.standings[i].finish === null))
       if (!show) {
         traffic.w = -1
         return
       }
       const pose = cars[i]
       const brake = race.cars[i].braking || race.phase !== 'racing'
-      v.update(pose, race.cars[i], brake, i === 0 && this.rig.cockpit)
+      v.update(pose, race.cars[i], brake, i === self && this.rig.cockpit)
       v.root.visible = true
       traffic.set(pose.x, -pose.y, pose.h, brake ? 1.22 : 0.52)
     })
     const g =
-      race.best && race.mode === 'trial' && race.phase === 'racing' ? replay(race.best, race.lapTime) : null
+      race.best && race.mode === 'trial' && race.phase === 'racing'
+        ? replay(race.best, race.lapTime, race.me.spec.tyre)
+        : null
     if (g && Math.hypot(g.x - p.x, g.y - p.y) > 2.4) {
       this.ghost.root.visible = true
       this.ghost.update(g, undefined, false)
@@ -160,10 +192,10 @@ export class World {
       rear.position.set(p.x - x * 0.62, elevation(p.s) + 1.222, -p.y + z * 0.62)
       rear.lookAt(p.x - x * 28, elevation(p.s - 28) + 0.16, -p.y + z * 28)
       this.lightSize(this.rear.height)
-      this.vehicles[0].root.visible = false
+      this.vehicles[self].root.visible = false
       r.setRenderTarget(this.rear)
       r.render(this.scene, rear)
-      this.vehicles[0].root.visible = true
+      this.vehicles[self].root.visible = true
       this.lastRear = this.time
       this.mirrorUpdates++
     }
@@ -175,7 +207,7 @@ export class World {
     r.setRenderTarget(this.optics.main)
     r.render(this.scene, camera)
     const view = this.rig.hero > 0.34 ? 'cover' : this.rig.cockpit ? 'glass' : 'chase'
-    const inside = this.vehicles[0].inside
+    const inside = this.vehicles[self].inside
     this.optics.windshield(this.rig.cabin && inside ? inside.root : null, camera)
     this.optics.render(r, race, view, this.spray.wake, dt)
     // Render the driver's actual interior with its world transformation after

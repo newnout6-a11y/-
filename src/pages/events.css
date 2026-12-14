@@ -1,0 +1,299 @@
+.port-page[data-page='events'] #app {
+  background: radial-gradient(ellipse at 58% 55%, #244453, #0b1a27 68%);
+}
+.event-stage {
+  display: grid;
+  grid-template-columns: 27fr 44fr 19fr;
+  gap: 2vw;
+  align-items: center;
+  min-height: calc(100dvh - var(--head-h));
+  padding: 0 var(--edge);
+  position: relative;
+  overflow: hidden;
+}
+.event-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-size: 4vw 4vw;
+  background-image:
+    linear-gradient(#7edbff0a 1px, transparent 1px), linear-gradient(90deg, #7edbff0a 1px, transparent 1px);
+}
+.event-pick {
+  padding: 3vh 0;
+  position: relative;
+  z-index: 1;
+}
+.event-pick .display {
+  margin-bottom: 0.55em;
+}
+.event-list {
+  border-top: 1px solid var(--hair);
+}
+.event-list button {
+  width: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  font-size: clamp(15px, 1.43vw, 30px);
+  letter-spacing: -0.04em;
+  height: clamp(58px, 8.37vh, 110px);
+  text-align: left;
+  border-bottom: 1px solid var(--hair);
+  padding: 0 0.85em 0 0.46em;
+  color: #bccee0;
+}
+.event-list button .digits {
+  color: #7496ab;
+  font-size: 0.85em;
+}
+.event-list button svg {
+  margin-left: auto;
+  width: 1.28em;
+  opacity: 0;
+}
+.event-list button[aria-pressed='true'] svg {
+  opacity: 1;
+}
+.event-list button[aria-pressed='true']::before {
+  content: '';
+  height: 56%;
+  width: 0.21em;
+  background: var(--accent);
+  transform: skew(-7deg);
+  position: absolute;
+  left: -0.42em;
+}
+.event-list button[aria-pressed='true'] {
+  font-weight: 720;
+  color: white;
+  background: linear-gradient(100deg, #c9eaff1a, transparent);
+}
+.event-list button[aria-pressed='true'] :is(svg, .digits) {
+  color: var(--accent);
+}
+.event-list button:hover {
+  color: white;
+}
+.event-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  margin-top: 4.3vh;
+}
+.event-bottom .current-car svg {
+  color: var(--hint);
+}
+.event-chart {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  isolation: isolate;
+}
+#mapBox {
+  position: absolute;
+  inset: 9% -4% 2%;
+  display: grid;
+  place-items: center;
+  z-index: -1;
+}
+.event-chart .chart {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+}
+.event-chart .chart-base {
+  opacity: 0.89;
+  mask-image: radial-gradient(ellipse 63% 66%, black 46%, transparent);
+}
+.event-chart text {
+  font: 650 20px var(--cond);
+  letter-spacing: 0.08em;
+  fill: #c8ddea;
+  paint-order: stroke;
+  stroke: #122434;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.event-chart .point {
+  font-weight: 850;
+  fill: #fff;
+}
+.event-chart .split-label {
+  font-weight: 750;
+  fill: #ffa471;
+}
+.event-chart figcaption {
+  position: absolute;
+  top: 4vh;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.6em;
+}
+.event-chart figcaption b {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.85em;
+}
+.conditions {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  font-size: 0.86em;
+  color: #c4d8e3;
+}
+.event-detail {
+  padding-left: 1.3vw;
+}
+#eventStats {
+  margin: 0;
+}
+#eventStats div {
+  border-bottom: 1px solid var(--hair);
+  padding: 2.63vh 0;
+}
+#eventStats dd {
+  font-size: clamp(32px, 3.17vw, 68px);
+  font-weight: 680;
+  margin: 0.13em 0 0;
+  letter-spacing: -0.032em;
+  white-space: nowrap;
+  line-height: 1.19;
+}
+#eventStats div:last-child dd {
+  color: #ff9c62;
+}
+#routeInfo {
+  color: var(--hint);
+  font-size: 1em;
+  line-height: 1.55;
+  margin-top: 2.82vh;
+  min-height: 5em;
+}
+@media (max-width: 1120px) {
+  .event-stage {
+    grid-template-columns: 29fr 43fr 20fr;
+  }
+  .event-bottom .action {
+    padding: 0 1.23em;
+  }
+  .event-bottom .current-car {
+    gap: 0.55em;
+  }
+  .event-list button {
+    gap: 0.61em;
+  }
+  .event-chart figcaption {
+    font-size: 0.93em;
+  }
+  .event-detail {
+    padding-left: 0;
+  }
+}
+@media (max-height: 580px) and (min-aspect-ratio: 1/1) {
+  .event-stage {
+    grid-template-columns: 30fr 42fr 22fr;
+    gap: 1.5vw;
+  }
+  .event-pick .display {
+    margin: 0.16em 0 0.24em;
+  }
+  .event-pick {
+    padding: 1.2vh 0;
+  }
+  .event-list button {
+    height: 10.25vh;
+    font-size: clamp(12px, 1.72vw, 17px);
+    padding-right: 0.32em;
+  }
+  #eventStats div {
+    padding: 1.9vh 0;
+  }
+  #eventStats dd {
+    font-size: clamp(21px, 3.12vw, 34px);
+  }
+  #routeInfo {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .event-bottom {
+    font-size: 12px;
+    margin-top: 3vh;
+    gap: 4px;
+  }
+  .event-chart figcaption {
+    font-size: 11px;
+    gap: 5px;
+    top: 2.35vh;
+  }
+  .event-detail .tiny {
+    font-size: 9px;
+  }
+  #mapBox {
+    inset: 11% 0 1%;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .event-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    overflow: visible;
+    gap: 0;
+  }
+  .event-pick {
+    padding-bottom: 1.3em;
+  }
+  .event-pick .display {
+    margin: 0.2em 0 0.4em;
+  }
+  .event-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.2em;
+  }
+  .event-list button {
+    height: 3.4em;
+    font-size: clamp(13px, 3.2vw, 21px);
+  }
+  .event-list button svg {
+    display: none;
+  }
+  .event-bottom {
+    margin-top: 1.3em;
+  }
+  .event-chart {
+    height: 44dvh;
+  }
+  .event-chart figcaption {
+    top: 0;
+  }
+  #eventStats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.6em;
+  }
+  #eventStats dd {
+    font-size: clamp(20px, 5vw, 32px);
+  }
+  #eventStats dt {
+    font-size: 9px;
+    letter-spacing: 0.07em;
+  }
+  #routeInfo {
+    min-height: 3.8em;
+    margin: 1em 0;
+  }
+}

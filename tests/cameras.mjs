@@ -1,15 +1,14 @@
-import { chromium } from 'playwright'
-import { pathToFileURL } from 'node:url'
+import { launchGame } from './support/game.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const out = process.env.LIVEN_OUT || 'output/v2/cameras'
 await mkdir(out, { recursive: true })
-const browser = await chromium.launch({ channel: process.env.LIVEN_BROWSER || 'chrome' })
+const {browser,url,close} = await launchGame()
 const errors = [],
   shots = {}
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
-  const url = new URL(process.env.LIVEN_URL || pathToFileURL('dist/index.html').href)
+
   url.search = '?check=manual'
   page.on('pageerror', (e) => {
     errors.push(e.message)
@@ -101,5 +100,5 @@ try {
   await writeFile(out + '/state.json', JSON.stringify({ shots, errors }, null, 2))
   assert.deepEqual(errors, [])
 } finally {
-  await browser.close()
+  await close()
 }

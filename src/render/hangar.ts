@@ -6,6 +6,7 @@ import { Lights } from './glow'
 import { attrs, shared, vertex, type Common } from './atmosphere'
 
 export const HANGAR_S = 2108
+const rustColor = 0x8a533c
 const iron = 0x34404a,
   black = 0x15212b,
   stripe = 0xf76429,
@@ -86,6 +87,20 @@ function hangarMaterial(common: Common) {
        c=mix(c,sky,.31)+grain*.036+noise.x*.05;
        c*=.72+.28*seam;
        c+=vec3(.15,.18,.18)*edge;
+       if(uHero>1.5){
+          vec2 d=abs(p.xz)/vec2(1.03,2.24);
+          float nearCar=1.-smoothstep(0.65,1.78,max(d.x,d.y));
+          vec2 w=abs(p.xz)-vec2(.852,1.309);
+          float tyre=1.-smoothstep(.073,.381,length(w*vec2(1.1,.8)));
+          c+=vec3(.082,.119,.132)*exp(-.043*dot(p.xz,p.xz));
+          vec3 ray=reflect(-e,n);
+          vec2 lamp=p.xz+ray.xz*(4.44/max(.01,ray.y));
+          float halo=abs(length(lamp)-4.+noise.y*.75);
+          c+=vec3(.12,.2,.23)*exp(-halo*2.44)*edge;
+          c+=vec3(.09,.041,.02)*smoothstep(2.9,8.,p.z);
+          c*=1.-.72*nearCar;
+          c*=1.-.86*tyre;
+       }
      }
      gl_FragColor=vec4(haze(c,p),1.);
     }`,
@@ -187,6 +202,33 @@ export function hangar(common: Common, detailed = false) {
     }
   }
   if (detailed) {
+    // Mark the lift without putting any markings beneath the tyres.
+    for (const k of [-1, 1]) {
+      b.box(k * 1.69, -0.008, 0, 0.055, 0.009, 6.42, 0xd18c55)
+      for (const h of [-1, 1]) {
+        b.box(k * 1.39, -0.008, h * 3.177, 0.66, 0.009, 0.074, stripe)
+        for (let j = 0; j < 6; j++) {
+          const x = k * (1.97 + j * 0.198)
+          b.bar(V(x, -0.005, h * 3.121), V(x + 0.217, -0.005, h * 2.594), 0.059, 0x989680)
+        }
+      }
+    }
+    // Open door. This yard is outside the garage, well beyond the orbit limit.
+    b.box(0, -0.18, 51, 156, 0.312, 82, 0x384f5b, 6)
+    for (const x of [-19, -8, 3, 14, 25]) {
+      b.box(x, 1.32, 27, 10.72, 2.65, 3.21, x === 3 ? 0xb95e30 : 0x33465b, 2)
+      if (x !== -8) b.box(x, 4.01, 27, 10.72, 2.65, 3.21, x === -19 ? 0xab4928 : 0x48586c, 2)
+      b.rod([x, 0, 32], [x, 13.2, 32], 0.12, steel)
+      b.box(x, 13.1, 31.54, 1.82, 0.22, 1.22, white, 1)
+      light.add(V(x, 13.07, 30.7), 0xffb157, 12, 1.27)
+    }
+    for (const x of [-6, 5, 15]) {
+      b.rod([x, 0, 45], [x, 23, 45], 0.53, iron)
+      b.rod([x - 4, 0, 45], [x, 18, 45], 0.39, rustColor)
+      b.rod([x, 22.95, 45], [x + 14, 18, 45], 0.124, iron)
+      b.box(x, 18, 45, 31, 0.982, 0.71, rustColor)
+      b.box(x, 23.55, 45, 0.555, 0.7, 0.69, 0xea410e, 5)
+    }
     for (const k of [-1, 1]) {
       for (let i = 0; i < 5; i++) {
         const x = k * (9.11 + i * 1.235)

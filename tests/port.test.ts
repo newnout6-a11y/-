@@ -1,11 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { BRIDGE, ENTRY, EXIT, HALF, HAIRPIN, LENGTH, bridgeJoint, water, grip } from '../src/simulation/track'
+import { BENDS, BRIDGE, ENTRY, EXIT, HALF, HAIRPIN, LENGTH, bridgeJoint, water, grip } from '../src/simulation/track'
 import { dockPosition, HANGAR_S, hangar } from '../src/render/hangar'
 import { landmarks } from '../src/render/landmarks'
-import { at, V } from '../src/render/geometry'
+import { at, Batch, V } from '../src/render/geometry'
+import { brakingBoards } from '../src/render/harbour'
 import { commonUniforms } from '../src/render/atmosphere'
+
+test('the hairpin has a readable pair of distance boards on each braking line', () => {
+  const batch = new Batch()
+  brakingBoards(batch, BENDS.find(b => b.start === HAIRPIN)!)
+  const mesh = batch.build()
+  const style = mesh.getAttribute('style')
+  const pos = mesh.getAttribute('position')
+  for (const [distance, row] of [[150, 12], [100, 13], [50, 14]]) {
+    const corners: T.Vector3[] = []
+    for (let i = 0; i < style.count; i++)
+      if (style.getX(i) === row) corners.push(V().fromBufferAttribute(pos, i))
+    assert.equal(corners.length, 8)
+    for (const side of [-1, 1]) {
+      const centre = at(HAIRPIN - distance, side * (HALF + 0.36), 2.34)
+      const face = corners.filter(p => p.distanceTo(centre) < 1.5)
+      assert.equal(face.length, 4)
+      assert.ok(face[0].distanceTo(face[1]) >= 2)
+      assert.ok(face[0].distanceTo(face[3]) >= 1.4)
+      assert.ok(new T.Box3().setFromPoints(face).getCenter(V()).distanceTo(centre) < 0.001)
+    }
+  }
+})
 
 test('bridge thumps follow seams on successive laps and stop at the end of the bridge', () => {
   for (const offset of [0, LENGTH, -LENGTH]) {

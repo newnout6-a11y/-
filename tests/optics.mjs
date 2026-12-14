@@ -1,17 +1,16 @@
-import { chromium } from 'playwright'
+import { launchGame } from './support/game.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
-const out = 'output/playwright/optics'
+const out = process.env.LIVEN_OUT || 'output/v2/optics'
 await mkdir(out, { recursive: true })
-const url = new URL(process.env.LIVEN_URL || pathToFileURL('dist/index.html').href)
-url.search = '?check=manual'
+
 const sha256 = createHash('sha256')
-  .update(await readFile('dist/index.html'))
+  .update(await readFile((process.env.LIVEN_DIST||'dist')+'/index.html'))
   .digest('hex')
-const browser = await chromium.launch({ channel: process.env.LIVEN_BROWSER || 'chrome', headless: true })
+const {browser,url,close} = await launchGame()
+url.search = '?check=manual'
 const errors = []
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
@@ -136,5 +135,5 @@ try {
   assert.ok(second.shared && second.moved > 50000 && second.waterOverMotion > 200)
   assert.deepEqual(errors, [])
 } finally {
-  await browser.close()
+  await close()
 }
