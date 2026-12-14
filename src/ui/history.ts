@@ -78,13 +78,13 @@ export function addLap(book: RecordBook, p: Progress, id: string, won: boolean, 
 }
 export function goals(stats: Pick<RecordBook, 'finishes' | 'clean' | 'wins'>) {
   return [
-    { name: 'Лайм', condition: 'Финишировать в любом заезде', count: stats.finishes, target: 1 },
+    { name: 'Citron', condition: 'Finish any event', count: stats.finishes, target: 1 },
     {
-      name: 'Бронзовые диски',
-      condition: 'Проехать два чистых круга или спринта',
+      name: 'Bronze wheels',
+      condition: 'Complete two clean laps or sprints',
       count: stats.clean,
       target: 2,
     },
-    { name: 'Матовый лак', condition: 'Выиграть гонку с соперниками', count: stats.wins, target: 1 },
+    { name: 'Matte finish', condition: 'Win a race against other drivers', count: stats.wins, target: 1 },
   ].map((g) => ({ ...g, open: g.count >= g.target }))
 }

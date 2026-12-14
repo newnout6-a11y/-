@@ -1,3 +1,5 @@
+import { preloadStudio } from '../render/studio'
+import { preloadCarModels } from '../render/coupe'
 import { Showroom } from '../render/showroom'
 import { cars, stock, type CarId } from '../physics/cars'
 import { palette, type Rim, type Finish } from '../simulation/entry'
@@ -6,16 +8,17 @@ import { icon } from '../ui/icons'
 import { raceURL } from '../ui/navigation'
 import { activate, byId, diagnostic, fmt, mount, reduced, saved, saves } from './shared'
 import './garage.css'
+import './identity.css'
 
 const settings = saves.read(reduced)
 let look = saves.look(settings.car)
 const { goals } = saves.profile()
 const option = (value: string, title: string, goal?: number) =>
-  `<option value="${value}" ${goal !== undefined && !goals[goal].open ? 'disabled' : ''}>${title}${goal !== undefined && !goals[goal].open ? ' · закрыто' : ''}</option>`
+  `<option value="${value}" ${goal !== undefined && !goals[goal].open ? 'disabled' : ''}>${title}${goal !== undefined && !goals[goal].open ? ' · locked' : ''}</option>`
 mount(`<div class="service" id="service">
- <canvas id="garage-canvas" tabindex="0" aria-label="Осмотр автомобиля. Вращение мышью и стрелками, приближение колёсиком или плюс и минус."></canvas>
- <div id="bayLoading">Открываем ангар…</div>
- <div class="service-heading"><p class="kicker">Гараж · Док № 7</p>
+ <canvas id="garage-canvas" tabindex="0" aria-label="Vehicle viewer. Drag or use the arrows to orbit. Use the wheel or plus and minus to zoom."></canvas>
+ <div id="bayLoading">Opening studio…</div>
+ <div class="service-heading"><p class="kicker">Garage · Studio 01</p>
   <div class="model-title"><h1 class="display" id="carName"></h1><span id="carBody"></span></div>
   <div id="specs" class="car-data"></div>
  </div>
@@ -25,40 +28,45 @@ mount(`<div class="service" id="service">
       .map(([id, c]) => `<button data-car="${id}">${c.name}</button>`)
       .join('')}
    </div>
-   <div class="tabs"><button data-tab="paintPanel">Кузов</button><button data-tab="tunePanel">Управление</button></div>
+   <div class="tabs"><button data-tab="paintPanel">Exterior</button><button data-tab="tunePanel">Handling</button></div>
    <div id="paintPanel" class="tune-block">
-    <div class="color-title"><span>Цвет</span><strong id="colorName"></strong></div>
+    <div class="color-title"><span>Paint</span><strong id="colorName"></strong></div>
     <div id="colors">${palette
       .map(([color, label], i) => {
         const locked = i === 6 && !goals[0].open
         return `<button class="chip" style="--paint:#${color.toString(16).padStart(6, '0')}" data-color="${color}" aria-label="${label}" title="${label}${locked ? ' · ' + goals[0].condition : ''}" ${locked ? 'disabled' : ''}>${locked ? '×' : ''}</button>`
       })
       .join('')}</div>
-    <label>Покрытие<select class="custom-select" id="coat">${option('lacquer', 'Глянец')}${option('satin', 'Сатин')}${option('matte', 'Матовый', 2)}</select></label>
-    <label>Диски<select class="custom-select" id="rim">${option('silver', 'Серебро')}${option('graphite', 'Графит')}${option('bronze', 'Бронза', 1)}</select></label>
-    <a class="unlock" href="/profile/">Условия открытия ${icon('arrow')}</a>
+    <label>Finish<select class="custom-select" id="coat">${option('lacquer', 'Gloss')}${option('satin', 'Satin')}${option('matte', 'Matte', 2)}</select></label>
+    <label>Wheels<select class="custom-select" id="rim">${option('silver', 'Silver')}${option('graphite', 'Graphite')}${option('bronze', 'Bronze', 1)}</select></label>
+    <a class="unlock" href="/profile/">View rewards ${icon('arrow')}</a>
    </div>
    <div id="tunePanel" class="tune-block" hidden>
     <p class="tiny" id="tuneMode"></p>
-    <label>Руль<select id="wheelProfile" class="custom-select">${option('standard', 'Стандарт')}${option('sport', 'Спорт')}</select></label>
-    <label class="slider"><span>Передние тормоза <output id="biasValue"></output></span><input id="bias" type="range" min="50" max="72" step="1"></label>
-    <label class="slider"><span>Баланс сцепления <output id="balanceValue"></output></span><input id="balance" type="range" min="-100" max="100" step="5"></label>
-    <div class="balance-key"><span>Задняя ось</span><span>Передняя ось</span></div>
-    <button id="resetSetup" class="unlock">Сбросить настройку</button>
+    <label>Steering<select id="wheelProfile" class="custom-select">${option('standard', 'Standard')}${option('sport', 'Sport')}</select></label>
+    <label class="slider"><span>Front brake bias <output id="biasValue"></output></span><input id="bias" type="range" min="50" max="72" step="1"></label>
+    <label class="slider"><span>Grip balance <output id="balanceValue"></output></span><input id="balance" type="range" min="-100" max="100" step="5"></label>
+    <div class="balance-key"><span>Rear</span><span>Front</span></div>
+    <button id="resetSetup" class="unlock">Reset setup</button>
    </div>
-   <a class="action" id="testDrive">Тестовый выезд ${icon('arrow')}</a>
-   <a class="quiet" href="/events/">Выбрать заезд</a>
+   <a class="action" id="testDrive">Test drive ${icon('arrow')}</a>
+   <a class="quiet" href="/events/">Select event</a>
  </aside>
  <div class="view-tools">
   <div class="views">
-    <button data-view="front">Спереди</button>
-    <button data-view="side">Сбоку</button>
-    <button data-view="rear">Сзади</button>
-    <button data-view="inside" id="enterCabin">${icon('camera')}Салон</button>
+    <button data-view="front">Front</button>
+    <button data-view="side">Side</button>
+    <button data-view="rear">Rear</button>
+    <button data-view="inside" id="enterCabin">Cockpit</button>
+    <button id="openPhoto" title="Photo mode" aria-label="Photo mode">${icon('camera')}Photo</button>
   </div>
-  <span>Вращайте и приближайте</span>
+  <span>Drag to orbit · Scroll to zoom</span>
  </div>
- <button id="leaveCabin" class="action" hidden>${icon('back')} К машине</button>
+ <div class="studio-tools" id="photoTools" hidden>
+   <button id="closePhoto">${icon('back')} Garage</button>
+   <button id="takePhoto" class="action">Save PNG</button>
+ </div>
+ <button id="leaveCabin" class="action" hidden>${icon('back')} Back to exterior</button>
 </div>`)
 const canvas = byId<HTMLCanvasElement>('garage-canvas')
 if (diagnostic) canvas.dataset.diagnostic = 'yes'
@@ -73,10 +81,10 @@ function drawControls() {
   byId('carName').textContent = c.name
   byId('carBody').textContent = c.body
   const data = [
-    ['Масса', c.mass, 'кг'],
-    ['Момент', c.peakTorque, 'Н·м'],
-    ['База', fmt(c.wheelbase), 'м'],
-    ['Тяга вперёд', Math.round(c.frontDrive * 100), '%'],
+    ['Mass', c.mass, 'kg'],
+    ['Torque', c.peakTorque, 'N·m'],
+    ['Wheelbase', fmt(c.wheelbase), 'm'],
+    ['Front torque', Math.round(c.frontDrive * 100), '%'],
   ]
   byId('specs').innerHTML = data
     .map(
@@ -86,7 +94,7 @@ function drawControls() {
     .join('')
   activate(byId('tuning'), 'data-car', settings.car)
   activate(byId('colors'), 'data-color', String(look.color))
-  byId('colorName').textContent = palette.find((p) => p[0] === look.color)?.[1] ?? 'Свой'
+  byId('colorName').textContent = palette.find((p) => p[0] === look.color)?.[1] ?? 'Custom'
   byId('tuneMode').textContent = events[settings.mode].name
   rim.value = look.rim
   coat.value = look.finish
@@ -164,11 +172,43 @@ function init() {
   for (const el of document.querySelectorAll<HTMLButtonElement>('[data-view]'))
     el.onclick = () => view(el.dataset.view as Parameters<Showroom['view']>[0])
   byId('leaveCabin').onclick = () => view('orbit')
+  const tools = byId('photoTools')
+  const saveImage = byId<HTMLButtonElement>('takePhoto')
+  function photoMode(active: boolean) {
+    document.body.classList.toggle('studio-full', active)
+    tools.hidden = !active
+    room.photoMode(active)
+    if (active) canvas.focus({ preventScroll: true })
+    else byId('openPhoto').focus({ preventScroll: true })
+  }
+  byId('openPhoto').onclick = () => photoMode(true)
+  byId('closePhoto').onclick = () => photoMode(false)
+  saveImage.onclick = async () => {
+    saveImage.disabled = true
+    try {
+      const png = await room.snapshot()
+      if (!png) {
+        saveImage.textContent = 'Try again'
+        return
+      }
+      const link = document.createElement('a')
+      link.download = 'KERBLINE-' + cars[settings.car].name.replaceAll(' ', '-') + '.png'
+      link.href = URL.createObjectURL(png)
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+      saveImage.textContent = 'Save PNG'
+    } finally {
+      saveImage.disabled = false
+    }
+  }
   canvas.addEventListener('pointerdown', () => activate(byId('service'), 'data-view', 'orbit'))
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.code === 'Escape' && room.inside) {
+      if (e.code === 'Escape' && !tools.hidden) {
+        e.stopImmediatePropagation()
+        photoMode(false)
+      } else if (e.code === 'Escape' && room.inside) {
         e.stopImmediatePropagation()
         view('orbit')
       }
@@ -177,8 +217,9 @@ function init() {
   )
 }
 try {
+  await Promise.all([preloadCarModels(), preloadStudio()])
   init()
 } catch (error) {
-  byId('bayLoading').textContent = 'Для осмотра нужен WebGL 2. Включите аппаратное ускорение браузера.'
+  byId('bayLoading').textContent = 'The studio requires WebGL 2. Enable hardware acceleration in your browser.'
   console.error(error)
 }

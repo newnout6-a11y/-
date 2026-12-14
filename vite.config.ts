@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 // Each entry works on a direct HTTP request. The browser only fetches the
 // renderer and the physics WASM on pages that actually use them.
 const paths = ['', 'garage/', 'events/', 'race/', 'profile/', 'online/']
-const notices = ['third-party-three', 'rapier', 'golos-text', 'roboto-condensed', 'ws']
+const notices = ['third-party-three', 'rapier', 'archivo', 'barlow-condensed', 'dm-mono', 'ws']
   .map(
     (name) => name + '\n\n' + readFileSync(new URL('./licenses/' + name + '.txt', import.meta.url), 'utf8'),
   )
@@ -14,7 +14,7 @@ export default defineConfig({
   base: '/',
   plugins: [
     {
-      name: 'liven-notices',
+      name: 'kerbline-notices',
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: notices })
       },

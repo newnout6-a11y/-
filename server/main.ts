@@ -59,7 +59,7 @@ try {
   if (code !== 'EADDRINUSE' || explicitPort) throw error
   if (!lan && openBrowser && (await isLivenRunning(requestedPort))) {
     const url = 'http://127.0.0.1:' + requestedPort + '/'
-    console.log('ЛИВЕНЬ 2.0 уже запущен · ' + url)
+    console.log('KERBLINE is already running · ' + url)
     openURL(url)
     process.exit(0)
   }
@@ -67,12 +67,12 @@ try {
 }
 
 const localUrl = 'http://' + (host === '0.0.0.0' ? '127.0.0.1' : host) + ':' + service.port + '/'
-console.log('ЛИВЕНЬ 2.0 · ' + localUrl)
+console.log('KERBLINE 2.0 · ' + localUrl)
 if (host === '0.0.0.0') {
   const urls = lanAddresses(service.port)
-  if (urls.length) console.log('В локальной сети · ' + urls.join('  |  '))
+  if (urls.length) console.log('Local network · ' + urls.join('  |  '))
 }
-console.log('Адрес прослушивания ' + host + ' · Для остановки нажмите Ctrl+C')
+console.log('Listening on ' + host + ' · Press Ctrl+C to stop')
 if (openBrowser) openURL(localUrl)
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.once(signal, async () => {

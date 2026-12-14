@@ -36,16 +36,16 @@ export class Instruments {
       this.sprint.lineTo(...mat(p.x, p.y))
     }
     const dial = document.getElementById('dial')!
-    for (let i = 0; i <= 40; i++) {
-      const a = ((i * 6 - 120) * Math.PI) / 180
+    // The redline is the last 12.2% of the physical 8,200 rpm scale.
+    for (let i = 0; i <= 32; i++) {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
-      const len = i % 5 === 0 ? 13 : 6
-      line.setAttribute('x1', String(121 + Math.sin(a) * (94 - len)))
-      line.setAttribute('y1', String(124 - Math.cos(a) * (94 - len)))
-      line.setAttribute('x2', String(121 + Math.sin(a) * 94))
-      line.setAttribute('y2', String(124 - Math.cos(a) * 94))
-      line.setAttribute('stroke', i > 33 ? '#ff7038' : i % 5 === 0 ? '#f2f7fc' : '#e0edfe98')
-      line.setAttribute('stroke-width', i % 5 === 0 ? '2.4' : '1.35')
+      const x = 4 + (233 * i) / 32
+      line.setAttribute('x1', String(x + 1.8))
+      line.setAttribute('y1', '1')
+      line.setAttribute('x2', String(x - 1.8))
+      line.setAttribute('y2', '15')
+      line.setAttribute('stroke', '#101317')
+      line.setAttribute('stroke-width', i % 4 === 0 ? '2.5' : '1.3')
       dial.append(line)
     }
   }
@@ -61,7 +61,7 @@ export class Instruments {
     ctx.stroke(this.path)
     if (r.mode === 'sprint') {
       ctx.lineWidth = 10
-      ctx.strokeStyle = '#ff7c38'
+      ctx.strokeStyle = '#ffd44e'
       ctx.stroke(this.sprint)
     }
     const end = road(r.course.start + r.course.length)
@@ -97,7 +97,7 @@ export class Instruments {
     ctx.strokeStyle = '#18222b'
     ctx.lineWidth = 8
     ctx.stroke()
-    ctx.fillStyle = '#ff692e'
+    ctx.fillStyle = '#ffd44e'
     ctx.fill()
     ctx.strokeStyle = '#ffe6d3'
     ctx.lineWidth = 2.5
@@ -118,7 +118,7 @@ export class Instruments {
     label.style.color = Math.abs(delta) < 0.005 ? '#fff' : delta < 0 ? '#7eefd7' : '#ff9b74'
     write(
       'split',
-      (Math.abs(delta) < 0.005 ? '±' : delta > 0 ? '+' : '−') + Math.abs(delta).toFixed(2).replace('.', ','),
+      (Math.abs(delta) < 0.005 ? '±' : delta > 0 ? '+' : '−') + Math.abs(delta).toFixed(2),
     )
   }
   update(r: Race) {
@@ -139,12 +139,12 @@ export class Instruments {
     const sprint = r.mode === 'sprint'
     get('placebox').hidden = r.cars.length <= 1
     write('gridSize', ' / ' + r.cars.length)
-    write('lapTag', sprint ? 'Ворота' : 'Круг')
+    write('lapTag', sprint ? 'Gate' : 'Lap')
     write(
       'lapLimit',
       sprint ? ' / ' + r.course.gates : r.mode === 'practice' ? ' / ∞' : ' / ' + events[r.mode].laps,
     )
-    write('currentLabel', sprint ? 'Осталось' : 'Круг')
+    write('currentLabel', sprint ? 'Remaining' : 'Lap')
     write('speed', String(Math.round(c.speed * 3.6)))
     write('gear', c.gear < 0 ? 'R' : String(c.gear))
     const rev = document.getElementById('rev')!
@@ -154,7 +154,7 @@ export class Instruments {
     write('timer', clock(r.progress.finish ?? r.time))
     write(
       'lapClock',
-      sprint ? Math.max(0, Math.ceil(r.course.start + r.course.length - c.s)) + ' м' : clock(r.lapTime),
+      sprint ? Math.max(0, Math.ceil(r.course.start + r.course.length - c.s)) + ' m' : clock(r.lapTime),
     )
     write(
       'lap',
@@ -163,7 +163,7 @@ export class Instruments {
       ),
     )
     const countdown = r.phase === 'countdown'
-    const text = countdown ? String(3 - Math.floor(r.phaseTime)) : r.time < 0.82 ? 'Старт' : ''
+    const text = countdown ? String(3 - Math.floor(r.phaseTime)) : r.time < 0.82 ? 'Go' : ''
     if (text !== this.count) {
       this.count = text
       const el = get('count')
@@ -179,17 +179,17 @@ export class Instruments {
     get('start-hint').hidden = this.driven || r.time > 2.65
     const notice =
       r.network && r.progress.finish !== null
-        ? 'Финиш · Ждём соперников'
+        ? 'Finished · Waiting for other drivers'
         : r.progress.wrongFor > 0.83
-          ? 'Против хода  ·  R'
+          ? 'Wrong way · R to reset'
           : r.cooldown > 0.18
-            ? 'Возврат на трассу'
+            ? 'Back on track'
             : r.progress.invalid
               ? sprint
-                ? 'Без зачёта'
-                : 'Круг без зачёта'
+                ? 'Invalid'
+                : 'Invalid lap'
               : r.progress.laps.length > 0 && r.lapTime < 2.5
-                ? 'Круг ' + r.progress.laps.length + '   ' + clock(r.progress.laps.at(-1)!)
+                ? 'Lap ' + r.progress.laps.length + '   ' + clock(r.progress.laps.at(-1)!)
                 : ''
     get('notice').hidden = !notice
     write('notice', notice)

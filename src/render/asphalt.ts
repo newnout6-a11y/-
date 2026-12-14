@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { MAX_CARS } from '../simulation/entry'
 import { courses } from '../simulation/events'
-import { HALF, LENGTH, water } from '../simulation/track'
+import { HALF, HAIRPIN, LENGTH, water } from '../simulation/track'
 import { at } from './geometry'
 import { shared, type Common } from './atmosphere'
 
@@ -70,12 +70,36 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
       float moistureValue=wet+blotch*.45+(rough.r-.5)*.21;
       float standing=smoothstep(.48,.68,moistureValue+.17*(stains.g-.5));
       float edge=1.-smoothstep(.0,.066,abs(moistureValue-.59));
-      float grooves=smoothstep(.63,.97,cos((d-2.7)*3.3));
-      float film=sat(.34+moistureValue*.86+.13*standing-.10*grooves);
-      vec3 c=mix(vec3(.135,.164,.196),vec3(.063,.075,.089),film);
-      c+=(stone*.138+blotch*.074+(rough.g-.5)*.067)*(1.-standing*.84);
-      c*=1.-.18*grooves;
+      // Two vehicles' wheel paths, drifting towards the wet apex under braking.
+      // These change the finish, never the physical depth sampled above.
+      float arc=s-${HAIRPIN.toFixed(4)};
+      float turn=smoothstep(-62.,31.,arc)*(1.-smoothstep(101.,189.,arc));
+      float braking=smoothstep(-112.,-51.,arc)*(1.-smoothstep(11.,123.,arc));
+      vec4 grain=texture2D(uNoise,vec2(x*.63,s*.028));
+      float drift=.21*sin(s*.064)+.11*sin(s*.157);
+      float lane=abs(x-drift-3.52*turn)-3.08;
+      float tread=abs(abs(lane)-.84);
+      float grooves=1.-smoothstep(.065,.437,tread+.17*(grain.g-.5));
+      float film=sat(.34+moistureValue*.86+.13*standing-.11*grooves);
+      vec3 c=mix(vec3(.141,.159,.171),vec3(.051,.063,.076),film);
+      float dry=1.-standing*.87;
+      c+=(stone*.106+blotch*.076+(rough.g-.5)*.081+(grain.r-.5)*.044)*dry;
+      c*=1.-(.155+.31*braking)*grooves*dry;
       float aa=min(.17,fwidth(x)*.58+.003);
+      float az=min(.35,fwidth(s)*.57+.002);
+      // The longitudinal cold joint and occasional sawn-in repairs sit below
+      // the traffic paint. Break up the sealant rather than painting black lines.
+      float irregular=(rough.g-.5)*.039+(grain.g-.5)*.061;
+      float joint=strip(x+.48+irregular,.024,aa);
+      float block=floor(s/29.72);
+      float roll=hash(vec2(block,8.));
+      float cut=abs(x-sign(roll-.47)*(1.71+roll*3.2))-(.95+.61*roll);
+      float end=abs(fract(s/29.72)*29.72-13.)-(1.5+3.3*roll);
+      float repairZone=max(cut,end)+irregular;
+      float mask=(1.-smoothstep(-aa,.09+aa,repairZone))*step(.53,roll);
+      float seal=strip(repairZone,.031,mix(aa,az,step(cut,end)))*step(.53,roll);
+      c*=1.-dry*(.177*mask+.37*max(joint,seal))*(1.-smoothstep(21.,93.,dist));
+      c+=vec3(.018,.026,.028)*seal*grazing;
       float dash=step(.63,fract(s*273./roadLength));
       float line=max(strip(d-7.18,.10,aa),strip(d-7.46,.027,aa));
       line=max(line,strip(d,.076,aa)*dash);
@@ -95,10 +119,21 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
         line=max(line,strip(dx-1.22,.055,aa)*step(-1.05,dz)*step(dz,0.));
       }
       if(d>7.68) {
-        c=mix(vec3(.041,.069,.091),vec3(.72,.34,.094),step(.5,fract(s*.1666)));
-        c*=.85+stone*.3;
+        // Precast shoulder and recessed storm drain. The closed tunnel has
+        // its own continuous runoff channel; only the turn receives a kerb.
+        float slab=abs(fract(s/2.57)-.5)*2.57;
+        float gutter=strip(d-8.074,.117,aa);
+        float grille=strip(fract(s*6.25)-.5,.25,min(.5,az*6.25));
+        float grate=strip(slab,.413,az)*gutter;
+        vec3 concrete=vec3(.235,.258,.268)*(.79+stone*.26+blotch*.35);
+        c=mix(concrete,vec3(.095,.116,.13),gutter*.77);
+        c*=1.-.75*grate*grille-.48*strip(slab,.022,az);
+        float curb=smoothstep(-8.,12.,arc)*(1.-smoothstep(118.,146.,arc))*step(0.,x);
+        vec3 kerb=mix(vec3(.08,.1,.12),vec3(.91,.676,.159),step(.5,fract(s*.32)));
+        c=mix(c,kerb*(.89+stone*.41),curb);
+        c*=1.-.37*smoothstep(7.72,8.26,d);
       }
-      float chips=clamp(.79+stone*.53+blotch*.46,.12,1.);
+      float chips=clamp(.79+stone*.65+blotch*.53+(rough.g-.5)*.48-.148*grooves,.09,1.);
       if(s>355.&&s<862.) {
         float joint=abs(mod(s-355.,24.)-12.);
         float lip=strip(joint-.086,.022,min(.059,fwidth(s)*.41));
@@ -111,10 +146,10 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
       float l=mod(s+1.5*lamps,2.*lamps)-lamps;
       float pool=max(1./(1.+.027*(sq(z)+1.33*sq(x-5.4))),1./(1.+.027*(sq(l)+1.33*sq(x+5.4))));
       float tunnelLamp=pow(.5+.5*cos(p.z*.6283185),2.);
-      vec3 light=vec3(1.,.58,.228);
-      c*=mix(vec3(.87,1.,1.09)+light*.56*pool,vec3(1.22,.72,.36),t);
+      vec3 light=vec3(1.,.676,.385);
+      c*=mix(vec3(.87,1.,1.09)+light*.56*pool,vec3(1.13,.867,.611),t);
       c+=vec3(.14,.187,.21)*lit*(.74+stone*.74);
-      c+=light*(.24*pool*(1.-t)+(.14+.075*tunnelLamp)*t)*(.55+stone*.65);
+      c+=light*(.24*pool*(1.-t)+(.082+.061*tunnelLamp)*t)*(.55+stone*.65);
       // Mirror the current geometry. Ripples separate reflected edges into
       // short horizontal streaks and ruts change their width.
       vec2 tc=clip.xy/clip.w*vec2(.5,-.5)+.5;
@@ -127,7 +162,7 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
         vec2 shift=vec2(.002,.012)*(1.-standing*.83);
         ref=ref*.52+.24*(texture2D(mirror,tc+shift).rgb+texture2D(mirror,tc-shift).rgb);
       }
-      float rf=(.14+.45*grazing+.31*standing)*film*(.87+stone*.33)*(1.-.77*line);
+      float rf=(.116+.43*grazing+.35*standing)*film*(.86+stone*.33+.19*(grain.r-.5))*(1.-.77*line);
       rf*=1.-smoothstep(52.,179.,dist);
       c=mix(c,ref,rf);
       c+=vec3(.057,.122,.147)*standing+edge*vec3(.099,.137,.169)*grazing;
@@ -139,14 +174,15 @@ export function asphalt(uniforms: Common, mirror: T.Texture) {
         vec2 cell=st*2.7;
         float seed=hash(floor(cell));
         float wave=fract(uTime*1.44+seed*32.);
-        float radius=length(fract(cell)-.5);
-        float ring=(1.-smoothstep(.013,.054,abs(radius-wave*.47)))*(1.-wave);
-        c+=vec3(.113,.145,.16)*ring*standing*step(.56,seed);
+        float radius=length(fract(cell)-.5+.23*(vec2(seed,fract(seed*17.))-.5));
+        float ring=(1.-smoothstep(.013,.054,abs(radius-wave*.381)))*(1.-wave);
+        c+=vec3(.093,.113,.12)*ring*standing*step(.64,seed);
       }
       c+=max(vec3(.0),ref-.57)*(.36+.52*wet)*film;
       c+=light*(.054+.08*wet)*pool*grazing;
-      c+=t*vec3(1.,.39,.076)*(.13+.13*tunnelLamp)*smoothstep(2.,7.,d);
+      c+=t*vec3(1.,.63,.29)*(.067+.082*tunnelLamp)*smoothstep(2.,7.,d);
 
+      c*=1.-(.42+.15*t)*smoothstep(7.08,8.247,d);
       float shadow=0.;
       vec3 reflection=vec3(0.);
       for(int i=0;i<${MAX_CARS};i++){

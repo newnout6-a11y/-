@@ -33,21 +33,21 @@ function stencil() {
     }
     c.fillStyle = '#deeff5'
     c.font = 'italic bold 210px Arial'
-    c.fillText('ДОК', 355, 247)
-    c.fillStyle = '#ff7036'
+    c.fillText('BAY', 355, 247)
+    c.fillStyle = '#ffd44e'
     c.font = 'italic bold 305px Arial'
     c.fillText('07', 1071, 296)
     c.fillStyle = '#8caeb8'
     c.font = 'bold 46px Arial'
-    c.fillText('С Е В Е Р Н Ы Й   П О Р Т     /     С М Е Н А   0 3', 45, 328)
+    c.fillText('N O R T H   Q U A Y     /     S H I F T   0 3', 45, 328)
     c.fillStyle = '#dfe8e8'
     c.font = 'italic bold 114px Arial'
-    c.fillText('СЕРВИС   /   ДОК  07', 42, 527)
+    c.fillText('SERVICE   /   PIER  07', 42, 527)
     c.fillStyle = '#526d7a'
     c.fillRect(45, 583, 1445, 4)
     c.fillStyle = '#fa783e'
     c.font = 'bold 73px Arial'
-    c.fillText('Т Е Х Н И Ч Е С К А Я    З О Н А', 41, 692)
+    c.fillText('S E R V I C E    A C C E S S', 41, 692)
   })
 }
 function hangarMaterial(common: Common) {
@@ -137,7 +137,7 @@ export function hangar(common: Common, detailed = false) {
     b = new Batch(),
     light = new Lights(),
     material = hangarMaterial(common)
-  group.name = 'Док 07 · Ремонтный ангар'
+  group.name = 'Pier 07 · Service bay'
   b.box(0, -0.156, 0, 32, 0.29, 20, 0x425464, 6)
   b.box(0, 4.367, -9.81, 32, 9, 0.417, 0x425463, 2)
   b.box(0, 8.68, 0, 32, 0.423, 20, 0x253644, 2)

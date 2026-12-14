@@ -173,7 +173,7 @@ export class Saves {
     const m = this.get('lastEvent')
     return isMode(m) ? m : null
   }
-  entry(s: Settings, name = 'Вы'): Entry {
+  entry(s: Settings, name = 'You'): Entry {
     const { profile, sensitivity, stability, bias, balance, car } = s
     return { name, look: this.look(car), setup: { profile, sensitivity, stability, bias, balance, car } }
   }
@@ -220,12 +220,12 @@ export class Saves {
     return { stats, books, goals: goals(stats), legacy: [...new Set(times)].sort((a, b) => a - b) }
   }
   importLegacy(text: string) {
-    if (text.length > MAX_IMPORT) throw Error('Файл больше 2 МБ')
+    if (text.length > MAX_IMPORT) throw Error('File exceeds 2 MB')
     let doc: unknown
     try {
       doc = JSON.parse(text)
     } catch {
-      throw Error('Не удалось прочитать JSON')
+      throw Error('Could not read JSON')
     }
     if (
       !record(doc) ||
@@ -234,11 +234,11 @@ export class Saves {
       (doc.options !== null && !validLegacy(doc.options)) ||
       (doc.lap !== null && !validGhost(doc.lap))
     ) {
-      throw Error('Проверьте файл сохранения ЛИВЕНЬ 1.0')
+      throw Error('Check the version 1.0 save file')
     }
     const history = this.profile().legacy
     if (doc.lap && !history.includes(doc.lap.time)) history.push(doc.lap.time)
-    if (!this.put('history', history)) throw Error('Не удалось сохранить историю')
+    if (!this.put('history', history)) throw Error('Could not save history')
     if (doc.options) {
       const old = parseSettings(doc.options, false)
       const s = this.read(false, old.mode, 'volna')
@@ -256,7 +256,7 @@ export class Saves {
           Object.assign(s, { [k]: old[k] })
       }
       this.save(s)
-      if (this.failed) throw Error('Нет места для настроек')
+      if (this.failed) throw Error('Not enough space for settings')
     }
     return { options: !!doc.options, lap: doc.lap?.time ?? null }
   }
@@ -271,10 +271,10 @@ export function storage() {
 }
 
 export function clock(t: number | null) {
-  if (t === null || !Number.isFinite(t)) return '–:––,–––'
+  if (t === null || !Number.isFinite(t)) return '–:––.–––'
   const s = Math.round(Math.max(0, t) * 1000)
   const m = Math.floor(s / 60000)
   return (
-    m + ':' + String(Math.floor(s / 1000) % 60).padStart(2, '0') + ',' + String(s % 1000).padStart(3, '0')
+    m + ':' + String(Math.floor(s / 1000) % 60).padStart(2, '0') + '.' + String(s % 1000).padStart(3, '0')
   )
 }

@@ -1,5 +1,5 @@
 {
-  "name": "liven-north-port",
+  "name": "kerbline",
   "version": "2.0.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
     "check": "tsc --noEmit",
     "build": "npm run check && vite build && node tools/bundle-server.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
     "server": "tsx server/main.ts",
     "start": "node dist/server/main.mjs",
     "play": "node dist/server/main.mjs --open",
@@ -25,8 +25,9 @@
   },
   "dependencies": {
     "@dimforge/rapier2d-compat": "0.21.0",
-    "@fontsource-variable/golos-text": "5.3.1",
-    "@fontsource-variable/roboto-condensed": "5.3.1",
+    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/dm-mono": "5.3.1",
     "three": "0.187.0",
     "ws": "8.23.2"
   },

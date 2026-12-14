@@ -36,7 +36,7 @@
   letter-spacing: -0.035em;
 }
 .totals div:nth-child(2) dd {
-  color: #ff8c55;
+  color: #ffd44e;
 }
 .profile-columns {
   gap: 7.35vw;
@@ -108,7 +108,7 @@
 }
 .migration summary,
 .import-file {
-  color: #ff985f;
+  color: #ffd44e;
   cursor: pointer;
   font-weight: 580;
 }
@@ -180,7 +180,7 @@
   font-weight: 620;
 }
 .earned strong {
-  color: #ff995f;
+  color: #ffd44e;
 }
 .reward progress {
   height: 3px;

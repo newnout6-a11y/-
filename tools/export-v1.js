@@ -3,7 +3,7 @@
   const read = (key) => JSON.parse(localStorage.getItem('liven.1.' + key) || 'null')
   const data = { format: 'liven.1', options: read('options'), lap: read('lap') }
   if (!data.options && !data.lap) {
-    alert('Сохранение не найдено. Откройте исходную игру в том же браузере и профиле.')
+    alert('No save found. Open the original game in the same browser profile.')
     return
   }
   const link = document.createElement('a')

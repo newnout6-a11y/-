@@ -78,7 +78,7 @@ export async function startServer({
       }
       const m = !binary && parse(raw.toString())
       if (!m) {
-        error('Некорректная команда')
+        error('Invalid command')
         return
       }
       if (m.type === 'leave') {
@@ -91,13 +91,13 @@ export async function startServer({
       }
       if (m.type === 'create' || m.type === 'join' || m.type === 'resume') {
         if (room) {
-          error('Вы уже в комнате')
+          error('You are already in a room')
           return
         }
         let next: Room | undefined
         if (m.type === 'create') {
           if (rooms.size >= 48) {
-            error('Сервер занят, попробуйте позже')
+            error('Server busy. Try again shortly.')
             return
           }
           let id = code()
@@ -106,7 +106,7 @@ export async function startServer({
           rooms.set(id, next)
         } else next = rooms.get(m.code)
         if (!next) {
-          error('Комната не найдена')
+          error('Room not found')
           return
         }
         const joined = m.type === 'resume' ? next.resume(peer, m.token, now) : next.join(peer, m.entry)
@@ -121,7 +121,7 @@ export async function startServer({
         return
       }
       if (!room || !seat) {
-        error('Сначала войдите в комнату')
+        error('Join a room first')
         return
       }
       room.receive(seat, m, now)
@@ -135,7 +135,7 @@ export async function startServer({
     })
   })
   const address = server.address()
-  if (!address || typeof address === 'string') throw Error('Нет порта')
+  if (!address || typeof address === 'string') throw Error('Missing port')
   let previous = performance.now(),
     remaining = 0,
     pulse = 0,

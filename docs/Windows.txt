@@ -1,27 +1,46 @@
-ЛИВЕНЬ   /   СЕВЕРНЫЙ ПОРТ
+KERBLINE
+========
 
-1. Распакуйте весь ZIP в папку на компьютере.
-2. Дважды щёлкните «ЛИВЕНЬ.html». Подойдёт Chrome или Edge с WebGL 2.
-3. Нажмите Enter или «На старт». Во время отсчёта зажмите W.
+1. Extract the entire game ZIP. Do not run files inside the ZIP preview.
+2. Open the KERBLINE folder and double-click "Play KERBLINE.cmd".
+3. Keep the console open. If the browser does not open, copy the local address
+   printed in the console into Chrome or Edge. The usual address is
+   http://127.0.0.1:8788/ but the port can change.
+4. Press Enter to start. Press Ctrl+C in the console to stop the server.
 
-W или ↑       Газ
-S или ↓       Тормоз, затем задний ход
-A D или ← →   Поворот
-Пробел        Ручник
-C             Сменить камеру
-R             Вернуться на трассу
-Esc           Пауза
-F             Полный экран
-M             Звук
+Use a browser with hardware acceleration and WebGL 2. Opening index.html
+directly will not work. The portable x64 build needs no separate Node install.
+The smaller Local package requires Node.js 22.13 or newer on your PATH.
 
-На телефоне поверните экран горизонтально. Руль и педаль можно держать одновременно.
+Drive
+-----
+W / Up          Accelerate
+S / Down        Brake. Release and press again at a stop to reverse.
+A / D           Steer (or use Left / Right)
+Space           Handbrake
+C               Chase, hood, cockpit
+Hold B          Look behind
+R               Return to the track
+Esc             Pause or resume in solo mode; open the menu online
+F / M           Fullscreen / mute
+O / H           Settings / controls from the main menu or pause screen
 
-После тоннеля глубокая лужа справа. Для короткой траектории тормозите заранее.
-На внешней дуге можно раньше открыть газ. Поменять темп соперников можно в меню.
+Host a private race
+-------------------
+Close the local game console first. On a trusted private network, one player
+starts "Host LAN.cmd". This intentionally makes the server reachable from
+other devices on that network. Everyone opens the same LAN address shown by
+the host. Create an online race and share the five-character room code.
+All 2-4 drivers must be ready. The code alone does not locate the server.
+Do not forward a port to the public internet. Stop the server after racing.
 
-В режиме «На время» голубая машина повторяет лучший круг. Рекорд и настройки
-хранятся локально. Чтобы сохранить их между запусками, используйте тот же
-браузер и оставляйте HTML на прежнем месте.
+Saves are stored by your browser for the address and port used. Open the same
+address in the same browser profile to see previous settings and records.
+See docs/CREDITS.md for notices. SHA256SUMS.txt lists checksums for this build.
 
-Игра работает без интернета. Устанавливать Node.js для запуска не нужно.
-Для самостоятельной сборки откройте README.md в папке «Исходники».
+
+Studio photos
+-------------
+Open Garage and choose Photo. Drag to orbit the selected car, scroll to zoom,
+then choose Save PNG. The image includes no on-screen controls. Press Escape
+or choose Garage to return.

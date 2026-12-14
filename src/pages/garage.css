@@ -231,7 +231,7 @@
   font-size: 0.93em;
 }
 .unlock {
-  color: #ff9e6d !important;
+  color: #ffd44e !important;
   text-align: left;
   font-size: 0.91em;
   display: inline-flex;
@@ -415,4 +415,47 @@
   #leaveCabin {
     top: 2em;
   }
+}
+
+/* Same 3D scene, centered framing and no DOM overlays in the exported image. */
+body.studio-full { overflow: hidden; }
+.studio-full .port-top,
+.studio-full .service :is(.tuning, .service-heading, .view-tools),
+.studio-full .service::before { display: none; }
+.studio-full #service { position: fixed; inset: 0; padding: 0; z-index: 6; }
+.studio-full #garage-canvas { height: 100%; min-height: 0; }
+.studio-tools:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: .3em;
+  background: #15181df2;
+  color: #f5f4e9;
+  border: 1px solid var(--hair);
+  padding: .3em;
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  white-space: nowrap;
+}
+.studio-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  height: 2.75em;
+  min-height: 40px;
+  font-size: 14px;
+  min-width: 115px;
+}
+.studio-tools button:hover { color: var(--accent); }
+.studio-tools button.action:hover { color: #101418; }
+.studio-tools button:disabled { opacity: .56; }
+.views #openPhoto { color: var(--accent); }
+@media (max-width: 400px) {
+  .views button { padding-inline: .63em; }
+}
+@media (max-width: 340px) {
+  .views #openPhoto svg { display: none; }
+  .views button { padding-inline: .44em; }
 }

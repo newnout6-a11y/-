@@ -26,5 +26,5 @@ export function changePage(mode: Mode, home: boolean) {
   const state = home ? {} : { play: mode }
   if (replace) history.replaceState(state, '', path)
   else history.pushState(state, '', path)
-  document.title = home ? 'ЛИВЕНЬ — Северный порт' : 'Заезд · ЛИВЕНЬ'
+  document.title = home ? 'KERBLINE · North Quay' : 'Race · KERBLINE'
 }

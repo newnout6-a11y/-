@@ -66,7 +66,7 @@ try {
   const licenses = await page.evaluate(async()=> (await fetch('/licenses.txt')).text())
   ok(
     'The HTTP build serves licences for the runtime, WebSocket and fonts',
-    ['Dimforge EURL', 'three.js authors', 'Golos Text Project Authors', 'RobotoCondensed','Luigi Pinca'].every((s) =>
+    ['Dimforge EURL', 'three.js authors', 'Archivo Project Authors', 'Barlow Project Authors', 'DM Mono Project Authors','Luigi Pinca'].every((s) =>
       licenses.includes(s),
     ),
   )
@@ -93,7 +93,7 @@ try {
   await page.locator('#quality').selectOption('low')
   await page.locator('#difficulty').selectOption('0')
   await page.locator('#camSelect').selectOption('cabin')
-  await page.getByRole('button', { name: 'Готово' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
   await page.reload()
   await view('menu')
   await click('settings')
@@ -110,7 +110,7 @@ try {
   await page.keyboard.press('Escape')
   await click('help')
   await shot('help')
-  await page.getByRole('button', { name: 'Понятно' }).click()
+  await page.getByRole('button', { name: 'Got it' }).click()
   await page.locator('#ignite').click()
   await view('intro')
   await view('countdown')
@@ -222,7 +222,7 @@ try {
   await m.shot('mobile')
   await m.click('settings')
   await m.shot('mobile-settings')
-  await mobile.getByRole('button', { name: 'Готово' }).tap()
+  await mobile.getByRole('button', { name: 'Done' }).tap()
   await mobile.locator('#ignite').tap()
   await m.view('countdown')
   const left = await mobile.locator('#wheel').boundingBox()
@@ -269,11 +269,11 @@ try {
     return r.x>=0&&r.y>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&p.scrollWidth<=p.clientWidth+1
   })
   ok('640x320 help stays inside the viewport', await fits())
-  await mobile.getByRole('button', { name: 'Понятно' }).tap()
+  await mobile.getByRole('button', { name: 'Got it' }).tap()
   await m.click('settings')
   await m.shot('small-settings')
   ok('640x320 settings have no horizontal overflow', await fits())
-  await mobile.getByRole('button', { name: 'Готово' }).tap()
+  await mobile.getByRole('button', { name: 'Done' }).tap()
   await m.view('menu')
   await mobile.close()
   ok('No browser warnings, errors or external requests', !errors.length)

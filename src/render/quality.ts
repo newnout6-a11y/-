@@ -21,7 +21,10 @@ export class Budget {
   }
 
   observe(dt: number, playing: boolean) {
-    if (dt <= 0 || dt > 0.32) return false
+    if (dt <= 0 || !Number.isFinite(dt)) return false
+    // Count repeated long frames. A single tab switch can only consume
+    // a fraction of a measurement window, never pin the budget at maximum.
+    dt = Math.min(dt, 0.45)
     this.duration += dt
     this.samples++
     if (this.duration < 1.04) return false

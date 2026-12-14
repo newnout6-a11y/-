@@ -1,3 +1,6 @@
+import { preloadStudio } from './render/studio'
+import { preloadCarModels } from './render/coupe'
+import { loadQuay } from './render/quay'
 import R from '@dimforge/rapier2d-compat'
 import { Sound } from './audio'
 import type { Client, GameBridge } from './net/client'
@@ -17,10 +20,10 @@ import { ENTRY, EXIT, HAIRPIN, LENGTH } from './simulation/track'
 export async function run(client?: Client): Promise<GameBridge | undefined> {
   const canvas = get<HTMLCanvasElement>('world')
   if (!canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })) {
-    get('boot').textContent = 'Нужен WebGL 2. Откройте игру в Chrome или Edge с аппаратным ускорением.'
+    get('boot').textContent = 'WebGL 2 is required. Enable hardware acceleration in Chrome or Edge.'
     return
   }
-  await R.init()
+  await Promise.all([R.init(), preloadCarModels(), loadQuay(), preloadStudio()])
   const query = new URLSearchParams(location.search)
   const diagnostics = query.get('check')
   const auto = !client && diagnostics === 'pilot'
@@ -130,7 +133,7 @@ export async function run(client?: Client): Promise<GameBridge | undefined> {
       hud.input.clear()
     }
     get('boot').hidden = false
-    get('boot').textContent = 'Восстанавливаем изображение…'
+    get('boot').textContent = 'Restoring graphics…'
   })
   canvas.addEventListener('webglcontextrestored', () => {
     contextLost = false
@@ -175,10 +178,11 @@ export async function run(client?: Client): Promise<GameBridge | undefined> {
         now,
       )
       hud.update()
+      // Resizing clears the drawing buffer. Reallocate before drawing, never before swap.
+      if (!race.paused && budget.observe(dt, race.phase === 'racing' || race.phase === 'menu')) apply()
       world.draw(race, alpha, delta)
       audio.update(race, settings, hud.progress, world.optics.pane.stroke, world.spray.wake, hit)
       redraw = false
-      if (!race.paused && budget.observe(dt, race.phase === 'racing' || race.phase === 'menu')) apply()
       if (settings.fps && budget.fps) {
         const str = Math.round(budget.fps) + ' FPS  ·  ' + canvas.width + ' × ' + canvas.height
         if (get('performance').textContent !== str) get('performance').textContent = str
@@ -304,6 +308,6 @@ export async function run(client?: Client): Promise<GameBridge | undefined> {
 if (document.body.dataset.page !== 'online')
   void run().catch((error) => {
     get('boot').textContent =
-      'Не удалось запустить игру. Обновите страницу или откройте её в Chrome или Edge.'
+      'Could not start the game. Reload or try Chrome or Edge.'
     console.error(error)
   })

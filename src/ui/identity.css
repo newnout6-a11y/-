@@ -1,0 +1,353 @@
+/* KERBLINE. High-contrast timing typography lives outside the adaptive 3D buffer. */
+:root {
+  --mono: 'DM Mono', monospace;
+  --paper: #f9f8ee;
+  --white: var(--paper);
+  --mist: #d3d5d4;
+  --line: #f9f8ee42;
+  --sun: #ffda58;
+  --ink: #101317;
+  --top: clamp(16px, 4.3vh, 59px);
+  --pad: clamp(24px, 5.25vw, 108px);
+  font-synthesis: none;
+}
+#menu {
+  background:
+    linear-gradient(to right, #080a0edd, #0b0f14b3 23%, #0b0f148f 36%, #0c111600 54%),
+    linear-gradient(#070b10ac, transparent 24%, transparent 73%, #080a0ec5);
+}
+#mast { z-index: 1; }
+#mast .location { gap: clamp(15px, 2.25vw, 45px); color: var(--white); }
+#mast .brand { width: clamp(32px, 2.85vw, 58px); flex: none; }
+#mast .location i { margin: 0; height: 22px; transform: none; background: #ffffff59; }
+#mast #modes {
+  display: flex;
+  gap: clamp(18px, 2.25vw, 55px);
+  width: auto;
+  grid-template-columns: none;
+}
+#mast #modes a, #menu .help, .current-model {
+  display: inline-flex;
+  gap: .8em;
+  align-items: center;
+  min-height: 42px;
+  font-weight: 630;
+  color: var(--white);
+  text-decoration: none;
+  font-size: clamp(14px, 1.08vw, 22px);
+  text-transform: none;
+  letter-spacing: -.015em;
+  text-shadow: 0 1px 8px #0008;
+  transition: color .16s;
+  white-space: nowrap;
+  position: relative;
+  padding: 0;
+}
+#mast #modes a { font-stretch: 105%; }
+#mast #modes a::after {
+  content: ''; height: 2px; background: var(--fire);
+  position: absolute; left: 0; bottom: 2px; right: 0;
+  transform: scaleX(0); transform-origin: left; transition: transform .2s ease;
+}
+#mast #modes a:is(:hover,:focus-visible)::after { transform: scaleX(1); }
+#mast :is(.tools,.round) { gap: clamp(4px,.8vw,16px); }
+#mast .tools .round {
+  color: var(--paper);
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 1px 5px #0008);
+}
+#mast #modes a:hover, #mast .tools .round:hover, #menu :is(.help,.current-model):hover {
+  color: var(--fire);
+  background: transparent;
+}
+#menu .cover {
+  width: min(38.3vw, 74vh);
+  top: 48.7%;
+  left: var(--safe-l);
+  transform: translateY(-50%);
+  text-align: left;
+  display: block;
+}
+#menu .cover h1 {
+  margin: 0 0 0 -.25vw;
+  width: 100%;
+  filter: drop-shadow(0 .21vw .85vw #0004);
+}
+.venue-row {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(17px, 1.65vw, 37px);
+  margin-top: clamp(28px, 5.5vh, 75px);
+  color: var(--white);
+}
+#venue {
+  font: 750 clamp(29px, 2.74vw, 57px)/1.1 var(--font);
+  font-stretch: 103%;
+  letter-spacing: -.047em;
+  white-space: nowrap;
+}
+.weather { display: inline-flex; align-items: center; gap: .5em; font: 400 clamp(13px,1.1vw,22px) var(--mono); }
+.weather [data-icon="rain"] svg { width: 1.22em; height: 1.22em; }
+#menu .event {
+  margin: clamp(8px, 1.35vh, 17px) 0 0 0;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: .74em;
+  white-space: nowrap;
+  color: #f0f0ec;
+  font: 520 clamp(13px, 1.03vw, 22px)/1.32 var(--font);
+  letter-spacing: .008em;
+  font-variant-numeric: tabular-nums;
+}
+#menu .event b { width: 1px; height: .88em; border-radius: 0; background: #ffffff83; transform: skew(-15deg); }
+#menu #eventIcon { display: none; }
+#menu #ignite {
+  --height: clamp(56px, 4.6vw, 89px);
+  width: clamp(266px, 21vw, 392px);
+  min-width: 0;
+  height: var(--height);
+  margin: clamp(23px, 4.4vh, 78px) 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: var(--fire);
+  color: var(--ink);
+  box-shadow: 0 .42em 1.7em #03071229;
+  font: 750 clamp(17px, 1.34vw, 28px)/1 var(--font);
+  transition: background-color .18s, box-shadow .18s;
+  clip-path: polygon(0 0,100% 0,100% 70%,94% 100%,0 100%);
+}
+#menu #ignite:hover { background: #ffe480; }
+#menu #ignite:focus-visible { box-shadow: inset 0 0 0 4px white; outline: none; }
+#menu #ignite::before { background: none; }
+#menu #thumb {
+  background: #14171b;
+  color: var(--fire);
+  border: 0;
+  border-radius: 1px;
+  box-shadow: none;
+  height: calc(100% - 10px);
+  left: 5px;
+  top: 5px;
+}
+#menu #thumb svg { filter: none; width: 48%; height: 48%; transition: translate .18s; }
+#menu #ignite:hover #thumb svg { translate: 10% 0; }
+#menu #ignite .launch-text { margin: 0 0 0 8%; font: inherit; letter-spacing: -.018em; text-shadow: none; }
+#menu #ignite .fill { background: linear-gradient(90deg,#d5a10e,transparent); }
+#menu #ignite #tach { background: repeating-linear-gradient(105deg,#22242b 0 4px,transparent 4px 9px); }
+#menu #ignite .key-enter { border-radius: 2px; border-color: #1b1f2245; color: #22262c; }
+#menu :is(#resumeLast,#noSession) { left: 0; top: calc(100% + 1.18em); font-size: clamp(13px,.98vw,19px); color: var(--white); }
+#menu :is(#resumeLast,#noSession):hover { color: var(--fire); }
+#menu footer { display: flex; align-items: center; gap: 18px; }
+#menu #record { margin: 0 auto 0 1vw; }
+#menu .help { display: inline-flex; font-size: clamp(13px, .99vw, 20px); }
+#menu .help span svg { color: var(--white); }
+#menu .current-model { margin-left: auto; display: inline-flex; }
+#menu .current-model svg { width: 1.13em; height: 1.13em; color: var(--fire); }
+#menu .current-model [data-icon="arrow"] { transform: rotate(-36deg); }
+#menu .current-model:hover svg { transform: translateX(2px); }
+/* Race instruments use a linear, segmented 8,200 rpm strip and a separate gear tile. */
+#race {
+  background:
+    radial-gradient(ellipse 37% 29% at 97% 99%,#0408128a, transparent),
+    radial-gradient(ellipse 32% 29% at 2% 96%,#04081285, transparent),
+    linear-gradient(#090d16af,transparent 24%);
+}
+#race .tag, #race #sector, #race .current {
+  font: 400 .81em/1.3 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--white);
+}
+#race .place { gap: 1.65em; }
+#race .place strong, #race .place small { font-weight: 700; transform: none; margin: 0; }
+#race .place strong { font-size: 3.35em; letter-spacing: -.02em; }
+#race .place small { font-size: 1.45em; color: #fafafaad; margin-left: .27em; }
+#race .place #rank { color: var(--fire); }
+#race .timing { gap: 1.3em; }
+#race #timer { font: 400 1.58em/1.15 var(--mono); letter-spacing: -.048em; }
+#race .current { text-align: right; margin-top: .52em; color: #ced2d4; }
+#race .current b { font: 400 1em var(--mono); letter-spacing: -.032em; }
+#race #split { font-family: var(--mono); }
+#race #pause,
+#race .touch-tools .round {
+  border-radius: 4px;
+  background: #11151b73;
+  border-color: #ffffff45;
+  color: var(--white);
+}
+#race #speedometer {
+  aspect-ratio: 2.19;
+  bottom: max(4.9vh, env(safe-area-inset-bottom));
+  width: clamp(177px, 15vw, 313px);
+}
+#race #speedometer::before { display: none; }
+#race #speedometer .arc { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; }
+#race #speedometer .ring { stroke-width: 10px; }
+#race #speedometer #revbg { stroke: #fff7; }
+#race #speedometer #gear {
+  position: absolute;
+  top: 8cqw;
+  left: 1.4cqw;
+  width: 22cqw;
+  height: 22cqw;
+  display: grid;
+  place-content: center;
+  padding-bottom: 1.6cqw;
+  font: 700 20.5cqw/.95 var(--numbers);
+  letter-spacing: -.03em;
+  background: var(--fire);
+  color: #101317;
+  text-shadow: none;
+  translate: none;
+  transform: skew(-7deg);
+  border-radius: 1px;
+}
+#race #speedometer .velocity {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  gap: 2cqw;
+  justify-content: flex-end;
+  inset: 0 1cqw auto auto;
+  width: 75%;
+  white-space: nowrap;
+}
+#race #speedometer .velocity b {
+  font: 700 34cqw/.95 var(--numbers);
+  letter-spacing: -.048em;
+  padding-right: .06em;
+  transform: skew(-7deg);
+}
+#race #speedometer .velocity span {
+  color: var(--white);
+  font: 400 5.9cqw/1 var(--mono);
+  letter-spacing: 0;
+  margin-bottom: 2.9cqw;
+}
+#race #count { font-family: var(--font); font-weight: 900; font-stretch: 110%; letter-spacing: -.07em; }
+#race #start-hint { border-radius: 3px; background: #0a0b10a8; }
+#race :is(.pedals button,#wheel) { border-radius: 7px; background: #171b218a; box-shadow: none; }
+#race .pedals #gas { background: #ffd44ed4; color: #101317; border-color: #ffd44e; text-shadow: none; }
+#race #touch :is(.pedals button,#wheel).held { background: var(--fire); color: #101317; text-shadow: none; }
+#race #notice { background: #11151dc9; border-radius: 2px; border-inline-start: 3px solid var(--fire); }
+#panel, .shade .sheet, .shade .board { border-radius: 4px; }
+#panel { background: #161a1ff5; border: 1px solid #ffffff27; }
+#ui .primary, #panel .primary { background: var(--fire); color: var(--ink); text-shadow: none; box-shadow: none; border-radius: 2px; }
+#ui .primary:hover, #panel .primary:hover { background: #ffe385; }
+#ui .sheet :is(a,button) { border-radius: 3px; }
+#ui .eyebrow, #ui .results small, #ui .tag { font-family: var(--mono); font-weight: 400; }
+#panel h2, .shade h2 { font-stretch: 112%; letter-spacing: -.052em; font-weight: 830; }
+#panel :is(input, select) { accent-color: var(--fire); }
+#boot { font-family: var(--mono); letter-spacing: .12em; text-transform: uppercase; background: #111419; }
+#boot i { background-color: var(--fire); }
+@media (max-height: 600px) and (min-aspect-ratio: 1/1) {
+  #menu .cover { top: 48%; width: min(39vw,77vh); }
+  #mast .location { gap: 15px; }
+  #mast #modes { gap: clamp(12px,2.9vw,27px); }
+  #mast #modes a, #menu .help, #menu .current-model { font-size: clamp(12px,1.45vw,15px); min-height: 32px; }
+  #mast .tools .round { height: 34px; }
+  .venue-row { margin-top: 5.8vh; }
+  #venue { font-size: clamp(21px,5.5vh,31px); }
+  .weather, #menu .event { font-size: clamp(11px,1.42vw,14px); }
+  #menu #ignite { --height: clamp(42px,11.8vh,57px); width: clamp(204px,29vw,267px); font-size: 15px; margin-top: 5vh; }
+  #menu :is(#resumeLast,#noSession) { top: calc(100% + .65em); font-size: 12px; }
+}
+@media (pointer: coarse), (max-height: 500px) {
+  #race #speedometer { width: clamp(96px,15vw,136px); height: auto; bottom: 31%; }
+  #race #speedometer .arc { display: block; }
+  #race #speedometer #revTouch { display: none; }
+  #race #speedometer .velocity span { display: block; font-size: 7cqw; margin-bottom: 2.5cqw; }
+  #race #speedometer .velocity b { font-size: 32cqw; }
+  #race .touch-tools { flex-direction: column; gap: 5px; top: calc(var(--safe-t) + 47px); }
+  #race .touch-tools .round { height: clamp(33px,8vh,44px); }
+  #race .pedals #hand { min-width: 65px; }
+  #race .pedals #gas { min-width: 62px; }
+  #race .map { max-width: 18.5vw; }
+  #race #count { font-size: clamp(49px,13vh,100px); }
+}
+@media (max-aspect-ratio: 1/1) {
+  :root { --pad: clamp(16px,5vw,44px); --top: clamp(16px, 3.25vh, 47px); }
+  #menu { background: linear-gradient(#05090cc5, #06090b6f 32%,transparent 52%,transparent 65%,#06090bda); }
+  #mast .location { display: flex; position: static; }
+  #mast .location i { display: none; }
+  #mast #modes {
+    position: absolute;
+    left: 0; right: 0; top: calc(100% + 1.1vh);
+    border-top: 1px solid #ffffff41;
+    justify-content: space-between;
+    gap: 0;
+  }
+  #mast #modes a { font-size: clamp(12px,3.4vw,18px); }
+  #menu .cover { top: clamp(128px, 20vh, 22vh); transform: none; width: min(80vw,49vh); }
+  #menu .venue-row { margin-top: clamp(15px,3.45vh,28px); }
+  #menu #venue { font-size: clamp(25px, 6.6vw, 39px); }
+  #menu .event { font-size: clamp(12px,3.1vw,16px); }
+  #menu #ignite { position: fixed; left: var(--safe-l); top: auto; translate: none; bottom: calc(var(--safe-b) + 65px); width: calc(100vw - var(--safe-l) - var(--safe-r)); --height: 56px; margin: 0; }
+  #menu :is(#resumeLast,#noSession) { position: fixed; top: auto; transform: none; bottom: calc(var(--safe-b) + 128px); left: var(--safe-l); }
+  #menu .help, #menu .current-model { font-size: 13px; width: auto; }
+  #menu #record { display: none; }
+  #race .map { max-width: 26vw; }
+}
+@media (max-width: 630px) and (min-aspect-ratio: 1/1) {
+  #mast .location { gap: 11px; }
+  #mast .location i { display: none; }
+  #mast #modes { gap: 12px; }
+  #mast #modes a { font-size: 11px; }
+  #mast .tools { gap: 1px; }
+}
+@media (max-height: 345px) {
+  #race .touch-tools { flex-direction: row; }
+  #menu footer { bottom: 6px; }
+  #menu .venue-row { margin-top: 3vh; }
+  #menu #ignite { margin-top: 3.7vh; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #menu .cover h1 { animation: line-in .58s cubic-bezier(.2,.75,.16,1) both; }
+  #menu .cover .venue-row, #menu .cover .event { animation: stage-in .51s .1s ease-out both; }
+}
+@keyframes line-in { from { clip-path: polygon(0 0,6% 0,0 100%,0 100%); } to { clip-path: polygon(0 0,108% 0,102% 100%,0 100%); } }
+@keyframes stage-in { from { opacity: 0; translate: 0 .65rem; } to { opacity: 1; translate: none; } }
+
+
+#boot svg { display:block; margin: 0 auto 23px; }
+#boot .starting { color:var(--paper); font:400 13px/1.4 var(--mono); }
+#boot .starting::after {
+  content:''; display:block; width:100%; height:2px; margin-top:18px;
+  background: linear-gradient(90deg,#ffffff20,#ffd44e,#ffffff20);
+  background-size:200% 100%; animation:grid-ready 1.4s linear infinite;
+}
+@keyframes grid-ready { to { background-position:200% 0; } }
+@media(prefers-reduced-motion:no-preference) {
+  body[data-view='intro'] #ui::after {
+    content:''; position:fixed; inset:0; z-index:16; pointer-events:none;
+    background:linear-gradient(100deg,#111419 83%,#ffd44e 83.2%,#ffd44e 84%,#111419 84.2%);
+    animation: cut-to-grid .46s cubic-bezier(.5,.05,.25,.99) both;
+  }
+}
+@keyframes cut-to-grid {
+  from { clip-path:polygon(0 0,100% 0,100% 100%,0 100%); }
+  38% { clip-path:polygon(0 0,100% 0,100% 100%,0 100%); }
+  to { clip-path:polygon(0 0,0 0,-18% 100%,0 100%); }
+}
+@media(max-aspect-ratio:1/1) {
+  #menu { background:linear-gradient(#07090de6,#080b0ecc 26%,#0b0f1469 39%,transparent 51%,transparent 64%,#07090dc2 90%); }
+  #menu .cover { isolation:auto; }
+  #menu .current-model { position:static; }
+}
+@media(max-width:845px) and (min-aspect-ratio:1/1) {
+  #menu .cover { width:min(39vw,72vh); }
+  #menu .event { font-size:clamp(10.5px,1.55vw,13px); gap:.54em; }
+  #menu #ignite { width:clamp(193px,31vw,245px); }
+  #menu :is(#resumeLast,#noSession) { white-space:nowrap; }
+}
+@media(max-width:550px) and (min-aspect-ratio:1/1) {
+  #mast #modes a { font-size:10.5px; }
+  #mast .brand { width:24px; }
+  #mast .tools .round { height:29px; }
+}

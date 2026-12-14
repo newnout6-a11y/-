@@ -1,16 +1,17 @@
-@import '@fontsource-variable/golos-text';
-@import '@fontsource-variable/roboto-condensed';
+@import '@fontsource-variable/archivo/standard.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource/dm-mono/latin-400.css';
 
 :root {
   color-scheme: dark;
   --white: #f5f9fe;
   --mist: #c4d1dc;
-  --fire: #ff692e;
-  --sun: #ff7d42;
+  --fire: #ffd44e;
+  --sun: #ffde79;
   --line: rgba(217, 235, 255, 0.24);
-  --ink: #08121e;
-  --font: 'Golos Text Variable', Arial, sans-serif;
-  --numbers: 'Roboto Condensed Variable', Arial, sans-serif;
+  --ink: #101317;
+  --font: 'Archivo Variable', Arial, sans-serif;
+  --numbers: 'Barlow Condensed', Arial, sans-serif;
   --pad: clamp(24px, 4vw, 86px);
   --top: clamp(18px, 4.85vh, 62px);
   --safe-l: max(var(--pad), env(safe-area-inset-left));

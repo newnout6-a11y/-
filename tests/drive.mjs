@@ -190,7 +190,7 @@ try {
   assert.equal(stats.record, Math.min(...stats.times.filter((_,i)=>stats.valid[i])))
   assert.equal(stats.rank === 1, !losing)
   assert.equal(stats.rank, losing ? 4 : 1)
-  assert.ok(result.toLowerCase().includes(losing ? '4-е место из 4' : 'победа'))
+  assert.ok(result.toLowerCase().includes(losing ? 'position 4 of 4' : 'victory'))
   if (!quick) {
     await page.setViewportSize({ width: 640, height: 320 })
     await page.waitForTimeout(180)
@@ -204,11 +204,11 @@ try {
     assert.ok(safe, 'All finish actions, results and standings must fit at 640 × 320')
     await page.setViewportSize({ width: 1920, height: 1080 })
   }
-  await page.getByRole('button', { name: 'Ещё раз' }).click()
+  await page.getByRole('button', { name: 'Race again' }).click()
   await state('racing')
   assert.ok((await data()).t < 3)
   await press('Escape')
-  await page.getByRole('button', { name: 'Главное меню' }).click()
+  await page.getByRole('button', { name: 'Main menu' }).click()
   await state('menu')
   await page.reload()
   await state('menu')

@@ -7,9 +7,9 @@ export function serverAddress(value: string, base = location.href) {
   if (url.protocol === 'http:') url.protocol = 'ws:'
   if (url.protocol === 'https:') url.protocol = 'wss:'
   if (!['ws:', 'wss:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
-    throw Error('Укажите адрес WebSocket')
+    throw Error('Enter a WebSocket address')
   if (url.pathname === '/') url.pathname = '/ws'
-  if (url.pathname !== '/ws') throw Error('Путь сервера должен заканчиваться на /ws')
+  if (url.pathname !== '/ws') throw Error('The server address must end in /ws')
   return url.href
 }
 export type GameBridge = {
@@ -100,11 +100,11 @@ export class Client {
     try {
       socket = this.socket = new WebSocket(address)
     } catch {
-      this.closed('Сервер недоступен. Проверьте адрес.')
+      this.closed('Server unavailable. Check the address.')
       return
     }
     const resuming = m.type === 'resume'
-    this.ui.status(resuming ? 'Восстанавливаем соединение…' : 'Подключаемся к серверу…')
+    this.ui.status(resuming ? 'Reconnecting…' : 'Connecting to the server…')
     this.timeout = window.setTimeout(() => socket.close(), 3700)
     socket.onopen = () => {
       if (generation === this.generation) this.send(m)
@@ -116,7 +116,7 @@ export class Client {
       try {
         msg = JSON.parse(event.data)
       } catch {
-        this.closed('Сервер ответил в неизвестном формате')
+        this.closed('Unexpected response from the server')
         return
       }
       if (msg.type === 'ping') {
@@ -137,7 +137,7 @@ export class Client {
         this.room = msg.room
         this.frame = undefined
         this.ui.lobby(msg.room, this.seat)
-        this.ui.status(this.bridge ? 'Соединение установлено' : 'Подготовка трассы…')
+        this.ui.status(this.bridge ? 'Connected' : 'Preparing circuit…')
         const hello = ++this.hello
         void (this.load ??= this.ui.loading())
           .then((api) => {
@@ -155,7 +155,7 @@ export class Client {
           })
           .catch((e) => {
             console.error(e)
-            this.closed('Не удалось загрузить трассу. Проверьте поддержку WebGL 2.')
+            this.closed('Could not load the track. Check WebGL 2 support.')
           })
         clearInterval(this.watchdog)
         this.watchdog = window.setInterval(() => {
@@ -178,15 +178,15 @@ export class Client {
       this.bridge?.lost()
       clearInterval(this.watchdog)
       if (!this.credentials) {
-        this.closed('Сервер недоступен. Проверьте адрес или выберите одиночный заезд.')
+        this.closed('Server unavailable. Check the address or choose a solo event.')
         return
       }
       if (!this.reconnectAt) this.reconnectAt = performance.now()
       if (performance.now() - this.reconnectAt > REJOIN_MS - 500) {
-        this.closed('Время возврата истекло')
+        this.closed('Rejoin window expired')
         return
       }
-      this.ui.status('Связь потеряна · возвращаемся в комнату…')
+      this.ui.status('Disconnected · Returning to room…')
       this.timer = window.setTimeout(() => this.restore(), Math.min(1400, 340 + this.retry++ * 190))
     }
   }
