@@ -1,0 +1,141 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {gunzipSync} from 'node:zlib'
+import {Course} from '../src/tokyo/course'
+import {angle,lap,lapLength,ribbon} from '../src/tokyo/hakone'
+import {along,baseEdge,closestSight,inTunnel,parking,roadEdge,rollingBridge,sights,tunnel} from '../src/tokyo/tour'
+
+const track=new Course('pass')
+const binary=async (key:string)=>gunzipSync(await readFile(new URL('../src/tokyo/media/world/'+key+'.bin',import.meta.url)))
+const close=(a:number,b:number,tolerance=1e-6)=>assert.ok(Math.abs(a-b)<=tolerance,a+' vs '+b)
+
+test('The open circuit is continuous in both directions including the wraparound',()=>{
+  assert.equal(track.extent,9300)
+  assert.equal(track.extent,lapLength)
+  assert.ok(track.spec.length<track.extent)
+  for(const s of [-9300.01,-.25,0,17.83,662.15,7169.85,9299.999,9300,3*lapLength+7]){
+    assert.ok(lap(s)>=0&&lap(s)<lapLength)
+    const a=track.at(s,3.3),b=track.at(s-3*lapLength,3.3)
+    for(const k of ['x','y','z','pitch','heading','bend'] as const)close(a[k],b[k])
+    close(along(s+.748,s),.748)
+    close(along(s-.748,s),-.748)
+  }
+  let ascent=0,descent=0,sharp=0,flat=0
+  for(let i=0;i<lapLength;i++){
+    const a=ribbon[i],b=ribbon[lap(i+1)]
+    close(Math.hypot(b.x-a.x,b.z-a.z),1,.00025)
+    assert.ok(Math.abs(angle(b.heading-a.heading))<.036)
+    assert.ok(Math.abs(a.pitch)<.08)
+    assert.ok(Math.abs(a.bend-b.bend)<.003)
+    ascent+=Math.max(0,b.y-a.y)
+    descent+=Math.max(0,a.y-b.y)
+    if(Math.abs(a.bend)>.012)sharp++
+    if(Math.abs(a.bend)<.002)flat++
+  }
+  close(ascent,descent)
+  // At least a tenth of the pass has a radius below 84 m. Preserve
+  // stretches of at least 1.5 km in total where radius exceeds 500 m.
+  assert.ok(ascent>95,'Missing the descent to the lake')
+  assert.ok(sharp>lapLength*.1,'Hairpins: '+sharp)
+  assert.ok(flat>1500,'Long radius: '+flat)
+})
+
+test('Each destination has a full-width centre and a tapered apron on the intended side',()=>{
+  assert.equal(new Set(sights.map(s=>s.id)).size,9)
+  for(const place of sights){
+    const {s,side,apron}=place
+    assert.equal(closestSight(s+lapLength),place)
+    for(let progress=-60;progress<=60;progress+=.5){
+      const p=s+progress
+      assert.equal(closestSight(p),place)
+      close(roadEdge(p,-side),baseEdge)
+      close(track.edge(p,side),baseEdge+parking(p,side))
+      if(Math.abs(progress)<=22)close(parking(p,side),apron)
+      if(Math.abs(progress)>=56)close(parking(p,side),0)
+      assert.ok(Math.abs(roadEdge(p,side)-roadEdge(p+.5,side))<.193)
+      assert.equal(inTunnel(p),false)
+    }
+  }
+})
+
+test('Triangulated valley clears the road and viaduct and covers the tunnel',async()=>{
+  const bytes=await binary('caldera')
+  assert.equal(bytes.toString('ascii',0,4),'TG02')
+  const ox=bytes.readInt32LE(4),oz=bytes.readInt32LE(8),step=bytes.readUInt32LE(12),size=bytes.readUInt32LE(16)
+  const n=bytes.readUInt32LE(20)+bytes.readUInt32LE(24)
+  let offset=28
+  const heights=new Int16Array(size*size)
+  for(let i=0;i<size*size;i++){
+    heights[i]=bytes.readInt16LE(offset)+(i%size?heights[i-1]:0)
+    offset+=2
+  }
+  let count=0
+  for(let i=0;i<n;i++){
+    const vertices=bytes.readUInt32LE(offset),indices=bytes.readUInt32LE(offset+4)
+    offset+=8+vertices*20
+    assert.equal(indices%3,0)
+    const width=vertices>=65536?4:2
+    for(let j=0;j<indices;j++){
+      if(bytes.readUIntLE(offset,width)>=vertices)assert.fail('Out of range index in block '+i)
+      offset+=width
+    }
+    count+=indices/3
+  }
+  assert.ok(count>450000)
+  assert.equal(offset,bytes.byteLength)
+  function elevation(s:number,side=0){
+    const {x,y,z}=track.at(s,side)
+    const i=Math.round((x-ox)/step),j=Math.round((z-oz)/step)
+    return heights[j*size+i]*.02-y
+  }
+  for(let s=0;s<track.extent;s++){
+    if(s<tunnel[0]-5||s>tunnel[1]+5){
+      for(const x of [-3.56,0,3.56])assert.ok(elevation(s,x)<-.19,'Tarmac intersects hillside at '+s+' '+x)
+    }
+    if(s>tunnel[0]+5&&s<tunnel[1]-5){
+      assert.ok(inTunnel(s)&&inTunnel(s-lapLength))
+      assert.ok(elevation(s)>9.15,'Tunnel roof at '+s)
+    }
+    if(s>rollingBridge[0]+24&&s<rollingBridge[1]-24)assert.ok(elevation(s)<-18)
+  }
+  assert.ok(elevation(3060,55)<-4.5&&elevation(4230,55)<-6)
+})
+
+test('Forest and roadside assets contain indexed geometry and valid species for every stand',async()=>{
+  const forest=await binary('woodland')
+  assert.equal(forest.toString('ascii',0,4),'TG01')
+  const count=forest.readUInt32LE(12)
+  assert.ok(count>80000&&count<250000)
+  assert.equal(forest.length,16+count*12)
+  const seen=new Set<number>()
+  for(let at=16;at<forest.length;at+=12){
+    const species=forest[at+7]
+    assert.ok(species<8&&forest[at+8]<10&&forest[at+6]>50)
+    seen.add(species)
+  }
+  assert.equal(seen.size,8)
+  for(const [key,expected,stride] of [['grove',16,10],['wild',32,9]] as const){
+    const library=await binary(key)
+    assert.equal(library.readUInt32LE(4),expected)
+    let at=8,last=0
+    for(let i=0;i<expected;i++){
+      const n=library.readUInt32LE(at),k=library.readUInt32LE(at+4)
+      assert.ok(k%3===0&&k>=60&&n<65536)
+      if(i%2)assert.ok(k<last)
+      last=k
+      at+=8
+      for(let j=0;j<n;j++){
+        for(let a=0;a<stride;a++)assert.ok(Number.isFinite(library.readFloatLE(at+4*a)))
+        for(const a of [6,7]){
+          const u=library.readFloatLE(at+4*a)
+          assert.ok(u>=0&&u<=1)
+        }
+        at+=stride*4
+      }
+      for(let j=0;j<k;j++,at+=2)assert.ok(library.readUInt16LE(at)<n)
+      at+=(k%2)*2
+    }
+    assert.equal(at,library.length)
+  }
+})
