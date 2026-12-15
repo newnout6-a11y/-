@@ -1,0 +1,242 @@
+{
+  "tyre": {
+    "source": "old_tyre",
+    "bounds": [
+      0.6,
+      0.6,
+      0.165
+    ]
+  },
+  "cart": {
+    "source": "tool_cart",
+    "bounds": [
+      1.2734,
+      0.9631,
+      0.752
+    ]
+  },
+  "chest": {
+    "source": "metal_tool_chest",
+    "bounds": [
+      0.6847,
+      0.6518,
+      0.4072
+    ]
+  },
+  "lamp": {
+    "source": "hanging_industrial_lamp",
+    "bounds": [
+      0.5496,
+      1.3554,
+      0.5496
+    ]
+  },
+  "case": {
+    "source": "metal_toolbox",
+    "bounds": [
+      0.4,
+      0.3044,
+      0.2695
+    ]
+  },
+  "vice": {
+    "source": "bench_vice_01",
+    "bounds": [
+      0.2005,
+      0.2851,
+      0.3948
+    ]
+  },
+  "red": {
+    "source": "korean_fire_extinguisher_01",
+    "bounds": [
+      0.279,
+      0.6581,
+      0.3674
+    ]
+  },
+  "welder": {
+    "source": "portable_welding_cart",
+    "bounds": [
+      0.8365,
+      1.5603,
+      0.6549
+    ]
+  },
+  "can": {
+    "source": "metal_jerrycan",
+    "bounds": [
+      0.35,
+      0.4546,
+      0.1692
+    ]
+  },
+  "stool": {
+    "source": "metal_stool_02",
+    "bounds": [
+      0.4455,
+      0.4565,
+      0.4712
+    ]
+  },
+  "trolley": {
+    "source": "industrial_storage_cart",
+    "bounds": [
+      1.6023,
+      1.3767,
+      1.0988
+    ]
+  },
+  "picnic": {
+    "source": "wooden_picnic_table",
+    "bounds": [
+      2.241,
+      0.7451,
+      3.0212
+    ]
+  },
+  "cafe": {
+    "source": "outdoor_table_chair_set_01",
+    "bounds": [
+      0.7417,
+      0.8546,
+      1.7162
+    ]
+  },
+  "trail": {
+    "source": "planter_box_01",
+    "bounds": [
+      0.9048,
+      0.4236,
+      0.4097
+    ]
+  },
+  "bench": {
+    "source": "painted_wooden_bench",
+    "bounds": [
+      1.1649,
+      0.8893,
+      0.4965
+    ]
+  },
+  "inn": {
+    "source": "wooden_lantern_01",
+    "bounds": [
+      0.2207,
+      0.5271,
+      0.2334
+    ]
+  },
+  "rack": {
+    "source": "worn_metal_rack",
+    "bounds": [
+      0.9154,
+      1.9,
+      0.6
+    ]
+  },
+  "round": {
+    "source": "round_wooden_table_02",
+    "bounds": [
+      0.7962,
+      0.746,
+      0.7895
+    ]
+  },
+  "drum": {
+    "source": "barrel_03",
+    "bounds": [
+      0.6339,
+      0.9276,
+      0.6386
+    ]
+  },
+  "tube": {
+    "source": "mounted_fluorescent_lights",
+    "bounds": [
+      0.9122,
+      0.0354,
+      0.0402
+    ]
+  },
+  "glass": {
+    "source": "binoculars",
+    "bounds": [
+      0.1654,
+      0.0655,
+      0.2856
+    ]
+  },
+  "crate": {
+    "source": "wooden_crate_02",
+    "bounds": [
+      0.529,
+      0.463,
+      1.1629
+    ]
+  },
+  "seat": {
+    "source": "folding_wooden_stool",
+    "bounds": [
+      0.526,
+      0.4413,
+      0.5443
+    ]
+  },
+  "spot": {
+    "source": "flood_lights",
+    "bounds": [
+      0.6847,
+      0.421,
+      0.2229
+    ]
+  },
+  "box": {
+    "source": "planter_box_02",
+    "bounds": [
+      1.2461,
+      0.4514,
+      0.4619
+    ]
+  },
+  "sconce": {
+    "source": "industrial_wall_lamp",
+    "bounds": [
+      0.2735,
+      0.4283,
+      0.139
+    ]
+  },
+  "oil": {
+    "source": "small_oil_can_01",
+    "bounds": [
+      0.266,
+      0.2358,
+      0.1023
+    ]
+  },
+  "ladder": {
+    "source": "wooden_ladder",
+    "bounds": [
+      0.9592,
+      1.3349,
+      0.4993
+    ]
+  },
+  "bucket": {
+    "source": "wooden_bucket_01",
+    "bounds": [
+      0.3647,
+      0.5493,
+      0.3393
+    ]
+  },
+  "spanner": {
+    "source": "adjustable_wrench",
+    "bounds": [
+      0.068,
+      0.2533,
+      0.03
+    ]
+  }
+}

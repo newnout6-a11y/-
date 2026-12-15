@@ -3,14 +3,14 @@ import { lap,lapLength } from './hakone'
 export type Sight={s:number;side:-1|1;apron:number;name:[string,string];jp:string;id:string;view:number}
 export const sights:Sight[]=[
   {s:0,side:1,apron:3.8,id:'pass',name:['Перевал Хаконе','Hakone Pass'],jp:'箱根峠',view:2.63},
-  {s:930,side:1,apron:6.4,id:'falls',name:['Роща у водопада','Cascade Grove'],jp:'滝の森',view:1.4},
-  {s:2210,side:-1,apron:7.8,id:'tea',name:['Чайная на спуске','The Tea House'],jp:'峠の茶屋',view:-1.46},
-  {s:3060,side:1,apron:6.8,id:'lake',name:['Озеро Аси','Lake Ashi'],jp:'芦ノ湖',view:1.48},
-  {s:4230,side:1,apron:6.5,id:'pier',name:['Лодочная станция','Boat Landing'],jp:'元箱根港',view:1.28},
-  {s:5280,side:-1,apron:7.1,id:'cedars',name:['Дорога кедров','Cedar Avenue'],jp:'杉並木',view:-1.36},
+  {s:930,side:1,apron:6.4,id:'falls',name:['Роща у водопада','Cascade Grove'],jp:'滝の森',view:1.439},
+  {s:2210,side:-1,apron:7.8,id:'tea',name:['Чайная на спуске','The Tea House'],jp:'峠の茶屋',view:-1.995},
+  {s:3060,side:1,apron:6.8,id:'lake',name:['Озеро Аси','Lake Ashi'],jp:'芦ノ湖',view:1.328},
+  {s:4230,side:1,apron:6.5,id:'pier',name:['Лодочная станция','Boat Landing'],jp:'元箱根港',view:1.481},
+  {s:5280,side:-1,apron:7.1,id:'cedars',name:['Дорога кедров','Cedar Avenue'],jp:'杉並木',view:-1.64},
   {s:6550,side:1,apron:7.6,id:'sky',name:['Высокий луг','Silver Grass Ridge'],jp:'仙石原',view:1.31},
-  {s:7570,side:-1,apron:6.8,id:'fuji',name:['Вид на Фудзи','Fuji Lookout'],jp:'三国峠',view:-1.69},
-  {s:8850,side:-1,apron:8.6,id:'workshop',name:['Горная мастерская','Ridge Workshop'],jp:'峠の工房',view:-1.6}
+  {s:7570,side:-1,apron:6.8,id:'fuji',name:['Вид на Фудзи','Fuji Lookout'],jp:'三国峠',view:-2.418},
+  {s:8850,side:-1,apron:8.6,id:'workshop',name:['Горная мастерская','Ridge Workshop'],jp:'峠の工房',view:-1.912}
 ]
 
 export const rollingBridge=[479,662] as const

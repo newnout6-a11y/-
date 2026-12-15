@@ -181,6 +181,15 @@ def construct():
         weight=smooth((length+8-np.abs(index-at))/11)*smooth((width+8-lr*side)/10)*smooth(lr*side/5)
         raised=(road[at,2]-baseline)*smooth((lr*side-edge-1)/4)
         y=mix(y,baseline+raised-.168,weight*(lr*side<width+8))
+    # The near ridge used to eclipse Fuji at the western pull-in. Carve
+    # an irregular saddle between two knolls along the actual summit bearing.
+    fx,fz=x-1080.43,z-397.94
+    axial=.6651*fx+.7467*fz
+    cross=.7467*fx-.6651*fz
+    opening=smooth((49+.22*axial-np.abs(cross))/26)*smooth((side*-1-22)/14)
+    opening*=smooth((axial-13)/30)*smooth((260-axial)/108)
+    low=16.76-.182*np.maximum(0,axial-31)+facets*3.54+rough*1.17+.14*chips
+    y=mix(y,np.minimum(y,low),opening)
     # The viaduct and the tunnel are continuous with their portals.
     a,b=line['rollingBridge']
     y-=np.maximum(0,y-baseline+37+lo*6)*along(a+15,b-15,33)*np.exp(-side**2/21000)
@@ -255,7 +264,13 @@ def plant_forest(mesh,pos,lo,facets,rough,y,direct,ambient,green):
     # Frame the first photograph through a small gap.
     available &= ~((x>0)&(z>x*.45)&(z<x*2.6)&(dist<162)&(s<180))
     # Fuji and the lake should be visible from their respective balconies.
-    available &= ~((s>7480)&(s<7650)&(side<0)&(dist<117))
+    fx,fz=x-1080.43,z-397.94
+    sight=.6651*fx+.7467*fz
+    flank=np.abs(.7467*fx-.6651*fz)
+    window=(sight>1)&(sight<137)&(flank<23+.138*sight)&(side<0)
+    available &= ~window
+    glade=(s>7460)&(s<7650)&(side<0)&(dist<160)
+    fullness=np.where(glade,.66+.14*f,fullness)
     available &= ~((s>2670)&(s<4340)&(side>0)&(dist<88))
     ids=np.flatnonzero(available & (rng.random(len(s))<fullness))
     simplex=mesh.find_simplex(coords[ids])

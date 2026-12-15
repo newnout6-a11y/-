@@ -79,7 +79,7 @@ def direction_signs():
         item(116+k,im)
     for i,jp,en,bg in [(125,'長尾トンネル','NAGAO  TUNNEL     300 m',navy),
                        (126,'深沢大橋','FUKASAWA   BRIDGE',green),(139,'芦ノ湖遊覧船','LAKE ASHI    CRUISES',navy),
-                       (143,'箱根峠','HAKONE   PASS    846 m','#3c4f39')]:
+                       (143,'富士山','MT.  FUJI     3,776 m','#3c4f39')]:
         im,d=board(1024,352,bg)
         rule(d,1024,352,cream,12,15,5)
         write(d,512,113,jp,135)
