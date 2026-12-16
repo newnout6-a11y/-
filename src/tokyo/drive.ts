@@ -1,7 +1,7 @@
 import { cars,civilians,type CarId,type Vehicle } from './cars'
 import { Course,clamp,damp,random,smooth,type Route } from './course'
 import {VehicleDynamics,bodyReach,still} from './vehicle'
-import {along,closestSight,type Sight} from './tour'
+import {along,closestSight,parkedAt,type Sight} from './tour'
 
 export const dt=1/120
 export type Controls={steer:number;gas:number;brake:number;handbrake:boolean;nitro:boolean;signal:number}
@@ -94,6 +94,8 @@ export class Drive {
   waiting=true
   sightseeing?:Sight
   discovered?:Sight
+  destination?:Sight
+  stopped?:Sight
   private dwell=0
   private startSight?:Sight
   private signalInput=0
@@ -165,8 +167,8 @@ export class Drive {
     this.speed=this.slip=this.lateral=this.impact=this.dwell=this.driftRun=this.steering=0
     this.settle=this.edgeTime=this.signDir=this.signTime=this.signalInput=0
     Object.assign(this.pose,still)
-    this.sightseeing=this.discovered=undefined
-    this.startSight=closestSight(s)
+    this.sightseeing=this.discovered=this.stopped=undefined
+    this.startSight=parkedAt(s,x,0)
     this.departure=this.odometer
   }
   private departure=0
@@ -471,11 +473,15 @@ export class Drive {
     this.pose.signal=(this.blink-this.signTime)%.68<.343?this.signDir:0
     const near=closestSight(car.s)
     const delta=abs(along(car.s,near.s))
-    this.sightseeing=delta<=52?near:undefined
+    this.sightseeing=delta<=124?near:undefined
+    this.stopped=parkedAt(car.s,car.x,car.speed)
     const fromStart=this.odometer-this.departure
-    if(delta<29&&car.x*near.side>4.04&&car.speed<1.4&&fromStart>4&&
+    if(this.stopped&&fromStart>4&&
        (near!==this.startSight||fromStart>32)){
-      if(this.dwell<.68&&(this.dwell+=step)>=.68)this.discovered=near
+      if(this.dwell<.68&&(this.dwell+=step)>=.68){
+        this.discovered=near
+        if(near===this.destination)this.destination=undefined
+      }
     }else this.dwell=0
   }
   tick(input:Controls,step=dt){

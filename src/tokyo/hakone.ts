@@ -49,7 +49,10 @@ for(let i=0;i<size;i++){
 perimeter+=distance(samples[samples.length-1],samples[0])
 export const lapLength=Math.round(perimeter/100)*100
 export function lap(s:number){
-  return s-Math.floor(s/lapLength)*lapLength
+  const at=s-Math.floor(s/lapLength)*lapLength
+  // Reversing over the origin can round a sub-picometre remainder up to
+  // a whole lap. The ribbon is indexed on a half-open interval.
+  return at>=lapLength||at<0?0:at
 }
 const meters:number[][]=[]
 let cursor=0

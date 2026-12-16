@@ -1,0 +1,40 @@
+attribute vec4 color;
+uniform vec4 hubs;
+uniform vec4 motion;
+uniform vec2 lean;
+varying vec3 world,dir,model;
+varying vec4 tags;
+varying vec2 texCoord;
+mat2 turn(float a){
+  float c=cos(a),s=sin(a);
+  return mat2(c,s,-s,c);
+}
+void main(){
+  vec3 p=position,n=normal;
+  tags=vec4(floor(color.x*31.875+.5),floor(color.y*7.96875+.5),color.zw);
+  texCoord=uv;
+  if(tags.y>.5){
+    float side=mod(tags.y,2.)<.5?1.:-1.;
+    bool front=tags.y<2.5;
+    vec3 pivot=vec3(hubs.z*side,hubs.w,front?hubs.x:hubs.y);
+    p-=pivot;
+    mat2 spin=turn(-motion.x);
+    p.yz=spin*p.yz;n.yz=spin*n.yz;
+    if(front){
+      mat2 steer=turn(motion.y);
+      p.xz=steer*p.xz;n.xz=steer*n.xz;
+    }
+    p+=pivot;
+  }else{
+    p.y-=.39;
+    mat2 roll=turn(lean.x);
+    mat2 pitch=turn(lean.y);
+    p.xy=roll*p.xy;n.xy=roll*n.xy;
+    p.yz=pitch*p.yz;n.yz=pitch*n.yz;
+    p.y+=.39;
+  }
+  model=p;
+  dir=mat3(modelMatrix)*n;
+  world=(modelMatrix*vec4(p,1.)).xyz;
+  gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+}

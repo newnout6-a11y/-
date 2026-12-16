@@ -1,5 +1,6 @@
 import {clamp,type Course,type Frame} from './course'
 import {along, closestSight} from './tour'
+import {Box3,Quaternion,Ray,Vector3} from 'three'
 
 /** Angles are relative to the road, so a parked car can be photographed in
  * either direction. FOV always describes the short side in landscape. */
@@ -36,4 +37,20 @@ export function eyePoint(road:Course,s:number,p:Frame,angle:number,radius:number
   const limit=road.edge(station,Math.sign(lateral))-.282
   const correction=clamp(lateral,-limit,limit)-lateral
   return {x:x+dx*correction,y:a.y+height,z:z+dz*correction}
+}
+
+const local=new Quaternion(),sightline=new Ray(),hit=new Vector3(),body=new Box3()
+const margin=new Vector3(.36,.28,.26)
+/** Clip only the finite eye-to-driver segment. A long ray would also remove
+ * the next vehicle we are about to catch. Work in the other car's local
+ * axes so a tall van on a bend and a low coupe under the high camera differ. */
+export function blocksDriver(eye:Vector3,driver:Vector3,centre:Vector3,rotation:Quaternion,bounds:Box3){
+  const reach=eye.distanceToSquared(driver)
+  if(centre.distanceToSquared(eye)>2*reach+50)return false
+  local.copy(rotation).invert()
+  sightline.origin.subVectors(eye,centre).applyQuaternion(local)
+  sightline.direction.subVectors(driver,eye).applyQuaternion(local).normalize()
+  body.copy(bounds).expandByVector(margin)
+  if(body.containsPoint(sightline.origin))return true
+  return !!sightline.intersectBox(body,hit)&&sightline.origin.distanceToSquared(hit)<reach
 }

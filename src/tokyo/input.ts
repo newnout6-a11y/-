@@ -3,7 +3,7 @@ import { clamp } from './course'
 
 const hot = new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight',
   'KeyF','KeyT','KeyZ','KeyX','KeyV','KeyW','KeyS','KeyA','KeyD','KeyB','KeyQ','KeyE','KeyC','KeyL','KeyH','KeyR','KeyM','Enter','Escape','KeyP',
-  'Equal','Minus','NumpadAdd','NumpadSubtract'])
+  'KeyN','Equal','Minus','NumpadAdd','NumpadSubtract'])
 export function trigger(value:number){
   return clamp((value-.06)/.94,0,1)
 }

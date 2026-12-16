@@ -1,0 +1,44 @@
+.touring{
+  color:#fffdf4;
+  background:linear-gradient(to top,#13131155,transparent 16%);
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 2px 12px #14140de6,0 1px 3px #140f079c
+}
+.touring .square,.touring .tap{background:#19181487;border:1px solid #fff8e442;backdrop-filter:blur(7px)}
+.touring .tap.on{background:#f6ebdce0;color:#181713;text-shadow:none}
+.touring .tap.accelerate{background:#473b2daa;border-color:#fdf2d192}
+.touring .tap.accelerate.on{background:#f7f2e7cf}
+.touring .tap.hand{position:absolute;bottom:calc(100% + .9rem);right:0;font-size:1.3rem;width:66%;height:72%}
+.touring .location{position:absolute;left:3.45vw;top:4.45dvh;text-align:left}
+.touring .location small{font-weight:600;letter-spacing:.17em;font-size:max(10px,.76rem)}
+.touring .location strong{display:block;font-size:max(13px,1.09rem);font-weight:530}
+.touring.minimal .location,.touring.minimal .driver,.touring.minimal #earned,.touring.minimal #lesson{display:none}
+.touring.minimal:not(:has(.pedals)) .corner{opacity:0;transition:opacity .22s}
+.touring.minimal .corner:hover,.touring.minimal .corner:focus-within{opacity:1}
+.driver{display:flex;align-items:baseline;gap:.43rem;position:absolute;bottom:5.4dvh;right:3.45vw}
+.pace{align-self:center;display:flex;align-items:center;gap:.34rem;margin-right:.55rem}
+.pace button{min-width:32px;min-height:32px;font-size:1.2rem;color:#fffdf4;padding:.47rem .63rem;border:1px solid #f6edd96b;border-radius:4rem;background:#18171273}
+.pace:not(:has(#hold.active)) .adjust{display:none}
+.pace #hold{gap:.34rem;font-size:max(11px,.86rem)}
+.pace #hold:disabled{opacity:.5;cursor:default}
+.driver #hold.active{color:#213833;background:#e8f6ceeb}
+.driver #gear{align-self:center;display:inline-grid;place-content:center;min-width:1.55em;height:1.55em;font-weight:570;background:#19171699;font-size:max(12px,.95rem);border-radius:.32em}
+.driver #speed{font:520 max(29px,2.8rem)/1 Golos,sans-serif;letter-spacing:-.055em}
+.driver small{font-weight:550;font-size:max(10px,.82rem)}
+#lesson,#earned{position:absolute;font-weight:550;left:3.45vw;bottom:5.91dvh;white-space:pre;line-height:1.3;font-size:max(.92rem,12px)}
+#earned{opacity:0}
+.touring:has(.pedals) .driver{right:50%;bottom:5.5dvh;transform:translateX(50%);white-space:nowrap;gap:.36rem}
+.touring:has(.pedals) #lesson,.touring:has(.pedals) #earned{left:0;width:100%;text-align:center;bottom:18dvh}
+@media(max-aspect-ratio:1/1){
+ .touring:has(.pedals) .driver{flex-wrap:wrap;justify-content:center}
+ .touring:has(.pedals) .pace{margin:0}
+ .touring:has(.pedals) .driver{bottom:calc(7dvh + 16vw)}
+ .touring:has(.pedals) #lesson,.touring:has(.pedals) #earned{bottom:calc(12dvh + 16vw)}
+ .touring .tap.hand{width:45%;height:73%}
+ .touring .location{max-width:50%}
+}
+@media (orientation:landscape) and (max-height:480px){
+ .mixer .channel{padding:.08rem .3rem}
+ .options .option-body{max-height:75dvh}
+ .setting-links .text-btn{padding:.6rem .3rem}
+}

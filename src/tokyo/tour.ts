@@ -35,6 +35,10 @@ export function parking(s:number,side:number){
   return t*t*(3-2*t)*place.apron
 }
 export function roadEdge(s:number,side:number){return baseEdge+parking(s,side)}
+export function parkedAt(s:number,x:number,speed:number){
+  const point=closestSight(s)
+  return Math.abs(along(s,point.s))<29&&x*point.side>4.04&&speed<1.4?point:undefined
+}
 export function inTunnel(s:number){
   const x=lap(s)
   return x>tunnel[0]&&x<tunnel[1]
