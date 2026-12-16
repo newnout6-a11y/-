@@ -1,6 +1,6 @@
 /** Loopback-only preview for an unpacked game archive. No dependencies. */
-import { createServer } from 'node:http'
-import { statSync, createReadStream } from 'node:fs'
+import { createServer,get } from 'node:http'
+import { statSync,createReadStream,readFileSync } from 'node:fs'
 import { resolve,extname } from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -31,15 +31,61 @@ export function preview(root=output){
     createReadStream(path).on('error',()=>res.destroy()).pipe(res)
   })
 }
+const host='127.0.0.1'
+const address=n=>'http://'+host+':'+n+'/'
+
+// Only reuse the same build. Its index references the hashed game bundle.
+// Keep the original origin (and the player's garage) across double clicks.
+function sameGame(root,n){
+  const index=readFileSync(resolve(root,'index.html'))
+  return new Promise(done=>{
+    const req=get(address(n),{agent:false,signal:AbortSignal.timeout(1300)},res=>{
+      if(res.statusCode!==200||!res.headers['content-type']?.startsWith('text/html')||
+         Number(res.headers['content-length'])!==index.length){
+        res.destroy()
+        done(false)
+        return
+      }
+      const chunks=[]
+      res.on('data',chunk=>chunks.push(chunk))
+      res.once('end',()=>done(Buffer.concat(chunks).equals(index)))
+      res.once('error',()=>done(false))
+      res.once('close',()=>done(false))
+    })
+    req.once('error',()=>done(false))
+  })
+}
+
+export async function launch(root=output,preferred=port){
+  if(!Number.isInteger(preferred)||preferred<0||preferred>65535)throw new RangeError('Invalid TOKYO_PORT')
+  const srv=preview(root)
+  const listen=n=>new Promise((ok,fail)=>{
+    const onError=e=>{srv.off('listening',onReady);fail(e)}
+    const onReady=()=>{srv.off('error',onError);ok()}
+    srv.once('error',onError)
+    srv.once('listening',onReady)
+    srv.listen(n,host)
+  })
+  try{
+    await listen(preferred)
+  }catch(e){
+    if(!preferred||e.code!=='EADDRINUSE')throw e
+    if(await sameGame(root,preferred))return {url:address(preferred),server:null}
+    await listen(0)
+  }
+  return {url:address(srv.address().port),server:srv}
+}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const srv=preview()
-  srv.listen(port,'127.0.0.1',()=>{
-    const url='http://127.0.0.1:'+srv.address().port+'/'
+  try{
+    const {url}=await launch()
     console.log('TOUGE  '+url)
     if(process.argv.includes('--open')){
       const [cmd,args]=process.platform==='win32'?['rundll32.exe',['url.dll,FileProtocolHandler',url]]:
         process.platform==='darwin'?['open',[url]]:['xdg-open',[url]]
       spawn(cmd,args,{stdio:'ignore',windowsHide:true}).on('error',()=>console.log('Open '+url+' in your browser.')).unref()
     }
-  })
+  }catch(error){
+    console.error('TOUGE launch failed.',error.message)
+    process.exitCode=1
+  }
 }

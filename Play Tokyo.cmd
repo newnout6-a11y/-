@@ -4,14 +4,25 @@ cd /d "%~dp0"
 set "TOKYO_DIR="
 set "TOKYO_PORT="
 title TOUGE
-if not exist "output\reboot\yandex\assets\Player.wasm" (
-  call npm run build:tokyo
-  if errorlevel 1 goto failed
+where.exe node.exe >nul 2>nul
+if errorlevel 1 (
+  echo Node.js 22.13 or newer is required to run this local preview.
+  pause
+  exit /b 1
 )
+if not exist "output\reboot\yandex\index.html" goto build
+if not exist "output\reboot\yandex\assets\Player.wasm" (
+  goto build
+)
+goto play
+:build
+call npm run build:tokyo
+if errorlevel 1 goto failed
+:play
 node tools\tokyo\serve.mjs --open
 if errorlevel 1 goto failed
 exit /b 0
 :failed
-echo Build or launch failed. Install Node.js 22.13 or newer, run npm ci, then npm run build:tokyo.
+echo TOUGE could not start. See the error above.
 pause
 exit /b 1
