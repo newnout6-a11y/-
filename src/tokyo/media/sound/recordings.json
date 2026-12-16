@@ -1,0 +1,46 @@
+{
+  "rate": 24000,
+  "loops": {
+    "six": [
+      4800,
+      92592
+    ],
+    "four2": [
+      106992,
+      82098
+    ],
+    "idle": [
+      198690,
+      52879
+    ],
+    "impala": [
+      261169,
+      91808
+    ],
+    "v8": [
+      362577,
+      55191
+    ],
+    "tyre": [
+      427368,
+      15555
+    ],
+    "river": [
+      452523,
+      242953
+    ],
+    "grove": [
+      705076,
+      593666
+    ]
+  },
+  "credits": [
+    "vumseplutten1709 · https://freesound.org/people/vumseplutten1709/sounds/323049/",
+    "NHumphrey · https://freesound.org/people/NHumphrey/sounds/200973/",
+    "myeclecticself · https://freesound.org/people/myeclecticself/sounds/585215/",
+    "YannSauvin · https://freesound.org/people/YannSauvin/sounds/779211/",
+    "FFKoenigsegg20012017 · https://freesound.org/people/FFKoenigsegg20012017/sounds/339703/",
+    "egomassive / RutgerMuller · https://freesound.org/people/egomassive/sounds/536769/",
+    "Thimras · https://opengameart.org/content/park-ambiences"
+  ]
+}
