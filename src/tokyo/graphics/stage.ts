@@ -19,7 +19,7 @@ import composite from './composite.glsl?raw'
 
 export interface Shot {
   place:Frame; distance:number; yaw:number; pose:Pose; speed:number; boost:number;
-  photo?:Photo;follow?:number;free?:boolean;showroom:number; orbit:number; garage:boolean; view:number; impact:number; headlights:boolean
+  photo?:Photo;follow?:number;free?:boolean;showroom:number; orbit:number; tilt?:number; zoom?:number; garage:boolean; view:number; impact:number; headlights:boolean
 }
 const up=new Vector3(0,1,0)
 const projectedSun=new Vector4()
@@ -168,16 +168,20 @@ export abstract class Presentation {
     // the entire slip angle. A hood camera always follows the chassis.
     const wanted=wrapAngle(q.yaw+.72*wrapAngle((q.follow??q.yaw)-q.yaw))
     this.swingYaw=menu>.7?wanted:wrapAngle(this.swingYaw+damp(0,wrapAngle(wanted-this.swingYaw),9,delta))
-    const az=p.heading+(q.view===2?q.yaw:this.swingYaw)
+    const orbit=q.showroom>0||q.view>=2?0:q.orbit
+    const tilt=q.view>=2?0:q.tilt??0
+    const manual=smooth(Math.abs(orbit)/1.26+Math.abs(tilt)*2.7)
+    const az=p.heading+(q.view===2?q.yaw:this.swingYaw)+orbit
     front.set(Math.sin(az),0,-Math.cos(az))
     axis.set(Math.cos(az),0,Math.sin(az))
     const speed=clamp(q.speed/78,0,1)
     const hood=q.view===2
     const far=q.view===1
     const rear=q.view===3
-    const trailing=hood?-1.21:far?8.55:rear?-6.6:5.86+.63*speed
+    const boom=(far?8.55:5.86+.63*speed)+(q.zoom??0)
+    const trailing=hood?-1.21:rear?-6.6:boom*Math.cos(tilt)
     position.copy(centre).addScaledVector(front,-trailing)
-    position.y+=hood?1.27:far?3.92:rear?1.71:1.93+.43*speed
+    position.y+=hood?1.27:rear?1.71:Math.max(.81,(far?3.92:1.93+.43*speed)+boom*Math.sin(tilt)-.47*manual)
     const direction=Math.cos(az-p.heading)
     position.y-=p.pitch*trailing*direction
     if(!rear&&!hood){
@@ -187,17 +191,22 @@ export abstract class Presentation {
       const past=road.at(q.distance-trailing*direction)
       const x=(position.x-past.x)*Math.cos(past.heading)+(position.z-past.z)*Math.sin(past.heading)
       const edge=road.edge(q.distance-trailing*direction,Math.sign(x))-.45
-      const shift=clamp(x,-edge,edge)-x
+      // Lift a side shot over the rail. Sliding the eye all the way to
+      // the shoulder can put the lens inside a car that's already there.
+      const correction=clamp(x,-edge,edge)-x
+      const shift=correction*(1-manual)
       position.x+=Math.cos(past.heading)*shift
       position.z+=Math.sin(past.heading)*shift
+      if(manual>0)position.y+=manual*clamp(Math.abs(correction)*.61,0,3.5)
       position.y+=clamp(past.y-p.y+p.pitch*trailing*direction,-.24,.24)*.82
     }
-    look.copy(centre).addScaledVector(front,rear?-6:hood?20:10)
-    look.y+=rear?.6:hood?1.12:.87+p.pitch*10*direction
+    const lead=10*(1-manual)
+    look.copy(centre).addScaledVector(front,rear?-6:hood?20:lead)
+    look.y+=rear?.6:hood?1.12:.87-.1*manual+p.pitch*lead*direction
     if(!rear){
       const ahead=this.world.course.at(q.distance+direction*(16+speed*7))
       const curve=wrapAngle(ahead.heading-p.heading)
-      look.addScaledVector(axis,clamp(curve*(hood?2.7:3.67),-2.28,2.28))
+      look.addScaledVector(axis,clamp(curve*(hood?2.7:3.67),-2.28,2.28)*(1-manual))
     }
     if(q.impact>0){
       position.x+=Math.sin(t*127)*q.impact*.071
@@ -225,7 +234,7 @@ export abstract class Presentation {
     const sideView=smooth((Math.abs(lateral)-.69)/.31)
     const menuWidth=(small?4.65:6.05)+sideView*1.56
     const menuFov=2*Math.atan(menuWidth*.5/(radius*Math.min(1.94,aspect)))*180/Math.PI
-    const chaseFov=(hood?70:far?60:55.5)+speed*7+q.boost*6.7+narrow*12
+    const chaseFov=(hood?70:far?60:55.5)+speed*7+q.boost*6.7+narrow*12-manual*(far?14:11)*(1-narrow)
     c.fov=chaseFov+(menuFov-chaseFov)*menu
     c.aspect=aspect
     c.up.copy(up)

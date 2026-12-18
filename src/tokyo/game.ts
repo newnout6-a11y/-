@@ -6,6 +6,7 @@ import {sights,type Sight} from './tour'
 import { Garage } from './profile'
 import { initialize,Platform } from './platform'
 import { Input } from './input'
+import { LookAround } from './lens'
 import { Sound } from './sound'
 import { allowOtherAudio,channels,type Channel } from './acoustics'
 import { HUD,markup,type Screen,type Stats } from './view'
@@ -43,6 +44,7 @@ export class Game {
   private entry=0
   private hud?:HUD
   private orbit=0
+  private look=new LookAround()
   private previous:Screen='menu'
   private switching=false
   private notice=0
@@ -53,8 +55,12 @@ export class Game {
   private clockStarted=false
   private requested=''
   constructor(){
-    this.input=new Input(key=>this.key(key),dx=>{
+    this.input=new Input(key=>this.key(key),(dx,dy,zoom)=>{
       if(this.state.screen==='garage'||this.state.screen==='menu')this.orbit+=dx
+      if(this.state.screen==='drive'&&!this.switching){
+        if(this.p.prefs.view===2)this.p.prefs.view=0
+        this.look.turn(dx,dy,zoom)
+      }
     })
     this.state={screen:'loading',profile:this.p,car:this.p.selected,lang:'ru',touch:this.input.touch,guide:openGuide(),
       trial:false,persisted:this.garage.persisted,canWatch:false,adBusy:false,message:''}
@@ -249,6 +255,7 @@ export class Game {
     this.currentEvent=undefined
     this.entry=start&&(start.s!==0||start.yaw!==0)?0:1.13
     this.orbit=0
+    this.look.reset()
     this.shot=parked(track)
     this.garage.start(track.id,trial,this.p.tour)
     if(!this.p.tour)this.audio.ui('go')
@@ -483,6 +490,7 @@ export class Game {
     }
     if(action==='recover'&&this.drive){
       this.input.clear()
+      this.look.reset()
       this.drive.recover()
       this.acc=0
       if(mode==='pause')this.resume()
@@ -492,7 +500,10 @@ export class Game {
       prefs.minimal=!prefs.minimal
       if(mode==='drive')this.show('drive')
     }
-    if(action==='camera')prefs.view=(prefs.view+1)%3
+    if(action==='camera'){
+      this.look.reset()
+      prefs.view=(prefs.view+1)%3
+    }
     if(action==='lights')prefs.lights=!prefs.lights
     if(action==='quality'){
       prefs.quality=(prefs.quality+1)%3
@@ -509,7 +520,7 @@ export class Game {
   }
   private step(delta:number){
     const {state:s,shot,drive:d}=this
-    const input=this.input.read()
+    const input=this.input.read(d?.free,delta)
     if(s.touch!==this.input.touch&&(s.screen==='drive'||s.screen==='pause'))this.show(s.screen)
     if(this.entry>0){
       this.entry=Math.max(0,this.entry-delta)
@@ -519,6 +530,7 @@ export class Game {
       this.acc+=delta
       while(this.acc>=dt){
         d.tick(input)
+        this.input.consumed()
         this.acc-=dt
         if(d.done||s.trial&&d.odometer>=850){this.complete();break}
       }
@@ -546,6 +558,10 @@ export class Game {
       shot.boost=d.boost
       shot.impact=d.impact
       shot.view=this.input.rear?3:this.p.prefs.view
+      this.look.update(delta,d.speed,this.input.dragging)
+      shot.orbit=this.look.yaw
+      shot.tilt=this.look.tilt
+      shot.zoom=this.look.zoom
       this.hud?.update(d,s.trial,this.entry,s.touch)
     }else{
       if(s.screen==='menu'&&Math.abs(this.orbit)>.06)this.orbit=damp(this.orbit,0,.61,delta)

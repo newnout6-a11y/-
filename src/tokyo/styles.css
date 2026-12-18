@@ -31,8 +31,8 @@ h3{font-size:1.55rem}
 section{animation:enter .27s ease-out both}
 @keyframes enter{from{opacity:.1}to{opacity:1}}
 #game{cursor:default;outline:0;touch-action:none}
-body[data-view=garage] #game{cursor:grab}
-body[data-view=garage] #game:active{cursor:grabbing}
+body:is([data-view=garage],[data-view=menu]) #game{cursor:grab}
+body:is([data-view=garage],[data-view=menu],[data-view=drive]) #game:active{cursor:grabbing}
 .corner,header{position:absolute;display:flex;align-items:center;gap:.77rem;z-index:3;right:var(--pad);top:var(--vertical)}
 header{left:var(--pad);right:auto;gap:1.2rem}
 .wallet,.square,.secondary,.tap,.reward-btn{

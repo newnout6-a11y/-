@@ -183,11 +183,13 @@ export function markup(state:Stats) {
       const list=(title:string,keys:string[][])=>`<div class="keys"><h3>${title}</h3>${keys.map(([a,b])=>`<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>`
       return `<section class="sheet options controls">${header(t('Управление','Controls'))}
         <div class="option-body">${list(t('За рулём','Driving'),[
-          [t('Газ и тормоз','Gas and brake'),'W S / ↑ ↓'],[t('Руль','Steer'),'A D / ← →'],[t('Ручник','Handbrake'),'Space'],
+          [t('Газ и тормоз','Gas and brake'),'W S / ↑ ↓'],[t('Руль','Steer'),'A D / ← →'],[t('Ручник','Handbrake'),t('Пробел / J / ПКМ','Space / J / RMB')],
           [t('Камера / вид назад','Camera / look back'),'C / B'],[t('Поворотники','Indicators'),'Q E'],
           [t('Фары / гудок','Lights / horn'),'L / H'],[t('Нитро в соревнованиях','Event boost'),'Shift'],
           [t('Вернуть на дорогу','Return to road'),'X'],[t('Звук / пауза','Audio / pause'),'M / Esc']])}
         <div>${list(t('Прогулка','Free drive'),[
+            [t('Оглядеться','Look around'),t('Тяни по экрану','Drag')],[t('Дистанция камеры','Zoom'),t('Колесо мыши','Mouse wheel')],
+            [t('Ручник в свободной езде','Free drive handbrake'),'Shift'],
           [t('Круиз-контроль','Cruise control'),'F'],[t('Изменить скорость','Adjust cruise'),'− / +'],
           [t('Карта','Map'),'N'],[t('Скрыть интерфейс','Hide HUD'),'T']])}
         <p>${t('Вход в занос — на 60–80 км/ч поверни и на миг зажми ручник. Отпусти его, лови машину рулём в обратную сторону и дозируй газ.','At 60–80 km/h turn in, briefly pull the handbrake, then release it. Countersteer and modulate the throttle.')}</p>

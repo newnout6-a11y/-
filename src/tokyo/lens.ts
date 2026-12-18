@@ -1,6 +1,44 @@
-import {clamp,type Course,type Frame} from './course'
+import {clamp,damp,type Course,type Frame} from './course'
+import {angle} from './hakone'
 import {along, closestSight} from './tour'
 import {Box3,Quaternion,Ray,Vector3} from 'three'
+
+/** Keep the orbit while parked. At speed ease back along the shorter arc
+ * once the driver lets go. Only the lens changes, never the steering. */
+export class LookAround {
+  private azimuth=0
+  private elevation=0
+  private delay=0
+  private zoomTarget=0
+  yaw=0
+  tilt=0
+  zoom=0
+  turn(dx:number,dy:number,zoom:number){
+    if(dx||dy){
+      this.azimuth=angle(this.azimuth+dx)
+      this.elevation=clamp(this.elevation+dy,-.22,.61)
+      this.delay=.79
+    }
+    this.zoomTarget=clamp(this.zoomTarget+zoom,-1.8,4.3)
+  }
+  reset(){
+    this.delay=this.azimuth=this.elevation=this.zoomTarget=this.yaw=this.tilt=this.zoom=0
+  }
+  update(dt:number,speed:number,held:boolean){
+    if(!held&&speed>1.1){
+      this.delay=Math.max(0,this.delay-dt)
+      if(!this.delay){
+        this.azimuth=damp(this.azimuth,0,5.6,dt)
+        this.elevation=damp(this.elevation,0,5.6,dt)
+      }
+    }
+    this.yaw=angle(this.yaw+damp(0,angle(this.azimuth-this.yaw),24,dt))
+    this.tilt=damp(this.tilt,this.elevation,21,dt)
+    this.zoom=damp(this.zoom,this.zoomTarget,12,dt)
+    if(!held&&Math.abs(this.yaw)+Math.abs(this.azimuth)<.0007)this.yaw=this.azimuth=0
+    if(!held&&Math.abs(this.tilt)+Math.abs(this.elevation)<.0007)this.tilt=this.elevation=0
+  }
+}
 
 /** Angles are relative to the road, so a parked car can be photographed in
  * either direction. FOV always describes the short side in landscape. */
