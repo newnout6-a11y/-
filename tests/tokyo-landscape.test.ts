@@ -4,12 +4,31 @@ import {readFile} from 'node:fs/promises'
 import {gunzipSync} from 'node:zlib'
 import {Course} from '../src/tokyo/course'
 import {standLevels} from '../src/tokyo/graphics/standLevels'
+import {lights,passLight,sunPosition} from '../src/tokyo/graphics/light'
+import type {Scenery} from '../src/tokyo/graphics/assets'
 import {angle,lap,lapLength,ribbon} from '../src/tokyo/hakone'
 import {along,baseEdge,closestSight,inTunnel,parking,roadEdge,rollingBridge,sights,tunnel} from '../src/tokyo/tour'
 
 const track=new Course('pass')
 const binary=async (key:string)=>gunzipSync(await readFile(new URL('../src/tokyo/media/world/'+key+'.bin',import.meta.url)))
 const close=(a:number,b:number,tolerance=1e-6)=>assert.ok(Math.abs(a-b)<=tolerance,a+' vs '+b)
+
+test('two sun directions match the baked horizons and only invalidate the pass on change',()=>{
+  const light=lights('pass',{} as Scenery)
+  assert.equal(passLight(light,false),false)
+  assert.equal(passLight(light,true),true)
+  const sun=light.uSun.value
+  close(Math.atan2(sun.x,sun.z)*180/Math.PI,161)
+  close(Math.asin(sun.y)*180/Math.PI,12.6)
+  assert.equal(passLight(light,true),false)
+  assert.equal(passLight(light,false),true)
+  assert.ok(sun.equals(sunPosition('pass')))
+  for(const route of ['night','bay'] as const){
+    const light=lights(route,{} as Scenery)
+    assert.equal(passLight(light,true),false)
+    assert.ok(light.uSun.value.equals(sunPosition(route)))
+  }
+})
 
 test('both tree meshes stay resident throughout each fade, even in reverse or off the centre line',()=>{
   for(const direction of [-1,1])for(const radius of [8,19,34,56]){

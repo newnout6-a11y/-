@@ -9,7 +9,7 @@ type RecordBook={score:number,drift:number,close:number,time:number,starts:numbe
 export interface Prize {
   id:number;base:number;bonus:number;earned:number;extra:boolean;record:boolean;total:number
 }
-export type Prefs=Mixer&{quality:number;view:number;lights:boolean;assist:boolean;minimal:boolean}
+export type Prefs=Mixer&{quality:number;view:number;lights:boolean;assist:boolean;minimal:boolean;dawn:boolean}
 export const perStop=180
 export const perSection=100
 export const interval=500
@@ -55,6 +55,7 @@ export function restore(s:Partial<Profile>={},day=dayKey()):Profile{
     }),
     day,stamps:day===s.day&&Array.isArray(s.stamps)?routes.filter(id=>s.stamps!.includes(id)):[],
     prefs:{...mixer(prefs),
+      dawn:bool(prefs?.dawn,true),
       quality:prefs?.quality===undefined?1:integer(prefs.quality,2),view:integer(prefs?.view,2),
       lights:bool(prefs?.lights,true),assist:bool(prefs?.assist,true),minimal:bool(prefs?.minimal,false)},
     sequence:integer(s.sequence),rewarded:integer(s.rewarded),pending:0,

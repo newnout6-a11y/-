@@ -479,6 +479,10 @@ export class Game {
       if(prefs.sound)this.audio.unlock()
       if(mode==='drive')this.hud?.sound(prefs.sound)
     }
+    if(action==='dawn'){
+      prefs.dawn=!prefs.dawn
+      this.shot.dawn=prefs.dawn
+    }
     if(action==='assist'){
       prefs.assist=!prefs.assist
       if(this.drive)this.drive.motion.assisted=prefs.assist
@@ -569,6 +573,7 @@ export class Game {
       shot.pose.steer=-.065
     }
     shot.headlights=this.p.prefs.lights
+    shot.dawn=this.p.prefs.dawn
     this.action.update(this.elapsed,d)
     this.audio.update(s.car,d,this.stage.world.course.id,shot.garage)
   }

@@ -11,13 +11,14 @@ import { surfaceMaterials } from './materials'
 import { Sun } from './sun'
 import { blocksDriver,eyePoint,type Photo } from '../lens'
 import { bayPose,service } from './locations/workshop'
-import { lights } from './light'
+import { lights,passLight } from './light'
 import { Expressway } from './expressway'
 import { pavement } from './asphalt'
 import air from './air.glsl?raw'
 import composite from './composite.glsl?raw'
 
 export interface Shot {
+  dawn?:boolean
   place:Frame; distance:number; yaw:number; pose:Pose; speed:number; boost:number;
   photo?:Photo;follow?:number;free?:boolean;showroom:number; orbit:number; tilt?:number; zoom?:number; garage:boolean; view:number; impact:number; headlights:boolean
 }
@@ -178,10 +179,11 @@ export abstract class Presentation {
     const hood=q.view===2
     const far=q.view===1
     const rear=q.view===3
-    const boom=(far?8.55:5.86+.63*speed)+(q.zoom??0)
+    const widthAllowance=manual*Math.max(0,3.16/aspect-2.85)
+    const boom=(far?8.55:5.49+.62*speed)+(q.zoom??0)+widthAllowance
     const trailing=hood?-1.21:rear?-6.6:boom*Math.cos(tilt)
     position.copy(centre).addScaledVector(front,-trailing)
-    position.y+=hood?1.27:rear?1.71:Math.max(.81,(far?3.92:1.93+.43*speed)+boom*Math.sin(tilt)-.47*manual)
+    position.y+=hood?1.27:rear?1.71:Math.max(.81,(far?3.92:1.72+.51*speed)+boom*Math.sin(tilt)-.32*manual)
     const direction=Math.cos(az-p.heading)
     position.y-=p.pitch*trailing*direction
     if(!rear&&!hood){
@@ -234,7 +236,7 @@ export abstract class Presentation {
     const sideView=smooth((Math.abs(lateral)-.69)/.31)
     const menuWidth=(small?4.65:6.05)+sideView*1.56
     const menuFov=2*Math.atan(menuWidth*.5/(radius*Math.min(1.94,aspect)))*180/Math.PI
-    const chaseFov=(hood?70:far?60:55.5)+speed*7+q.boost*6.7+narrow*12-manual*(far?14:11)*(1-narrow)
+    const chaseFov=(hood?70:far?60:53.5)+speed*7+q.boost*6.7+narrow*12-manual*(far?14:9)*(1-narrow)
     c.fov=chaseFov+(menuFov-chaseFov)*menu
     c.aspect=aspect
     c.up.copy(up)
@@ -250,6 +252,7 @@ export abstract class Presentation {
     const {world}=this
     world.light.uQuality.value=this.quality
     const free=!!q.free
+    if(passLight(world.light,q.dawn!==false&&q.showroom<.51&&!q.garage))this.dirty=true
     world.sides.update(q.distance,q.showroom>.05,free)
     world.road.material.uniforms.uFinish.value=free?-200:world.course.spec.length
     const l=world.light

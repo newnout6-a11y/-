@@ -32,3 +32,19 @@ export function lights(id:Route, assets:Scenery) {
   }
 }
 export type Light=ReturnType<typeof lights>
+
+// Matched to the two terrain horizons baked in art/tokyo/valley.py.
+const morning=new Vector3().setFromSphericalCoords(1,77.4*Math.PI/180,161*Math.PI/180)
+const evening=sunPosition('pass')
+export function passLight(light:Light,dawn:boolean){
+  if(light.uPhase.value!==1||(light.uSun.value.z<0)===dawn)return false
+  light.uSun.value.copy(dawn?morning:evening)
+  if(dawn){
+    light.uDirect.value.set(3.44,2.157,1.118)
+    light.uAmbient.value.set(.324,.401,.542)
+  }else{
+    light.uDirect.value.set(1.88,1.18,.674)
+    light.uAmbient.value.set(.412,.484,.616)
+  }
+  return true
+}

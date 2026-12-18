@@ -37,6 +37,20 @@ test('An unavailable or malformed local profile never prevents a drive',()=>{
   assert.deepEqual(restore({visited:['tea','tea','alien']}).visited,['tea'])
 })
 
+test('an existing garage inherits sunrise and remembers a return to sunset',()=>{
+  const store=memory()
+  store.setItem('save',JSON.stringify({prefs:{quality:2,lights:false},cash:2100}))
+  const g=new Garage(store)
+  assert.equal(g.data.prefs.dawn,true)
+  g.data.prefs.dawn=false
+  g.save()
+  const p=new Garage(store).data
+  assert.equal(p.prefs.dawn,false)
+  assert.equal(p.prefs.lights,false)
+  assert.equal(p.prefs.quality,2)
+  assert.equal(p.cash,2100)
+})
+
 test('Cruise rewards carry fractional sections across cars, stops and reloads',()=>{
   const store=memory()
   const a=new Garage(store)

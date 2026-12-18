@@ -58,18 +58,30 @@ void main(){
   if(type==1){
     // Pigmented base, metallic flake lobe and a neutral polyurethane coat.
     vec3 pigment=linearize(paint)*vec3(.799,.895,.691);
-    vec3 refl=reflection(r,mix(.192,.695,satin));
+    vec3 refl=reflection(r,mix(.129,.695,satin));
     float lambert=sat(dot(n,normalize(vec3(-.29,.72,-.61))));
     float horizon=smoothstep(-.28,.49,r.y);
     float base=.52+.28*sat(n.y)+.17*lambert;
     vec3 diffuse=pigment*(env*(.78+.22*ao)+uAmbient*(.115+.19*lambert));
     diffuse*=.69+.31*base;
-    float fresnel=.023+.74*edge;
+    float fresnel=.046+.783*edge;
     vec3 flake=reflection(r,.46)*pigment*(.163+.47*horizon);
     vec3 clearcoat=refl*fresnel*(1.-satin*.83);
     vec3 glint=uDirect*sun*(pow(highlight,280.)*pigment*1.05+
         pow(highlight,1120.)*2.6*(1.-satin*.96));
     c=diffuse+flake+clearcoat+glint;
+    if(uPhase==1&&workshop<.01){
+      // The coat reflects a second, broad sky lobe. It runs across the
+      // shoulders even when the narrow solar highlight leaves the frame.
+      float shoulder=smoothstep(-.075,.237,r.y)*(1.-smoothstep(.248,.883,r.y));
+      float clear=1.-satin*.87;
+      float ribbon=pow(sat(dot(r,uSun)),41.);
+      vec3 horizonColor=min(refl,vec3(2.8))*(.061+.193*edge);
+      c+=clear*shoulder*horizonColor*ao;
+      c+=clear*uDirect*shadow*ribbon*(.086+.534*edge);
+      c+=clear*vec3(.06,.067,.075)*edge*sat(.45+n.y);
+      c*=.883+.117*sat(n.y+.56);
+    }
     if(workshop>.01&&r.y>.05){
       // Reflection of the overhead tubes in the clear coat, corrected for
       // parallax across the bonnet. Keep highlights broad on brushed paint.
@@ -89,7 +101,7 @@ void main(){
     vec3 smoke=type==4?vec3(.032,.044,.052):vec3(.006,.012,.019);
     float trans=type==4?.85:.52;
     alpha=glassPass>1.5?1.-trans*(1.-f):1.;
-    c=smoke+refl*f*.83/alpha+pow(highlight,900.)*sun*uDirect*.72;
+    c=smoke+refl*(f+.024)*.86/alpha+pow(highlight,900.)*sun*uDirect*.72;
     c*=.66+.34*ao;
   }else if(type==5||type==6||type==8||type==9||type==10){
     float rough=type==5?.135:type==8?.30:.51;
@@ -138,10 +150,10 @@ void main(){
       vec2 centre=inner?vec2(.449,.823):vec2(.645,.847);
       vec2 delta=(p-centre)/(inner?vec2(.070,.076):vec2(.091,.097));
       float radius=length(delta);
-      float aa=clamp(fwidth(radius)*.47,.019,.204);
+      float aa=clamp(fwidth(radius)*.63,.019,.204);
       float groove=smoothstep(.587-aa,.63+aa,radius)*(1.-smoothstep(.826-aa,.87+aa,radius));
       float iris=1.-smoothstep(.18-aa,.38+aa,radius);
-      ring=.073+.843*groove+.255*iris;
+      ring=.043+1.146*groove+.156*iris;
       depth=.287+.659*groove+.456*iris;
       bezel=smoothstep(.87-aa,.997+aa,radius);
       ridge=.5+.5*sin(radius*87.)*(1.-smoothstep(.027,.061,aa));
@@ -155,7 +167,7 @@ void main(){
     vec3 ruby=vec3(.185,.0028,.0049)*stripe*depth*(.834+.376*ridge);
     c=ruby*(env+.126);
     if((car==2||car==4)&&tags.w>.3)c=mix(c,tex*env,.71);
-    c+=vec3(.927,.003,.001)*(running+brakes*1.236)*ring;
+    c+=vec3(1.,.008,.001)*(running+brakes*1.326)*ring;
     c+=vec3(.56,.118,.026)*brakes*brakes*.34*ring;
     c=mix(c,vec3(.021,.004,.003),bezel*.874);
     c+=reflection(r,.139)*(.059+.241*edge);

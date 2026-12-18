@@ -16,7 +16,13 @@ vec3 outputLight(vec3 c){return sqrt(max(c,vec3(0.))*.125);}
 vec3 readLight(vec3 c){return c*c*8.;}
 vec2 polar(vec3 d){
   vec2 p=vec2(atan(uPhase==1?-d.x:d.x,d.z)*.15915494+.25,acos(clamp(d.y,-1.,1.))*.509295818);
-  if(uPhase==1)p.x+=sin(uTime*.013)*.0031*smoothstep(.084,.37,d.y);
+  if(uPhase==1){
+    p.x+=sin(uTime*.013)*.0031*smoothstep(.084,.37,d.y);
+    if(uSun.z<0.){
+      p.x+=.3672222;
+      p.y+=.0666667*smoothstep(-.14,.208,d.y)*(1.-smoothstep(.34,.98,d.y));
+    }
+  }
   return p;
 }
 vec3 skyLod(vec3 d,float mip){
@@ -31,6 +37,10 @@ vec3 sky(vec3 d){
     c*=mix(.74,.84,smoothstep(.08,.36,d.y));
     c+=vec3(.883,.422,.174)*pow(light,590.);
     c+=vec3(6.8,3.4,.91)*smoothstep(.99996,.999995,light);
+    if(uSun.z<0.){
+      c*=mix(vec3(.76,.874,1.154),vec3(1.,.91,.79),pow(light,3.));
+      c+=vec3(.622,.257,.065)*pow(light,36.);
+    }
   }else{
     float fog=1.-smoothstep(-.043,.09,d.y);
     c=mix(c,uHaze*1.68,fog*.9);
@@ -56,7 +66,8 @@ float shadowEdge(vec3 p){
   return smoothstep(.003,.112,min(edge.z,min(edge.x,edge.y)));
 }
 vec3 openness(vec3 p){
-  return texture2D(uTopo,(p.xz+vec2(561.,2321.))/3330.).rgb;
+  vec4 q=texture2D(uTopo,(p.xz+vec2(561.,2321.))/3330.);
+  return vec3(uSun.z<0.?q.g:q.r,q.a,q.b);
 }
 float mountainSun(vec3 p){
   if(uPhase!=1)return 1.;

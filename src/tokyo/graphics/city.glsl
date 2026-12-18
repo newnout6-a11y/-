@@ -86,8 +86,16 @@ vec3 landscape(vec3 p,vec3 n,vec3 color,vec2 exposure){
   c*=mix(1.,.88+.264*noise.r,outcrop);
   float slope=1.-smoothstep(175.,410.,p.y);
   float woods=slope*smoothstep(280.,940.,distanceToEye);
-  vec3 canopy=vec3(.022,.043,.039)*(.55+.48*exposure.y+.48*lit)*(.68+.76*noise.x);
+  vec3 canopy=vec3(.022,.043,.039)*(.446+.48*exposure.y+.74*lit)*(.58+.92*noise.x);
   c=mix(c,canopy,woods*.72);
+  // Give snow gullies a cold shaded side and warm grazing illumination.
+  if(altitude>810.){
+    float facet=dot(n,normalize(vec3(-.86,.29,.46)));
+    float crag=smoothstep(.13,.76,noise.g+facet*.21);
+    float snow=smoothstep(.295,.704,color.b);
+    c*=1.+ledge*(.734*facet+.35*(crag-.5));
+    c+=snow*ledge*mix(vec3(.046,.081,.132),vec3(.362,.261,.173),sat(.39+facet*.84));
+  }
   return mountainAir(c,distanceToEye,p.y,sun);
 }
 vec3 reservoir(vec3 p){

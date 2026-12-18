@@ -77,6 +77,21 @@ void main(){
   float light=pow(sat(dot(r,uSun)),22.);
   col+=uDirect*light*shadow*(.119+.042*noise)*(1.-paint*.44);
   col+=normalSpec*(1.-paint*.77);
+  if(pass){
+    // Thin films in hollows and polished wheel paths catch the sky. Keep
+    // individual grains and the matte paint visible through the reflection.
+    float film=smoothstep(.38,.704,tide+.098*tracks+.114*(wear.b-.5));
+    float polish=(.183+.475*film+.252*tracks)*(1.-paint*.66);
+    float graze=pow(angle,3.);
+    vec3 reflected=skyLod(r,4.8-1.43*film);
+    reflected=min(reflected,vec3(2.5))*vec3(.322,.374,.445);
+    float litSky=shadow*.77+.23;
+    float sparkle=sat(dot(r,uSun));
+    float lobe=.282*pow(sparkle,49.)+1.021*pow(sparkle,206.);
+    col*=.963-.243*film-.119*tracks-.17*(1.-shadow);
+    col+=reflected*polish*(.071+.413*graze)*litSky;
+    col+=uDirect*lobe*shadow*polish*(.504+.624*noise)*(.148+.711*graze);
+  }
   float underground=insideBore(w);
   if(underground>.0){
     vec3 lamp=tunnelLights(w);
@@ -97,7 +112,7 @@ void main(){
   float tyres=length(max(vec2(0.),abs(abs(local)-vec2(.762,1.331))-vec2(.086,.125)));
   col*=(1.-.54*contact-.39*soft)*(.17+.83*smoothstep(.0,.166,tyres));
   float back=exp(-.74*sq(local.y-2.78)-1.34*sq(abs(local.x)-.62));
-  col+=vec3(.1,.005,.001)*back*uLamps.y*(1.+noise);
+  col+=vec3(.165,.005,.001)*back*uLamps.y*(1.+noise);
   vec3 result=mix(aerial(col,w),col,underground*.97);
   if(pass)result=mix(result,vec3(.032,.043,.034),smoothstep(257.,390.,extent));
   gl_FragColor=vec4(outputLight(result),1.);

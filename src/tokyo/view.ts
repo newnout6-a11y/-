@@ -167,6 +167,7 @@ export function markup(state:Stats) {
           ${row(t('Камера','Camera'),'camera',[t('Близкая','Chase'),t('Дальняя','Far'),t('Капот','Hood')][prefs.view])}
           ${row(t('Помощь в вождении','Driving assist'),'assist',on(prefs.assist))}
           ${row(t('Фары','Headlights'),'lights',on(prefs.lights))}
+          ${row(t('Свет на перевале','Pass lighting'),'dawn',prefs.dawn?t('Рассвет','Sunrise'):t('Закат','Sunset'))}
           ${row(t('Графика','Graphics'),'quality',[t('Экономно','Low'),t('Баланс','Balanced'),t('Максимум','High')][prefs.quality])}
           ${row(t('Язык','Language'),'lang',ru?'Русский':'English')}
           <div class="setting-links">${bid('controls',t('Управление','Controls'),'text-btn',icon('wheel'))}

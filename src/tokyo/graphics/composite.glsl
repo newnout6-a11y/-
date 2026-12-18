@@ -24,7 +24,7 @@ vec3 antialias(vec2 uv){
   float lo=min(x,min(min(l,r),min(u,v)));
   float hi=max(x,max(max(l,r),max(u,v)));
   float range=hi-lo;
-  if(range<max(.023,hi*.149))return c;
+  if(range<max(.023,hi*.149))return clamp(c+(c-(a+b+d+e)*.25)*.193,0.,1.);
   vec2 axis=vec2(u-v,r-l);
   axis*=pixel/max(.0001,max(abs(axis.x),abs(axis.y)));
   vec3 nearColor=(texture2D(picture,uv+axis*.525).rgb+texture2D(picture,uv-axis*.525).rgb)*.5;
@@ -54,7 +54,7 @@ void main(){
     light+=texture2D(bloom,st+delta*6.).rgb*.071;
     light+=texture2D(bloom,st+delta*23.).rgb*.052;
   }
-  c+=light*.183;
+  c+=light*(phase==1?.251:.183);
   if(solar.z>.0&&solar.x>-.37&&solar.x<1.37&&solar.y>-.23&&solar.y<1.23){
     vec2 ds=(st-solar.xy)*vec2(pixel.y/pixel.x,1.);
     float r=length(ds);
@@ -71,11 +71,17 @@ void main(){
         rays+=texture2D(bloom,sampleAt).r*(.111-.066*k);
       }
       float shafts=rays*(1.-smoothstep(.12,.57,r));
-      c+=vec3(.974,.582,.231)*shafts*.137*solar.z;
+      c+=vec3(.974,.582,.231)*shafts*.183*solar.z;
     }
     c+=solar.z*vec3(1.,.58,.24)*halo*glare*.194;
   }
   c=tonemap(c);
+  if(phase==1){
+    float y=luminance(c);
+    c=mix(vec3(y,y,y),c,1.064);
+    c+=vec3(-.009,.003,.015)*(1.-smoothstep(.02,.46,y));
+    c+=vec3(.017,.005,-.008)*smoothstep(.48,.91,y);
+  }
   c=mix(c,c*c*(3.-2.*c),.079);
   c*=1.-.245*radius;
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005838))));

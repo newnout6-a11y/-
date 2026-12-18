@@ -232,6 +232,18 @@ def shade(field,step,azimuth,extent):
 def unit(a):
     return a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-4)
 
+def exposures(y,evening,ambient,woods):
+    # March a second horizon from the east across the same terrain. Green
+    # stores morning elevation in metres and alpha holds sky visibility.
+    iz,ix=np.indices(y.shape,dtype=np.float32)
+    azimuth,rise=math.radians(161),math.radians(12.6)
+    wall=np.full_like(y,-180)
+    for k in np.geomspace(1.2,2000/STEP,64):
+        q=lookup(y,ix+math.sin(azimuth)*k,iz+math.cos(azimuth)*k)
+        np.maximum(wall,q-math.tan(rise)*k*STEP,out=wall)
+    layers=np.dstack([evening,(wall+98)/234,woods,ambient])
+    Image.fromarray(np.uint8(np.clip(layers,0,1)*255+.5)).save(OUT/'exposure.webp',lossless=True,method=4)
+
 def plant_forest(mesh,pos,lo,facets,rough,y,direct,ambient,green):
     """Place full stands on the actual reduced terrain surface, not the DEM.
     Each 12-byte record holds the root, height, species and lighting. The
@@ -339,12 +351,10 @@ def local_surface():
     mesh=Delaunay(pos[:,[0,2]])
     triangles=mesh.simplices
     woods=plant_forest(mesh,pos,lo,facets,rough,y,direct,ambient,green)
-    # The three independent channels store the shadow horizon height,
-    # diffuse sky visibility and the falloff of each trunk's ground contact.
+    # Two horizon heights, sky visibility and trunk ground contact.
     # Height is continuous under bilinear filtering, even at a byte boundary.
     horizon=np.clip((wall+98)/234,0,1)
-    layers=np.dstack([horizon,ambient,woods])
-    Image.fromarray(np.uint8(np.clip(layers,0,1)*255+.5)).save(OUT/'exposure.webp',lossless=True,method=4)
+    exposures(y,horizon,ambient,woods)
     status('Road sun',round(100*np.mean(lookup(wall,(road[:,0:1]-OX)/STEP,(road[:,1:2]-OZ)/STEP)[:,0]<road[:,2]+1.6),2),'%')
     # A portal consists of a vertical return and an unbroken grass roof.
     a,b=line['tunnel']
