@@ -55,6 +55,12 @@ export class VehicleDynamics extends Chassis {
   pitch=0
   cruise=0
   assisted=true
+  private pull=0
+  private minimumPull=0
+  private unwind=0
+  private cable=false
+  private driftSide=0
+  private driftAssist=0
   private shift=0
   private reverseAllowed=true
   private reversing=false
@@ -106,6 +112,8 @@ export class VehicleDynamics extends Chassis {
     this.rpm=850;this.gear=1
     this.reversing=false;this.reverseAllowed=true;this.reverseHold=0
     this.releaseToCancel=this.pedalDown=false
+    this.pull=this.minimumPull=this.unwind=this.driftSide=this.driftAssist=0
+    this.cable=false
   }
   private pedals(input:Controls,h:number,slope:number,boost:number){
     let gas=clamp(input.gas,0,1),brake=clamp(input.brake,0,1)
@@ -148,7 +156,7 @@ export class VehicleDynamics extends Chassis {
     const threshold=.59+.38*smooth(this.throttle*1.15)
     if(this.reversing)this.gear=-1
     else if(this.gear<1)this.gear=1
-    if(!this.shift&&this.gear>0&&!input.handbrake){
+    if(!this.shift&&this.gear>0&&!this.cable){
       // Downshift for kickdown. Don't hunt between gears on wheelspin.
       if(this.gear<6&&ratio>threshold*ratios[this.gear-1]){
         this.gear++;this.shift=this.tune.shift
@@ -168,14 +176,45 @@ export class VehicleDynamics extends Chassis {
     const governor=1-smooth((revs-.986)/.069)
     this.load=min(request,this.throttle)*this.clutch*governor
     const coast=(.38+1.06*min(1,speed/top))*(1-min(1,request*2))*smooth(speed/1.6)
-    return {drive:input.handbrake?0:drive*m*this.load*(this.reversing?-1:1),
+    // An AWD car can still pull on its front axle with the rear locked.
+    // On RWD the clutch opens only while the cable is actually clamped.
+    return {drive:drive*m*this.load*(this.reversing?-1:1)*(this.cable?split:1),
       resistance:(drag+coast)*Math.tanh(v*3)}
+  }
+
+  private initiate(input:Controls,h:number){
+    this.pull=input.handbrake?this.pull+h:0
+    this.cable=input.handbrake
+    if(!this.assisted||this.forward<5||this.contact>0){
+      this.minimumPull=this.unwind=this.driftSide=this.driftAssist=0
+      return
+    }
+    const direction=abs(input.steer)>.24?sign(input.steer):sign(this.omega)
+    const slow=1-smooth((this.speed-10)/7)
+    if(this.cable&&(this.pull<=h||!this.driftSide)&&(abs(input.steer)>.24||abs(this.omega)>.15)){
+      this.driftSide=direction
+      this.unwind=0
+      if(input.gas>.2&&this.speed>8)this.minimumPull=.195+.16*slow
+    }
+    if(this.driftSide){
+      this.minimumPull=max(0,this.minimumPull-h)
+      if(this.minimumPull>0&&input.gas>.12)this.cable=true
+      // Maintain wheel lock for the initial kick. On a prolonged pull
+      // modulate the rear brake before yaw runs away from the front tyres.
+      if(this.pull>.255+.144*slow&&input.gas>.12)this.cable=false
+      if(input.steer*this.driftSide>.14||input.handbrake)this.unwind=0
+      else this.unwind+=h*(input.steer*this.driftSide<-.1?4:1)
+      if(!this.cable&&(abs(this.slide)<.043&&abs(this.omega)<.32||this.unwind>1.8))this.driftSide=0
+    }
+    const target=this.driftSide?smooth((abs(this.slide)+.106*abs(this.omega)-.087)/.15):0
+    this.driftAssist=damp(this.driftAssist,target,target>this.driftAssist?34:11,h)
   }
 
   private rack(input:Controls,h:number){
     const v=abs(this.forward),cmd=clamp(input.steer,-1,1)
     const returning=abs(cmd)<.02||cmd*this.steering<0
-    this.steering=damp(this.steering,cmd,returning?26:14-3.5*smooth((v-26)/21),h)
+    const response=this.assisted?18:14-3.5*smooth((v-26)/21)
+    this.steering=damp(this.steering,cmd,returning?(this.assisted?31:26):response,h)
     const f=this.tune.wheelbase*(1-this.tune.front)
     const align=atan2(this.right+this.omega*f,max(v,4.5))
     const range=.601/(1+.0082*v*v)+.011
@@ -195,7 +234,34 @@ export class VehicleDynamics extends Chassis {
       -.077*(direction*this.omega-.38),0,.19)
     const caster=this.assisted?clamp(align-.094*this.omega+trail,-.56,.56)*sideways*
       (1-.25*abs(this.steering))*(1-.52*highSpeed):0
-    const wanted=clamp(this.steering*this.steeringLock+caster,-.615,.615)
+    let wanted=clamp(this.steering*this.steeringLock+caster,-.615,.615)
+    if(this.assisted&&this.forward>0){
+      // Let the initial steering tap bite even at motorway speed. Once
+      // turning, keep the front slip close to the tyre's peak on tarmac.
+      const lead=smooth((v-8)/14)*(.02+.039*highSpeed)
+      const steer=this.steering*min(.61,range+lead)
+      const peak=align+clamp(steer-align,-.151,.151)
+      const gripSteer=steer+(peak-steer)*smooth((v-12)/12)
+      const drift=this.driftAssist
+      wanted=gripSteer+(wanted-gripSteer)*smooth((abs(this.slide)-.09)/.16)
+      if(drift>.001){
+        // In a slide the requested direction controls the angle. A
+        // small slip demand about the moving front patch gives counter-
+        // steer without rotating the chassis or looking at the road.
+        const side=this.driftSide||sign(this.slide)
+        const ask=this.steering*side
+        const throttle=smooth((this.throttle-.18)/.65)
+        const maintain=1-smooth((this.unwind-.28)/.53)
+        const goal=throttle*(.275+.16*ask+.042*(this.stats.drift-1)+this.tune.awd*.26)*
+          (1-.38*highSpeed)*maintain
+        const rate=g*this.tune.grip*(.82+.16*ask)/max(this.speed,8)
+        const error=goal-this.slide*side
+        const recovery=min(0,ask)*.24-.081*(1-maintain)
+        const slip=.09+.31*error+.29*(rate-side*this.omega)+recovery
+        const assisted=clamp(align+side*clamp(slip,-.173,.146),-.79,.79)
+        wanted+=(assisted-wanted)*drift
+      }
+    }
     this.steer+=clamp((wanted-this.steer)*(1-Math.exp(-36*h)),-5.6*h,5.6*h)
   }
 
@@ -203,6 +269,7 @@ export class VehicleDynamics extends Chassis {
   accelerate(input:Controls,h:number,boost=0){
     const road=this.course.at(this.s)
     this.begin(h,road)
+    this.initiate(input,h)
     this.rack(input,h)
     const slope=road.pitch*cos(this.yaw)
     const {drive,resistance}=this.pedals(input,h,slope,boost)
@@ -212,13 +279,15 @@ export class VehicleDynamics extends Chassis {
     const weight=staticWeight*this.support
     const frontLoad=clamp(front-this.longitudinal*cg/(g*wb),.18,.84)
     const transfer=this.lateral*cg/(g*2*halfTrack)
-    const split=awd?awd+.085*smooth((rollingSlip(this.wheels)-.08)/.35):0
+    const centre=awd?awd+.085*smooth((rollingSlip(this.wheels)-.08)/.35):0
+    const split=this.cable&&awd?1:centre*(1-.55*this.driftAssist)
+    const cornerGrip=this.assisted?1+.18*smooth((abs(this.lateral)-1)/6):1
     // Road-speed stability control. Brake the outside front tyre when
     // the rear departs, preserving the driver's ability to induce a slide
     // at low speeds. No alignment to the course or direct yaw injection.
     const yawLimit=.91*g*grip/max(6,this.forward)
     const excess=this.omega-clamp(this.forward*Math.tan(this.steer)/wb,-yawLimit,yawLimit)
-    const esc=this.assisted&&!input.handbrake?smooth((this.forward-22)/11)*
+    const esc=this.assisted&&!this.cable?(1-this.driftAssist)*smooth((this.forward-22)/11)*
       smooth((abs(this.slide)-.019)/.069)*clamp((abs(excess)-.044)*5.6,0,1):0
     let force=0,sideways=0,torque=0,skid=0
     for(let axle=0;axle<2;axle++){
@@ -227,7 +296,7 @@ export class VehicleDynamics extends Chassis {
       const normal=weight*(a?frontLoad:1-frontLoad)
       const share=clamp(.5+weight*transfer*(a?front+.035:.965-front)/max(1,normal),.025,.975)
       let shaft=drive*(a?split:1-split)*(1-esc)
-      if(this.assisted&&!input.handbrake){
+      if(this.assisted&&!this.cable){
         // Estimate the torque the axle can transmit before either tyre
         // saturates. A spinning rear axle can stay loose under power once
         // a deliberate slide is under way.
@@ -235,7 +304,7 @@ export class VehicleDynamics extends Chassis {
         const reserve=Math.sqrt(1-corner**2)
         const spin=max(0,this.wheels[2*axle].slipRatio*sign(shaft),this.wheels[2*axle+1].slipRatio*sign(shaft))
         const budget=normal*grip*(.951-.34*corner)*reserve*(1-.64*smooth((spin-.076)/.092))
-        const loose=a?0:smooth((abs(this.slide)-.091)/.078)*smooth((this.speed-6)/5)*(1-smooth((this.forward-25)/10))
+        const loose=a?0:this.driftAssist*smooth((this.speed-6)/5)*(1-smooth((this.unwind-.26)/.51))
         const limited=clamp(shaft,-budget,budget)
         shaft=limited+(shaft-limited)*loose
       }
@@ -257,8 +326,8 @@ export class VehicleDynamics extends Chassis {
         const bias=this.assisted?weightShare*(a?1.06:.88):(a?.323:.177)
         const stability=a&&side*excess<0?esc*w.load*.87:0
         const service=(m*this.brake*13.5*bias+stability)*absLimit
-        const brake=service+(!a&&input.handbrake?m*5.6:0)
-        const mu=grip*(a?1:1.046)*clamp(1-.087*(w.load*4/staticWeight-1),.85,1.12)
+        const brake=service+(!a&&this.cable?m*5.6:0)
+        const mu=grip*cornerGrip*(a?1:1.046)*clamp(1-.087*(w.load*4/staticWeight-1),.85,1.12)
         patch(w,h,fwd,lat,.5*shaft+side*diff,brake,this.wheelMass(a),mu,
           a?.144:.131,a?.883:1.014-.193*this.stats.drift)
         const f=c*w.fx-s*w.fy,r=s*w.fx+c*w.fy

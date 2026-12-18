@@ -43,6 +43,78 @@ test('Skyline responds to a steering tap at 80 km/h and quickly takes opposite l
   assert.ok(car.steer<0)
 })
 
+test('fast turn-in remains available on throttle, without initiating a drift',()=>{
+  for(const id of fleet){
+    const {car:c,u,step}=pad(id,120/3.6)
+    u.steer=1
+    for(let i=0;i<12;i++)step()
+    assert.ok(c.omega>.14,id+' initial yaw rate '+c.omega)
+    for(let i=12;i<120;i++)step()
+    assert.ok(c.x>3.4&&abs(c.slide)<.14,id+' sideways '+c.x)
+    u.steer=0
+    for(let i=0;i<156;i++)step()
+    assert.ok(abs(c.slide)<.02&&abs(c.omega)<.07)
+  }
+})
+
+test('assisted throttle, steering and a long handbrake pull sustain a controllable slide both ways',()=>{
+  for(const id of fleet)for(const kmh of [50,68,90,110])for(const side of [-1,1]){
+    const {car:c,u,step}=pad(id,kmh/3.6)
+    const label=id+' at '+kmh+' km/h'
+    let peak=0,held=0,opposite=0,locked=false
+    for(let i=0;i<480;i++){
+      const t=i*dt
+      u.steer=t<2.1?side:0
+      u.handbrake=t>.12&&t<1.82
+      u.gas=+(t<2.2)
+      step()
+      const slip=side*c.slide
+      peak=max(peak,abs(c.slide))
+      if(slip>.14&&c.speed>9){
+        held+=dt
+        if(c.steer*side<-.02)opposite+=dt
+      }
+      locked||=c.wheels[2].speed===0&&c.wheels[3].speed===0
+    }
+    assert.ok(locked&&peak>.26&&peak<.75,label+' angle '+peak)
+    assert.ok(held>1.3&&opposite>1.1,label+' duration '+held+', counter '+opposite)
+    assert.ok(c.forward>7&&abs(c.slide)<.035&&abs(c.omega)<.07,label+' recovery')
+  }
+})
+
+test('a short keyboard flick initiates a drift and releasing the wheel settles it under power',()=>{
+  for(const id of fleet)for(const kmh of [50,60,75,90,110]){
+    const {car:c,u,step}=pad(id,kmh/3.6)
+    let peak=0,drift=0
+    for(let i=0;i<264;i++){
+      u.steer=+(i<46)
+      u.handbrake=i>=15&&i<25
+      step()
+      peak=max(peak,c.slide)
+      if(c.slide>.14)drift+=c.speed*dt
+    }
+    assert.ok(drift>5&&peak<.61,id+' '+kmh+' drift '+drift)
+    assert.ok(c.forward>9&&abs(c.slide)<.03&&abs(c.omega)<.08,id+' '+kmh+' exit')
+  }
+})
+
+test('the first Hakone corner can be linked on a digital throttle in free drive and the timed event',()=>{
+  for(const free of [false,true]){
+    const d=new Drive(mountain,'r34',45,free),u={...neutral(),gas:1}
+    const start=free?75:72
+    for(let i=0;i<1200&&d.distance<178;i++){
+      u.steer=+(d.distance>start&&d.distance<start+30)
+      u.handbrake=d.distance>start+2&&d.distance<start+8
+      d.tick(u)
+      assert.ok(!d.atRail,'rail contact at '+d.distance)
+    }
+    assert.ok(d.distance>=178&&d.bestDrift>38&&d.crashes===0)
+    assert.ok(abs(d.slip)<.04&&d.motion.forward>25)
+    assert.equal(d.score>0,!free)
+    d.dispose()
+  }
+})
+
 test('combined slip never spends the contact force twice, in either direction',()=>{
   const tyre=new Wheel()
   for(const v of [-60,-5,-.01,0,.01,5,60])for(const lat of [-19,0,19]){
