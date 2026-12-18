@@ -1,7 +1,8 @@
 attribute vec4 color;
 uniform vec4 hubs;
-uniform vec4 motion;
-uniform vec2 lean;
+uniform vec4 tyreAngles;
+uniform vec2 wheelSteer;
+uniform vec4 lean;
 varying vec3 world,dir,model;
 varying vec4 tags;
 varying vec2 texCoord;
@@ -18,20 +19,22 @@ void main(){
     bool front=tags.y<2.5;
     vec3 pivot=vec3(hubs.z*side,hubs.w,front?hubs.x:hubs.y);
     p-=pivot;
-    mat2 spin=turn(-motion.x);
+    float angle=front?(side<0.?tyreAngles.x:tyreAngles.y):(side<0.?tyreAngles.z:tyreAngles.w);
+    mat2 spin=turn(-angle);
     p.yz=spin*p.yz;n.yz=spin*n.yz;
     if(front){
-      mat2 steer=turn(motion.y);
+      mat2 steer=turn(side<0.?wheelSteer.x:wheelSteer.y);
       p.xz=steer*p.xz;n.xz=steer*n.xz;
     }
     p+=pivot;
+    p.y+=lean.w;
   }else{
     p.y-=.39;
     mat2 roll=turn(lean.x);
     mat2 pitch=turn(lean.y);
     p.xy=roll*p.xy;n.xy=roll*n.xy;
     p.yz=pitch*p.yz;n.yz=pitch*n.yz;
-    p.y+=.39;
+    p.y+=.39+lean.z;
   }
   model=p;
   dir=mat3(modelMatrix)*n;

@@ -210,7 +210,9 @@ const cabin=buildCabin()
 export class Automobile {
   readonly root=new Group()
   readonly motion=new Vector4()
-  private readonly lean=new Vector2()
+  private readonly tyreAngles=new Vector4()
+  private readonly wheelSteer=new Vector2()
+  private readonly lean=new Vector4()
   readonly material: ShaderMaterial
   readonly model: Mesh
   private glass?:ShaderMaterial
@@ -222,6 +224,7 @@ export class Automobile {
     const index=fleet.indexOf(id as CarId)
     this.material=new ShaderMaterial({
       uniforms:{...light,glassPass:{value:hero?1:0},hubs:{value:new Vector4(...asset.hubs)},motion:{value:this.motion},
+        tyreAngles:{value:this.tyreAngles},wheelSteer:{value:this.wheelSteer},
         lean:{value:this.lean},car:{value:index},paint:{value:rgb(paint)},baseMap:{value:asset.albedo},
         alloy:{value:rgb(wheels[0])},satin:{value:0}},
       vertexShader,fragmentShader:air+fragment,side:DoubleSide
@@ -278,11 +281,27 @@ export class Automobile {
   }
   pose(p:Frame,yaw:number,m:Pose){
     this.root.position.set(p.x,p.y+.006,p.z)
-    this.root.rotation.set(p.pitch,-p.heading-yaw,0,'YXZ')
-    this.motion.set(m.spin/this.asset.hubs[3],m.steer,m.brake,m.signal)
-    this.lean.set(m.roll,m.pitch)
+    // Pitch is along the road. Project the same ground plane under the
+    // tyres when the body is side-on or facing back down a gradient.
+    this.root.rotation.set(p.pitch*Math.cos(yaw),-p.heading-yaw,-p.pitch*Math.sin(yaw),'YXZ')
+    const radius=this.asset.hubs[3]
+    this.motion.set(m.spin/radius,m.steer,m.brake,m.signal)
+    if(m.wheels){
+      const [fl,fr,rl,rr]=m.wheels
+      this.tyreAngles.set(fl.distance/radius,fr.distance/radius,rl.distance/radius,rr.distance/radius)
+      this.wheelSteer.set(fl.steer,fr.steer)
+    }else{
+      this.tyreAngles.setScalar(m.spin/radius)
+      this.wheelSteer.setScalar(m.steer)
+    }
+    const heave=m.heave??0
+    this.lean.set(m.roll,m.pitch,heave,Math.max(0,heave-.075))
+    if(this.lighting){
+      this.lighting.position.y=heave
+      this.lighting.rotation.set(m.pitch,0,m.roll)
+    }
     if(this.plate){
-      this.plate.position.y=plates[this.id as CarId][0]-m.pitch*this.plate.position.z
+      this.plate.position.y=plates[this.id as CarId][0]+heave-m.pitch*this.plate.position.z
       this.plate.rotation.set(m.pitch,0,m.roll)
     }
   }

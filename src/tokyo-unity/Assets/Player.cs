@@ -138,7 +138,9 @@ namespace Touge
             if(k==Body||k==Glass){
                 props.SetVector("hubs",V(row+20));
                 props.SetVector("motion",V(row+24));
-                props.SetVector("lean",V(row+28));
+                props.SetVector("lean",V(row+52));
+                props.SetVector("tyreAngles",V(row+44));
+                props.SetVector("wheelSteer",V(row+48));
                 props.SetFloat("satin",frame[row+30]);
                 props.SetFloat("car",frame[row+31]);
                 props.SetVector("paint",V(row+32));

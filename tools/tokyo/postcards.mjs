@@ -21,7 +21,7 @@ await playtest('postcards',async({page,boot,folder})=>{
       if(!a)return original(t,q)
       const {s,x,photo}=a
       original(t,{...q,place:stage.world.course.at(s,x),photo,
-        distance:s,showroom:0,headlights:false,follow:0})
+        distance:s,showroom:0,headlights:false,free:true,follow:0})
       stage.world.hero.root.visible=false
       stage.world.light.uHero.value.x=100000
       a.frames++

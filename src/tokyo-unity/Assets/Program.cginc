@@ -36,7 +36,9 @@ float _Focal;
     #include "SharedShaders/Air.cginc"
     #if defined(TG_AUTO)
         float4 hubs;
-        float2 lean;
+        float4 lean;
+        float2 wheelSteer;
+        float4 tyreAngles;
         #include "SharedShaders/auto.frag.cginc"
     #elif defined(TG_STATIC)
         #include "SharedShaders/city.cginc"
@@ -52,6 +54,12 @@ float _Focal;
             float3 enamel=linearize(tex2D(baseMap,float2(i.st.x,1.-i.st.y)).rgb);
             return float4(outputLight(enamel*float3(.79,.76,.664)),1.);
           #elif defined(TG_SHADE)
+            if(i.data.x>0.){
+                float edge=abs(i.st.x-.5);
+                float width=1.-smoothstep(.32,.5,edge);
+                float wear=.82+.18*sin(i.st.x*52.)*sin(.61*i.st.y+1.2);
+                return float4(.009,.008,.012,.5*width*wear*i.data.x);
+            }
             float2 p=max(float2(0,0),abs(i.st-.5)-float2(.239,.316));
             return float4(0.,.002,.013,.86*(1.-smoothstep(0.,.174,length(p))));
           #else
@@ -94,16 +102,19 @@ Fragment vertexMain(Vertex v){
             float side=fmod(o.data.y,2.)<.5?1.:-1.;
             float3 pivot=float3(hubs.z*side,hubs.w,front?hubs.x:hubs.y);
             p-=pivot;
-            p.yz=turn(p.yz,-motion.x); n.yz=turn(n.yz,-motion.x);
+            float spin=front?(side<0.?tyreAngles.x:tyreAngles.y):(side<0.?tyreAngles.z:tyreAngles.w);
+            p.yz=turn(p.yz,-spin); n.yz=turn(n.yz,-spin);
             if(front){
-                p.xz=turn(p.xz,motion.y); n.xz=turn(n.xz,motion.y);
+                float lockAngle=side<0.?wheelSteer.x:wheelSteer.y;
+                p.xz=turn(p.xz,lockAngle); n.xz=turn(n.xz,lockAngle);
             }
             p+=pivot;
+            p.y+=lean.w;
         }else{
             p.y-=.39;
             p.xy=turn(p.xy,lean.x); n.xy=turn(n.xy,lean.x);
             p.yz=turn(p.yz,lean.y); n.yz=turn(n.yz,lean.y);
-            p.y+=.39;
+            p.y+=.39+lean.z;
         }
     #endif
     o.local=p;

@@ -19,7 +19,7 @@ import composite from './composite.glsl?raw'
 
 export interface Shot {
   place:Frame; distance:number; yaw:number; pose:Pose; speed:number; boost:number;
-  photo?:Photo;follow?:number;showroom:number; orbit:number; garage:boolean; view:number; impact:number; headlights:boolean
+  photo?:Photo;follow?:number;free?:boolean;showroom:number; orbit:number; garage:boolean; view:number; impact:number; headlights:boolean
 }
 const up=new Vector3(0,1,0)
 const projectedSun=new Vector4()
@@ -164,10 +164,11 @@ export abstract class Presentation {
     centre.set(p.x,p.y,p.z)
     const delta=clamp(t-this.lensTime,0,.1)
     this.lensTime=t
-    const free=q.follow!==undefined
-    const wanted=free?wrapAngle(q.yaw+.51*wrapAngle(q.follow!-q.yaw)):q.yaw*.205
-    this.swingYaw=menu>.7?wanted:wrapAngle(this.swingYaw+damp(0,wrapAngle(wanted-this.swingYaw),free?8:5.7,delta))
-    const az=p.heading+(q.view===2?q.yaw*(free?1:.62):this.swingYaw)
+    // Show the car's angle to the path without swinging the camera by
+    // the entire slip angle. A hood camera always follows the chassis.
+    const wanted=wrapAngle(q.yaw+.72*wrapAngle((q.follow??q.yaw)-q.yaw))
+    this.swingYaw=menu>.7?wanted:wrapAngle(this.swingYaw+damp(0,wrapAngle(wanted-this.swingYaw),9,delta))
+    const az=p.heading+(q.view===2?q.yaw:this.swingYaw)
     front.set(Math.sin(az),0,-Math.cos(az))
     axis.set(Math.cos(az),0,Math.sin(az))
     const speed=clamp(q.speed/78,0,1)
@@ -196,7 +197,7 @@ export abstract class Presentation {
     if(!rear){
       const ahead=this.world.course.at(q.distance+direction*(16+speed*7))
       const curve=wrapAngle(ahead.heading-p.heading)
-      look.addScaledVector(axis,clamp((curve-(free?0:this.swingYaw))*(hood?2.7:free?3.67:5.1),-2.28,2.28))
+      look.addScaledVector(axis,clamp(curve*(hood?2.7:3.67),-2.28,2.28))
     }
     if(q.impact>0){
       position.x+=Math.sin(t*127)*q.impact*.071
@@ -239,7 +240,7 @@ export abstract class Presentation {
   protected compose(t:number,q:Shot){
     const {world}=this
     world.light.uQuality.value=this.quality
-    const free=q.follow!==undefined
+    const free=!!q.free
     world.sides.update(q.distance,q.showroom>.05,free)
     world.road.material.uniforms.uFinish.value=free?-200:world.course.spec.length
     const l=world.light

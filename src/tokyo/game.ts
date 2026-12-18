@@ -203,6 +203,7 @@ export class Game {
     const token=++this.seq
     this.deposit(true)
     this.state.trial=false
+    this.drive?.dispose()
     this.drive=undefined
     const route=screen==='garage'?'pass':this.p.route
     if(route!==this.stage.world.course.id&&was!=='loading')this.show('loading')
@@ -234,14 +235,15 @@ export class Game {
     this.banked=0
     const track=course(this.p.route)
     const drive=new Drive(track,id,45+this.p.records[track.id].starts%29,this.p.tour)
-    if(drive.motion){
-      drive.motion.assisted=this.p.prefs.assist
+    drive.motion.assisted=this.p.prefs.assist
+    if(drive.free){
       if(start)drive.moveTo(start.s,start.x,start.yaw)
       if(!trial)drive.destination=destination
     }
     if(this.stage.world.hero.id!==id||this.stage.world.course!==track)await this.load(track.id,id)
     const delay=window.setTimeout(()=>{if(this.switching)this.show('loading')},220)
     try{await this.action.prepare(drive.vehicles)}finally{window.clearTimeout(delay)}
+    this.drive?.dispose()
     this.drive=drive
     this.acc=0
     this.currentEvent=undefined
@@ -472,16 +474,17 @@ export class Game {
     }
     if(action==='assist'){
       prefs.assist=!prefs.assist
-      if(this.drive?.motion)this.drive.motion.assisted=prefs.assist
+      if(this.drive)this.drive.motion.assisted=prefs.assist
     }
-    if(action==='cruise'&&this.drive?.motion){this.drive.motion.toggleCruise();return}
+    if(action==='cruise'&&this.drive?.free){this.drive.motion.toggleCruise();return}
     if(action==='faster'||action==='slower'){
-      this.drive?.motion?.changeCruise(action==='faster'?1:-1)
+      this.drive?.motion.changeCruise(action==='faster'?1:-1)
       return
     }
-    if(action==='recover'&&this.drive?.motion){
+    if(action==='recover'&&this.drive){
       this.input.clear()
-      this.drive.moveTo(this.drive.distance,0,Math.cos(this.drive.yaw)<0?Math.PI:0)
+      this.drive.recover()
+      this.acc=0
       if(mode==='pause')this.resume()
       return
     }
@@ -523,7 +526,8 @@ export class Game {
       const e=d.events.at(-1)
       if(e&&this.currentEvent!==e){
         this.currentEvent=e
-        if(e.key==='hit'||e.key==='rail')this.audio.ui('hit')
+        if(e.key==='hit'||e.key==='rail'||e.key==='break')this.audio.ui('hit',d.impact)
+        if(e.key==='cone'||e.key==='marker')this.audio.ui(e.key,d.impact)
         if(e.key==='close'||e.key==='pass')this.audio.ui('near')
         if(e.key==='gate'||e.key==='drift')this.audio.ui('gate')
         if(e.key==='boost')this.audio.ui('boost')
@@ -535,7 +539,8 @@ export class Game {
       const park=d.course.id==='pass'?1.81:0
       shot.place=d.course.at(d.distance,d.offset+(park-d.offset)*smooth(shot.showroom))
       shot.yaw=d.yaw
-      shot.follow=d.motion?.travelYaw
+      shot.free=d.free
+      shot.follow=d.motion.travelYaw
       shot.pose=d.pose
       shot.speed=d.speed
       shot.boost=d.boost

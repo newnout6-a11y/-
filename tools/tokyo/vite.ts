@@ -6,7 +6,7 @@ import recordings from '../../src/tokyo/media/sound/recordings.json' with {type:
 
 const models=Object.entries(sources).filter(([n])=>n!=='skyline').map(([,s])=>
   [s.title+' by '+s.author,s.source].join('\n')).join('\n\n')
-const licenses=['third-party-three','meshoptimizer','unbounded','golos-text','roboto-condensed','noto-sans-jp']
+const licenses=['third-party-three','rapier','meshoptimizer','unbounded','golos-text','roboto-condensed','noto-sans-jp']
   .map(id=>id+'\n'+readFileSync(resolve('licenses',id+'.txt'),'utf8')).join('\n\n')
 const attribution=[
   'TOUGE — Driving in Japan / TOUGE — За рулём в Японии',
@@ -15,6 +15,8 @@ const attribution=[
   'Adaptations include mesh reduction, surface and scale changes, wheels, lighting and baked occlusion.',
   models,
   'Ferrari source and attribution: https://github.com/mrdoob/three.js/issues/23089#issuecomment-1001258942',
+  'Real-time rigid body contacts: Rapier 3D (Apache-2.0).',
+  'Timber fracture geometry and impact samples generated with Physika 0.2.1, https://github.com/voyager-so/physika',
   'Environment maps and asphalt from Poly Haven, CC0',
   'asphalt_02 by Rob Tuytel; shanghai_bund and modern_buildings_night by Greg Zaal',
   'industrial_sunset_02_puresky by Sergej Majboroda and Jarod Guest',

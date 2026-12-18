@@ -7,7 +7,7 @@ import recordingUrl from './media/sound/hakone.mp3?url'
 
 type Sample=keyof typeof recordings.loops
 type Layer={source:AudioBufferSourceNode;gain:GainNode}
-type Effect='tap'|'go'|'reward'|'hit'|'near'|'boost'|'horn'|'gate'
+type Effect='marker'|'cone'|'tap'|'go'|'reward'|'hit'|'near'|'boost'|'horn'|'gate'
 const glide=(p:AudioParam,value:number,t:number,duration=.048)=>p.setTargetAtTime(value,t,duration)
 
 /** A single, non-exclusive context for the whole game. No media element,
@@ -155,11 +155,20 @@ export class Sound {
     osc.connect(v).connect(channel)
     osc.start(start);osc.stop(start+length+.018)
   }
-  ui(kind:Effect='tap'){
+  ui(kind:Effect='tap',impact=1){
     if(kind==='tap')this.transient(415,.076,.093,'triangle',.2)
     if(kind==='reward'){this.transient(240,.13,.13);this.transient(350,.139,.12,'triangle',.6,.09)}
     if(kind==='go')this.transient(83,.18,.23)
-    if(kind==='hit'){this.transient(136,.33,.23,'triangle',.23,0,this.road);this.transient(64,.39,.27,'sine',.6,0,this.road)}
+    const strength=Math.sqrt(impact)
+    if(kind==='hit'){
+      this.transient(136,.23+strength*.13,.23*strength,'triangle',.23,0,this.road)
+      this.transient(64,.39,.32*strength,'sine',.6,0,this.road)
+    }
+    if(kind==='cone')this.transient(215,.14,.25*strength,'triangle',.34,0,this.road)
+    if(kind==='marker'){
+      this.transient(270,.13,.34*strength,'triangle',.32,0,this.road)
+      this.transient(127,.17,.38*strength,'triangle',.51,.034,this.road)
+    }
     if(kind==='near')this.transient(101,.19,.08,'triangle',.64,0,this.road)
     if(kind==='gate')this.transient(520,.12,.09,'sine',.65)
     if(kind==='boost')this.transient(78,.44,.13,'triangle',2.6,0,this.motor)
@@ -170,8 +179,8 @@ export class Sound {
     if(!ctx||!this.playing||!layers)return
     const t=ctx.currentTime
     const rpm=d?.rpm??818+Math.sin(t*2.8)*9
-    const m=d?.speed??0,slip=Math.abs(d?.slip??0)
-    const demand=d?.motion?.load??(d&&!d.waiting?.64:0)
+    const m=d?.speed??0
+    const demand=d?.motion.load??0
     if(d&&this.gear&&this.gear!==d.gear)this.transient(79,.14,.092,'triangle',.55,0,this.motor)
     if(d?.pose.signal&&!this.indicator)this.transient(827,.052,.055,'triangle',.34,0,this.motor)
     this.indicator=d?.pose.signal??0
@@ -187,7 +196,7 @@ export class Sound {
       glide(sound.gain.gain,layer.gain*(d?1:garage?.6:.38),t,.067)
     }
     const place=roadside(route,d?.distance??0,d?.offset??0,m,d?.yaw??0)
-    const skid=clamp((slip-.093)*2.55,0,1)
+    const skid=clamp((d?.motion.scrub??0)+.28*Number(d?.atRail??false)*clamp(m/13,0,1),0,1)
     glide(this.intake.frequency,engine.cutoff,t,.073)
     glide(this.hiss.gain,clamp(m*.00273,0,.16)+skid*.15+(d?.impact??0)*.53,t,.086)
     glide(this.wind.gain,clamp(m*m*.000092,0,.21)+(d?.boost??0)*.28,t,.185)

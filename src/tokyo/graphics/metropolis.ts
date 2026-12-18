@@ -24,10 +24,6 @@ function abutments(b:Batch,course:Course,start:number,end:number){
       b.face(point(edge,h),point(back,h),point(out,h),point(inner,h),0xcdd3d8,9,1,.15)
       b.face(point(inner,-1.35),point(out,-1.35),point(out,h),point(inner,h),0x898d92,8,1,.7)
       b.face(point(edge,.075),point(back,.075),point(back,.2),point(edge,.2),dark)
-      const r=pass?.62:.97
-      b.bar(point(inner,r),point(out,r),pass?.165:.10,steel)
-      if(pass)b.bar(point(inner,.42),point(out,.42),.09,steel)
-      b.bar(point(inner,.05),point(inner,r+.05),.105,steel)
       if(!pass){
         b.face(point(edge,.61),point(back,.61),point(back,.66),point(edge,.66),0xd8c7a0)
         const shroud=course.id==='night' && ((s>=65 && s%365<80 && side===1)||(s>600&&s%490<115&&side<0))

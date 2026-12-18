@@ -4,7 +4,7 @@ import {baseEdge,roadEdge} from './tour'
 /** World distances in metres. A positive heading or offset points right.
  * Sampling by arc length keeps traffic and finish times independent of turns. */
 export const courses = {
-  night: {length: 2880, lanes: 4, lane: 3.65, half: 8.15, duration: 90},
+  night: {length: 2880, lanes: 4, lane: 3.65, half: 8.15, duration: 100},
   pass: {length: 2140, lanes: 2, lane: 4.18, half: baseEdge, duration: 125},
   bay: {length: 3560, lanes: 3, lane: 3.85, half: 6.55, duration: 105},
 } as const

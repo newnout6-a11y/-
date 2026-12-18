@@ -4,7 +4,6 @@ import {fleet} from '../src/tokyo/cars'
 import {Course,clamp} from '../src/tokyo/course'
 import {Drive,dt,neutral,type Controls} from '../src/tokyo/drive'
 import {angle,lapLength,ribbon} from '../src/tokyo/hakone'
-import {bodyLength,bodyReach} from '../src/tokyo/vehicle'
 
 const pass=new Course('pass')
 const hill=ribbon.reduce((best,r,i)=>r.pitch>ribbon[best].pitch?i:best,0)
@@ -38,7 +37,11 @@ for(const id of fleet){
   test(id+' starts manually, coasts, stops and reverses intentionally on grades',()=>{
     const d=new Drive(pass,id,23,true)
     for(const s of [-100,hill,descent]){
-      d.moveTo(s,0)
+      // Aim down the chord of the bend so the coast measurement does
+      // not include energy lost to a guardrail strike on the descent.
+      const at=pass.at(s),target=pass.at(s+37)
+      d.moveTo(s,0,angle(Math.atan2(target.x-at.x,at.z-target.z)-at.heading))
+      const crashes=d.crashes
       run(d,8)
       assert.equal(d.distance,s)
       if(s===hill){
@@ -47,14 +50,19 @@ for(const id of fleet){
       }
       run(d,2.5,{gas:1})
       assert.ok(d.speed>9&&d.speed<21)
-      const v=d.speed
+      const v=d.speed,energy=d.motion.kineticEnergy
       const gravity=-9.80665*pass.at(d.distance).pitch
       run(d,dt)
       assert.equal(d.motion!.load,0)
-      // A descent can add speed before engine braking takes up. Even on
-      // the first frame this must be less than the acceleration from gravity.
-      assert.ok((d.speed-v)/dt<gravity-.1)
-      run(d,.99)
+      // At lift-off the spinning wheels can still accelerate the body for
+      // a few milliseconds. Total kinetic energy must fall immediately
+      // after subtracting the work of gravity, then the car must coast.
+      const specificWork=(d.motion.kineticEnergy-energy)/d.motion.mass
+      assert.ok(specificWork/(v*dt)<gravity-.1)
+      run(d,.1)
+      assert.ok((d.speed-v)/(.1+dt)<gravity-.1)
+      run(d,.89)
+      assert.equal(d.crashes,crashes)
       assert.ok(d.speed>v*.79&&d.speed<v)
       const from=d.distance
       run(d,2.6,{brake:1})
@@ -142,9 +150,14 @@ test('The guardrail follows both ends of the rotated body and cuts cruise',()=>{
   const u={...neutral(),steer:1}
   for(let i=0;i<240;i++){
     d.tick(u)
-    const len=bodyLength(d.car,d.yaw)
-    for(const b of [d.distance-len,d.distance,d.distance+len]){
-      assert.ok(Math.abs(d.offset)+bodyReach(d.car,d.yaw)<pass.edge(b,Math.sign(d.offset)))
+    // The rail widens at the turnout. Test each actual corner at its own
+    // station instead of combining the nose's x with the tail's station.
+    const [w,l]=d.stats.hull
+    for(const z of [-l,0,l])for(const x of [-w,w]){
+      const station=d.distance+z*Math.cos(d.yaw)-x*Math.sin(d.yaw)
+      const offset=d.offset+x*Math.cos(d.yaw)+z*Math.sin(d.yaw)
+      const side=Math.sign(offset)
+      assert.ok(Math.abs(offset)<pass.edge(station,side)+d.contacts.guards.offset(station,side))
     }
   }
   assert.ok(d.crashes>0)

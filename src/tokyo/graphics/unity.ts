@@ -148,7 +148,7 @@ export class UnityStage extends Presentation {
     dst.set([l.uSky,l.uBlocks,l.uSigns,l.uAsphalt,l.uWear,l.uAggregate,l.uGround,l.uRelief,l.uCanopy,l.uPanel,l.uGrove,l.uTopo]
       .map(a=>this.image(a.value)),h+64)
     const {lane,half,lanes,length:finish}=world.course.spec
-    dst.set([lane,half,lanes,q.follow===undefined?finish:-200],h+76)
+    dst.set([lane,half,lanes,q.free?-200:finish],h+76)
     dst[h+80]=camera.projectionMatrix.elements[5]
     dst[h+84]=this.image(l.uWild.value)
     dst[h+85]=this.image(l.uBuilding.value)
@@ -174,13 +174,15 @@ export class UnityStage extends Presentation {
       if(kind===3||kind===4){
         u.hubs.value.toArray(dst,row+20)
         u.motion.value.toArray(dst,row+24)
-        u.lean.value.toArray(dst,row+28)
         dst[row+30]=u.satin.value
         dst[row+31]=u.car.value
         u.paint.value.toArray(dst,row+32)
         u.alloy.value.toArray(dst,row+36)
         dst[row+40]=this.image(u.baseMap.value)
         dst[row+41]=u.glassPass.value
+        u.tyreAngles.value.toArray(dst,row+44)
+        u.wheelSteer.value.toArray(dst,row+48)
+        u.lean.value.toArray(dst,row+52)
       }else if(kind===5)dst[row+40]=this.image((obj.material as MeshBasicMaterial).map)
       else if(kind===7)u.motion.value.toArray(dst,row+24)
       dst[row+42]=obj.layers.mask

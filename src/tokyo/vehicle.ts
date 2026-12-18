@@ -1,10 +1,12 @@
 import {cars,type CarId} from './cars'
 import {clamp,damp,smooth,type Course} from './course'
+import {Chassis} from './physics/chassis'
+import {Wheel,differential,patch,rollingSlip} from './physics/tyres'
 import {angle} from './hakone'
 import type {Controls} from './drive'
 
 export interface Pose {
-  spin:number; steer:number; roll:number; pitch:number; brake:number; signal:number; reversing:boolean
+  wheels?:readonly Wheel[]; heave?:number; spin:number; steer:number; roll:number; pitch:number; brake:number; signal:number; reversing:boolean
 }
 export const still:Pose={spin:0,steer:0,roll:0,pitch:0,brake:0,signal:0,reversing:false}
 
@@ -22,39 +24,23 @@ export const handling:Record<CarId,Tune>={
   mustang:{mass:1740,wheelbase:2.718,front:.536,cg:.517,awd:0,grip:1.119,kilowatts:348,shift:.149,rotationalRadius:1.415,response:5.7},
   italia: {mass:1485,wheelbase:2.651,front:.427,cg:.449,awd:0,grip:1.242,kilowatts:385,shift:.105,rotationalRadius:1.223,response:6.7}
 }
-const {max,min,abs,sign,cos,sin,atan2,hypot}=Math
+const {max,min,abs,sign,cos,sin,atan2}=Math
 const g=9.80665
 const ratios=[.235,.392,.55,.716,.875,1.035]
-const signedAngle=(heading:number)=>{
-  const dir=cos(heading)<0?-1:1
-  return atan2(sin(heading)*dir,cos(heading)*dir)
-}
-export function bodyReach(car:CarId,yaw:number){
-  const [w,h]=cars[car].hull
-  return w*abs(cos(yaw))+h*abs(sin(yaw))
-}
-export function bodyLength(car:CarId,yaw:number){
-  const [w,h]=cars[car].hull
-  return h*abs(cos(yaw))+w*abs(sin(yaw))
-}
+// Effective rolling radii from the four hub pivots in each car asset.
+const radius:Record<CarId,number>={supra:.332,r34:.327,bmw:.322,lada:.311,mustang:.353,italia:.358}
 
-/**
- * Four tyre contact patches in an SAE-style local frame (+forward, +right).
- * A road coordinate is used only for collision queries and sampling the grade.
- * We integrate momentum and yaw, then project velocity onto the road frame.
- * Steering aid adds a bounded road-wheel angle, never a position correction.
- */
-export class VehicleDynamics {
+export class VehicleDynamics extends Chassis {
   readonly tune:Tune
   readonly stats
-  s=0
-  x=0
-  yaw=0
-  forward=0
-  right=0
-  omega=0
+  readonly wheels=[new Wheel(),new Wheel(),new Wheel(),new Wheel()]
+  readonly radius:number
+  private rollRate=0
+  private pitchRate=0
+  scrub=0
   steer=0
   steering=0
+  steeringLock=.612
   throttle=0
   brake=0
   load=0
@@ -62,32 +48,40 @@ export class VehicleDynamics {
   rpm=850
   spin=0
   slide=0
-  travel=0
+  private travel=0
   longitudinal=0
   lateral=0
-  roadLateral=0
   roll=0
   pitch=0
-  wheelspin=0
-  contact=0
-  collisionSpeed=0
   cruise=0
-  distanceOnRoad=0
   assisted=true
   private shift=0
   private reverseAllowed=true
   private reversing=false
   private reverseHold=0
-  private correction=0
   private clutch=0
   private pedalDown=false
   private releaseToCancel=false
   constructor(readonly course:Course,readonly car:CarId){
-    this.stats=cars[car]
-    this.tune=handling[car]
+    const spec=cars[car],t=handling[car]
+    super(spec.hull,t.mass,t.mass*t.rotationalRadius**2,t.front*t.wheelbase-spec.axle[1])
+    this.stats=spec
+    this.tune=t
+    this.radius=radius[car]
   }
-  get speed(){return hypot(this.forward,this.right)}
-  get travelYaw(){return angle(this.yaw+atan2(this.right,max(abs(this.forward),.5))*sign(this.forward))}
+  private wheelMass(front:boolean){
+    return 1.22/this.radius**2+(front&&!this.tune.awd?0:8)
+  }
+  get kineticEnergy(){
+    let energy=this.mass*this.speed**2+this.inertia*this.omega**2
+    for(let i=0;i<4;i++)energy+=this.wheelMass(i<2)*this.wheels[i].speed**2
+    return energy*.5
+  }
+  get travelYaw(){
+    // Follow the path during drift, but keep the camera behind the boot in reverse.
+    const motion=atan2(this.right,max(abs(this.forward),1.8))
+    return angle(this.yaw+motion*(this.gear<0?-1:1)*smooth(this.speed/4))
+  }
   toggleCruise(){
     if(this.cruise>0||this.forward<3||this.contact>0||this.brake>.05)this.cruise=0
     else this.cruise=clamp(Math.round(this.forward*3.6),11,150)/3.6
@@ -101,15 +95,19 @@ export class VehicleDynamics {
   }
   set(s:number,x:number,yaw=0){
     this.s=s;this.x=x;this.yaw=angle(yaw)
-    this.forward=this.right=this.omega=this.cruise=this.spin=this.distanceOnRoad=this.travel=0
-    this.roadLateral=this.throttle=this.brake=this.load=this.slide=this.wheelspin=0
+    this.forward=this.right=this.omega=this.cruise=this.spin=this.travel=0
+    this.throttle=this.brake=this.load=this.slide=0
+    this.steeringLock=.612
     this.steer=this.steering=this.longitudinal=this.lateral=this.pitch=this.roll=0
-    this.contact=this.collisionSpeed=this.shift=this.clutch=this.correction=0
+    this.contact=this.collisionSpeed=this.shift=this.clutch=this.rollRate=this.pitchRate=0
+    this.trafficHit=false;this.scrub=0
+    this.heave=this.vertical=0;this.support=1
+    for(const wheel of this.wheels)wheel.reset(0)
     this.rpm=850;this.gear=1
     this.reversing=false;this.reverseAllowed=true;this.reverseHold=0
     this.releaseToCancel=this.pedalDown=false
   }
-  private pedals(input:Controls,h:number,slope:number){
+  private pedals(input:Controls,h:number,slope:number,boost:number){
     let gas=clamp(input.gas,0,1),brake=clamp(input.brake,0,1)
     // Accept F while W is still down. A subsequent pedal press always
     // cancels cruise. Brake and handbrake act immediately, even during setup.
@@ -131,174 +129,168 @@ export class VehicleDynamics {
       brake=gas;gas=b*.64
     }
     const speed=abs(v)
+    const m=this.mass
     const cap=this.stats.speed/3.6
-    const m=this.tune.mass
-    const drag=.135+.011*speed+speed*speed*this.tune.kilowatts*895/(m*cap**3)
+    const drag=.135+.004*speed+speed**2*this.tune.kilowatts*850/(m*cap**3)
     if(this.cruise>0){
-      const error=this.cruise-v
-      const target=error*1.69+drag+g*slope+.37
-      gas=clamp(target/6.7,0,.84)
-      brake=clamp(-target/8,0,.34)
+      const target=(this.cruise-v)*2+drag+g*slope+.7
+      gas=clamp(target/6.4,0,.83)
+      brake=clamp(-target/8,0,.4)
     }
     const request=brake>.035?0:gas
-    this.throttle=damp(this.throttle,request,request>this.throttle?this.tune.response:13,h)
-    this.brake=damp(this.brake,brake,brake>this.brake?10.6:16,h)
+    this.throttle=damp(this.throttle,request,request>this.throttle?this.tune.response*1.46:18,h)
+    this.brake=damp(this.brake,brake,brake>this.brake?13:18,h)
     this.shift=max(0,this.shift-h)
+    const [fl,fr,rl,rr]=this.wheels
+    const split=this.tune.awd
+    const shaft=abs((fl.speed+fr.speed)*.5*split+(rl.speed+rr.speed)*.5*(1-split))
+    const ratio=speed/cap
+    const threshold=.59+.38*smooth(this.throttle*1.15)
     if(this.reversing)this.gear=-1
     else if(this.gear<1)this.gear=1
-    const ratio=speed/cap
-    const threshold=.61+.39*smooth(this.throttle*1.15)
-    if(!this.shift&&this.gear>0){
+    if(!this.shift&&this.gear>0&&!input.handbrake){
+      // Downshift for kickdown. Don't hunt between gears on wheelspin.
       if(this.gear<6&&ratio>threshold*ratios[this.gear-1]){
         this.gear++;this.shift=this.tune.shift
-      }else if(this.gear>1&&ratio<threshold*ratios[this.gear-2]*.731){
+      }else if(this.gear>1&&ratio<threshold*ratios[this.gear-2]*.73&&abs(this.slide)<.12){
         this.gear--;this.shift=this.tune.shift*.64
       }
     }
-    const gearTop=this.reversing?12.8:cap*ratios[this.gear-1]
-    const norm=clamp(speed/gearTop,0,1.16)
-    const idle=825+36*cos(this.travel*.71)
-    const free=idle+this.throttle*(1500+this.wheelspin*2450)
-    const shaft=min(this.stats.rpm,max(free,norm*this.stats.rpm)+this.wheelspin*1170)
-    this.rpm=damp(this.rpm,shaft,10.2,h)
-    this.clutch=damp(this.clutch,this.shift>0?.14:1,24,h)
-    const power=this.tune.kilowatts*913*(.862+.138*sin(min(1,norm)*Math.PI))
-    const drive=min(this.reversing?4.3:this.stats.power*.759,power/(m*max(7,speed)))
-    // Releasing the pedal cuts drive torque immediately. The throttle body
-    // and engine revs still decay smoothly when the driveline unloads.
-    this.load=min(request,this.throttle)*this.clutch*(1-smooth((norm-1.01)/.085))
-    const coast=(.34+.68*norm)*smooth(speed/1.3)*(1.-this.throttle)
-    return {drive:drive*m*this.load*(this.reversing?-1:1),resistance:(drag+coast)*Math.tanh(v*3)}
+    const top=this.reversing?12.8:cap*ratios[this.gear-1]
+    const revs=shaft/top
+    const idle=825+23*cos(this.travel*.71)
+    const free=idle+this.throttle*(input.handbrake?3800:1750)
+    this.rpm=damp(this.rpm,min(this.stats.rpm,max(free,revs*this.stats.rpm)),16,h)
+    this.clutch=damp(this.clutch,this.shift>0?.08:1,27,h)
+    const power=this.tune.kilowatts*910*(1+boost*.52)
+    const drive=min(this.reversing?4.3:this.stats.power*.9*(1+boost*.29),
+      power/(m*max(top*.79,shaft)))*(.87+.13*sin(min(revs,1)*Math.PI))
+    const governor=1-smooth((revs-.986)/.069)
+    this.load=min(request,this.throttle)*this.clutch*governor
+    const coast=(.38+1.06*min(1,speed/top))*(1-min(1,request*2))*smooth(speed/1.6)
+    return {drive:input.handbrake?0:drive*m*this.load*(this.reversing?-1:1),
+      resistance:(drag+coast)*Math.tanh(v*3)}
   }
 
-  private rack(input:Controls,bend:number,h:number){
-    const v=abs(this.forward)
-    const command=clamp(input.steer,-1,1)
-    this.steering=damp(this.steering,command,abs(command)<.02||command*this.steering<0?13.2:6.3,h)
-    const range=.546/(1+v*v*(this.assisted&&!input.handbrake?.0116:.0089))+.009
-    const err=signedAngle(this.yaw)
-    const direction=cos(this.yaw)<0?-1:1
-    const assist=this.assisted&&!input.handbrake&&this.forward>0?
-      smooth((v-2.2)/6.9)*(1-smooth((abs(err)-.41)/.49)):0
-    const road=clamp(bend*direction*this.tune.wheelbase,-.142,.142)
-    // Light self-aligning action at the wheel. Leave deliberate steering
-    // and slides alone, so an unsteered car still runs wide.
-    const centre=smooth(1-abs(this.steering))
-    const restoring=(-err*this.tune.wheelbase*3.13/max(5,v)-
-      (this.omega-bend*direction*v)*.016)*(.34+.66*centre)
-    this.correction=damp(this.correction,assist*clamp(road*.74+restoring,-range*.8,range*.8),11.2,h)
-    const lock=this.steering*range+this.correction
-    this.steer=damp(this.steer,clamp(lock,-.588,.588),23,h)
+  private rack(input:Controls,h:number){
+    const v=abs(this.forward),cmd=clamp(input.steer,-1,1)
+    const returning=abs(cmd)<.02||cmd*this.steering<0
+    this.steering=damp(this.steering,cmd,returning?26:14-3.5*smooth((v-26)/21),h)
+    const f=this.tune.wheelbase*(1-this.tune.front)
+    const align=atan2(this.right+this.omega*f,max(v,4.5))
+    const range=.601/(1+.0082*v*v)+.011
+    const sideways=smooth((abs(this.slide)-.051)/.22)*smooth((this.forward-3)/5)
+    const highSpeed=smooth((v-23)/19)
+    // Self-alignment and the extra lock needed to catch the tail act
+    // through the front tyres, never through a torque on the body.
+    const counter=this.steering*align>0
+    this.steeringLock=range+(.59-range)*sideways*(this.assisted?(counter?.36:.16)*(1-.86*highSpeed):1)
+    // Positive caster lets a sliding front axle follow its velocity.
+    // With power on, leave enough slip angle for the front tyres to
+    // support their share of lateral force. A lift lets them unwind.
+    const power=smooth((this.throttle-.29)/.61)*smooth((abs(this.slide)-.088)/.095)*
+      (1-smooth((v-23)/6))*(1-smooth((abs(this.slide)-.375)/.21))
+    const direction=sign(this.slide)
+    const trail=power*direction*clamp(.10+this.tune.awd*.15-.22*(abs(this.slide)-.33)
+      -.077*(direction*this.omega-.38),0,.19)
+    const caster=this.assisted?clamp(align-.094*this.omega+trail,-.56,.56)*sideways*
+      (1-.25*abs(this.steering))*(1-.52*highSpeed):0
+    const wanted=clamp(this.steering*this.steeringLock+caster,-.615,.615)
+    this.steer+=clamp((wanted-this.steer)*(1-Math.exp(-36*h)),-5.6*h,5.6*h)
   }
 
-  tick(input:Controls,h:number){
+  /** Forces in body axes. Integrate pose once, in the same contact world as traffic. */
+  accelerate(input:Controls,h:number,boost=0){
     const road=this.course.at(this.s)
+    this.begin(h,road)
+    this.rack(input,h)
     const slope=road.pitch*cos(this.yaw)
-    this.collisionSpeed=0
-    this.contact=max(0,this.contact-h)
-    this.rack(input,road.bend,h)
-    const {mass:m,wheelbase:wb,front,cg,awd,grip,rotationalRadius}=this.tune
-    const {drive,resistance}=this.pedals(input,h,slope)
-    const track=this.stats.axle[0]*2
-    const frontLoad=clamp(front-this.longitudinal*cg/(g*wb),.24,.78)
-    const leftLoad=clamp(.5+this.lateral*cg/(g*track),.16,.84)
-    const moving=abs(this.forward)
-    let force=0,sideways=0,torque=0,breakaway=0
-    const hf=input.handbrake?1:0
+    const {drive,resistance}=this.pedals(input,h,slope,boost)
+    const {mass:m,wheelbase:wb,front,cg,awd,grip}=this.tune
+    const halfTrack=this.stats.axle[0]
+    const staticWeight=m*g/Math.sqrt(1+road.pitch**2)
+    const weight=staticWeight*this.support
+    const frontLoad=clamp(front-this.longitudinal*cg/(g*wb),.18,.84)
+    const transfer=this.lateral*cg/(g*2*halfTrack)
+    const split=awd?awd+.085*smooth((rollingSlip(this.wheels)-.08)/.35):0
+    // Road-speed stability control. Brake the outside front tyre when
+    // the rear departs, preserving the driver's ability to induce a slide
+    // at low speeds. No alignment to the course or direct yaw injection.
+    const yawLimit=.91*g*grip/max(6,this.forward)
+    const excess=this.omega-clamp(this.forward*Math.tan(this.steer)/wb,-yawLimit,yawLimit)
+    const esc=this.assisted&&!input.handbrake?smooth((this.forward-22)/11)*
+      smooth((abs(this.slide)-.019)/.069)*clamp((abs(excess)-.044)*5.6,0,1):0
+    let force=0,sideways=0,torque=0,skid=0
     for(let axle=0;axle<2;axle++){
       const a=axle===0
       const z=wb*(a?1-front:-front)
-      const normal=m*g*(a?frontLoad:1-frontLoad)
-      const requested=.5*drive*(a?awd:1-awd)
-      const brakes=.5*m*(this.brake*11.9*(a?.663:.337)+(a?0:hf*8.5))
-      const mu=grip*(a?1:1.035-.674*hf)
-      // Reduce axle torque as the inside wheel unloads in a bend. The same
-      // cap on both wheels prevents a burst of yaw when tapping the throttle.
-      // Handbrake turns and unassisted driving keep full control of slip.
-      const reserve=smooth((abs(this.lateral)-1.4)/7)
-      const available=normal*mu*min(leftLoad,1-leftLoad)*(1-.47*reserve)
-      const driveForce=this.assisted&&!hf?clamp(requested,-available,available):requested
-      for(let j=-1;j<=1;j+=2){
-        const x=j*track*.5
-        const lock=a?atan2(wb*sin(this.steer),wb*cos(this.steer)-x*sin(this.steer)):0
-        const c=cos(lock),s=sin(lock)
-        const normalLoad=normal*(j<0?leftLoad:1-leftLoad)
-        const limit=normalLoad*mu
+      const normal=weight*(a?frontLoad:1-frontLoad)
+      const share=clamp(.5+weight*transfer*(a?front+.035:.965-front)/max(1,normal),.025,.975)
+      let shaft=drive*(a?split:1-split)*(1-esc)
+      if(this.assisted&&!input.handbrake){
+        // Estimate the torque the axle can transmit before either tyre
+        // saturates. A spinning rear axle can stay loose under power once
+        // a deliberate slide is under way.
+        const corner=clamp(abs(this.lateral)/(g*grip),0,1)
+        const reserve=Math.sqrt(1-corner**2)
+        const spin=max(0,this.wheels[2*axle].slipRatio*sign(shaft),this.wheels[2*axle+1].slipRatio*sign(shaft))
+        const budget=normal*grip*(.951-.34*corner)*reserve*(1-.64*smooth((spin-.076)/.092))
+        const loose=a?0:smooth((abs(this.slide)-.091)/.078)*smooth((this.speed-6)/5)*(1-smooth((this.forward-25)/10))
+        const limited=clamp(shaft,-budget,budget)
+        shaft=limited+(shaft-limited)*loose
+      }
+      const diff=differential(this.wheels[2*axle],this.wheels[2*axle+1],shaft,
+        a?.13:.34*this.stats.drift)
+      for(let i=0;i<2;i++){
+        const side=i*2-1,x=side*halfTrack
+        const w=this.wheels[2*axle+i]
+        w.steer=a?atan2(wb*sin(this.steer),wb*cos(this.steer)-x*sin(this.steer)):0
+        const c=cos(w.steer),s=sin(w.steer)
+        w.load=normal*(i===0?share:1-share)
         const u=this.forward-this.omega*x, v=this.right+this.omega*z
-        const fwd=c*u+s*v,side=c*v-s*u
-        const forceRequest=driveForce-brakes*clamp(fwd/.42,-1,1)
-        const longitudinal=clamp(forceRequest,-limit,limit)
-        const slip=atan2(side,max(4.5,abs(fwd)))
-        // Combined slip: a locked rear axle has little lateral force to
-        // spare. The progressive drop past peak avoids a binary grip switch.
-        const excess=smooth((abs(slip)-.105)/.39)
-        const fraction=longitudinal/limit
-        const lateralLimit=limit*Math.sqrt(max(.018,1-.951*fraction*fraction))*
-          (1.-excess*(a?.098:.14*this.stats.drift))
-        const transverse=-lateralLimit*Math.tanh(slip*(a?12.1:14.2)/mu)
-        const F=c*longitudinal-s*transverse,R=s*longitudinal+c*transverse
-        force+=F;sideways+=R;torque+=z*R-x*F
-        if(!a)breakaway=max(breakaway,abs(driveForce)/limit-1)
+        const fwd=c*u+s*v,lat=c*v-s*u
+        // Hydraulic bias with per-wheel ABS. The cable handbrake bypasses ABS.
+        const absLimit=abs(fwd)>3?1-.92*smooth((-sign(fwd)*w.slipRatio-.104)/.097):1
+        // Electronic brake distribution follows the instantaneous contact
+        // loads, leaving cornering force on the lightly loaded inner rear.
+        const weightShare=clamp(w.load/staticWeight,.055,.51)
+        const bias=this.assisted?weightShare*(a?1.06:.88):(a?.323:.177)
+        const stability=a&&side*excess<0?esc*w.load*.87:0
+        const service=(m*this.brake*13.5*bias+stability)*absLimit
+        const brake=service+(!a&&input.handbrake?m*5.6:0)
+        const mu=grip*(a?1:1.046)*clamp(1-.087*(w.load*4/staticWeight-1),.85,1.12)
+        patch(w,h,fwd,lat,.5*shaft+side*diff,brake,this.wheelMass(a),mu,
+          a?.144:.131,a?.883:1.014-.193*this.stats.drift)
+        const f=c*w.fx-s*w.fy,r=s*w.fx+c*w.fy
+        force+=f;sideways+=r;torque+=z*r-x*f
+        skid=max(skid,w.heat)
       }
     }
-    this.wheelspin=damp(this.wheelspin,clamp(breakaway,0,1),6.7,h)
-    const acc=force/m-resistance-g*slope, lat=sideways/m-g*road.pitch*sin(-this.yaw)
-    let yawAccel=torque/(m*rotationalRadius**2)
-    const beta=atan2(this.right,max(4.5,moving))
-    if(this.assisted&&this.forward>4){
-      const rear=clamp(-beta*3.8,-1.45,1.45)
-      const desired=clamp(this.forward*Math.tan(this.steer)/wb,-1.28,1.28)
-      const catchSlide=smooth((abs(beta)-.072)/.301)
-      const damping=(input.handbrake?.53:1.29+catchSlide*2.74)
-      yawAccel+=clamp((desired-this.omega-rear*.54)*damping,-5,5)
-    }
+    this.scrub=damp(this.scrub,skid,15,h)
+    const acc=force/m-resistance-g*slope*this.support
+    const lat=sideways/m+g*road.pitch*sin(this.yaw)*this.support
     const old=this.forward
-    this.forward+=(acc+this.omega*this.right)*h
-    this.right+=(lat-this.omega*old)*h
-    this.omega=clamp(this.omega+yawAccel*h,-2.92,2.92)
-    // Hill hold releases only when the wheels can pull in the intended
-    // direction. The first few frames of clutch take-up used to roll back
-    // on the steepest ascent even with a positive trigger input.
-    const holding=abs(old)<.081&&(this.reversing?acc>=0:acc<=0)
-    if((this.load<.012||holding)&&abs(this.forward)<.081&&abs(this.right)<.13){
-      this.forward=0
-      this.right=0
-      this.omega=0
+    this.forward+=acc*h
+    this.right+=lat*h
+    this.omega+=torque/this.inertia*h
+    // The stop latch holds on hills until sufficient clutch torque is available.
+    if(abs(old)<.084&&abs(this.forward)<.15&&abs(this.right)<.13&&abs(this.omega)<.2&&
+      (this.load<.012||(this.reversing?acc>=0:acc<=0))){
+      this.forward=this.right=this.omega=0
+      if(!this.load||input.handbrake)for(const w of this.wheels)w.speed=0
     }
     if(this.brake>.24&&old*this.forward<0)this.forward=0
-    this.longitudinal=damp(this.longitudinal,acc,14,h)
-    this.lateral=damp(this.lateral,lat,14,h)
-    const cs=cos(this.yaw),sn=sin(this.yaw)
-    const ds=(cs*this.forward-sn*this.right)*h/max(.6,1-road.bend*this.x)
-    this.roadLateral=sn*this.forward+cs*this.right
-    this.x+=this.roadLateral*h
-    this.s+=ds
-    this.yaw=angle(this.yaw+this.omega*h-road.bend*ds)
-    this.distanceOnRoad+=abs(ds)
-    this.collide(h)
-    this.travel+=this.speed*h
-    this.spin+=(this.forward+this.wheelspin*4)*h
-    this.slide=damp(this.slide,-beta*smooth((moving-2)/7),12.6,h)
-    this.roll=damp(this.roll,clamp(this.lateral*.0039,-.061,.061),8.8,h)
-    this.pitch=damp(this.pitch,clamp(this.longitudinal*.0037,-.046,.032),9.3,h)
+    this.longitudinal=damp(this.longitudinal,force/m-resistance,12,h)
+    this.lateral=damp(this.lateral,sideways/m,12,h)
   }
-  private collide(h:number){
-    const side=sign(this.x)||1
-    const length=bodyLength(this.car,this.yaw)
-    const edge=min(this.course.edge(this.s,side),this.course.edge(this.s-length,side),
-      this.course.edge(this.s+length,side))-bodyReach(this.car,this.yaw)-.082
-    if(abs(this.x)<=edge)return
-    this.x=side*edge
-    const cs=cos(this.yaw),sn=sin(this.yaw)
-    const out=max(0,(sn*this.forward+cs*this.right)*side)
-    if(!this.contact)this.collisionSpeed=out
-    this.contact=.19
-    const along=cs*this.forward-sn*this.right
-    const drag=max(.43,1-.024*out-1.1*h)
-    const bounce=-side*min(3.6,out*.218)
-    this.forward=cs*along*drag+sn*bounce
-    this.right=-sn*along*drag+cs*bounce
-    this.omega=clamp(this.omega*.37-signedAngle(this.yaw)*3.4,-1.76,1.76)
-    this.cruise=0
+  finish(h:number){
+    if(this.contact>0||this.trafficHit)this.cruise=0
+    this.travel+=this.speed*h
+    this.spin=(this.wheels[0].distance+this.wheels[1].distance)*.5
+    this.slide=-atan2(this.right,max(1.5,abs(this.forward)))*smooth((this.speed-1.5)/6)
+    this.rollRate+=(175*(this.lateral*.0044-this.roll)-17*this.rollRate)*h
+    this.pitchRate+=(156*(this.longitudinal*.0041-this.pitch)-16*this.pitchRate)*h
+    this.roll=clamp(this.roll+this.rollRate*h,-.087,.087)
+    this.pitch=clamp(this.pitch+this.pitchRate*h,-.073,.068)
   }
 }

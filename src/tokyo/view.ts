@@ -25,7 +25,7 @@ const labels={
   bay:['Гонка','Токийский залив','Финишируй первым','Sprint','Tokyo Bay','Finish first'],
 }
 const tip:Record<Incident,[string,string]>={
-  cone:['Сбит конус','Clipped cone'],close:['Близкий обгон','Close pass'],pass:['Обгон','Pass'],hit:['Контакт','Contact'],rail:['Ограждение','Barrier'],
+  break:['Секция сорвана','Rail torn off'],marker:['Сбит щит','Marker hit'],cone:['Сбит конус','Clipped cone'],close:['Близкий обгон','Close pass'],pass:['Обгон','Pass'],hit:['Контакт','Contact'],rail:['Ограждение','Barrier'],
   drift:['Дрифт','Drift'],gate:['Между конусами','Gate'],draft:['Воздушный мешок','Slipstream'],boost:['Нитро','Nitro'],
   launch:['Старт','Go'],finish:['Финиш','Finish'],lost:['Время вышло','Time up']
 }
@@ -186,10 +186,11 @@ export function markup(state:Stats) {
           [t('Газ и тормоз','Gas and brake'),'W S / ↑ ↓'],[t('Руль','Steer'),'A D / ← →'],[t('Ручник','Handbrake'),'Space'],
           [t('Камера / вид назад','Camera / look back'),'C / B'],[t('Поворотники','Indicators'),'Q E'],
           [t('Фары / гудок','Lights / horn'),'L / H'],[t('Нитро в соревнованиях','Event boost'),'Shift'],
-          [t('Звук / пауза','Audio / pause'),'M / Esc']])}
+          [t('Вернуть на дорогу','Return to road'),'X'],[t('Звук / пауза','Audio / pause'),'M / Esc']])}
         <div>${list(t('Прогулка','Free drive'),[
           [t('Круиз-контроль','Cruise control'),'F'],[t('Изменить скорость','Adjust cruise'),'− / +'],
-          [t('Карта','Map'),'N'],[t('Скрыть интерфейс','Hide HUD'),'T'],[t('Вернуть на дорогу','Return to road'),'X']])}
+          [t('Карта','Map'),'N'],[t('Скрыть интерфейс','Hide HUD'),'T']])}
+        <p>${t('Вход в занос — на 60–80 км/ч поверни и на миг зажми ручник. Отпусти его, лови машину рулём в обратную сторону и дозируй газ.','At 60–80 km/h turn in, briefly pull the handbrake, then release it. Countersteer and modulate the throttle.')}</p>
         <p>${t('Для заднего хода остановись, отпусти тормоз и нажми его снова.','For reverse, stop and release the brake, then hold it again.')}</p>
         <p>${t('Круиз удерживает текущую скорость. Повторное нажатие газа или тормоз отключит его.','Cruise holds your current speed. Press the accelerator again or brake to cancel.')}</p>
         </div></div></section>`
@@ -202,13 +203,14 @@ export function markup(state:Stats) {
         <p>Poly Haven · CC0 · Greg Zaal, Rob Tuytel, Jarod Guest, Sergej Majboroda, Dimitrios Savva</p>
         <p>${t('Полевые записи','Field recordings')} · CC0 1.0</p>
         ${recordings.credits.map(credit=>`<p>${credit}</p>`).join('')}
-        <p>Three.js · meshoptimizer · Unbounded · Golos Text · Roboto Condensed · Noto Sans JP</p>
+        <p>Three.js · Rapier 3D · Physika · meshoptimizer · Unbounded · Golos Text · Roboto Condensed · Noto Sans JP</p>
         <p>${t('Технические характеристики и трассы адаптированы для игры.','Vehicle performance and roads are tuned for gameplay.')}</p></article></section>`
     case 'pause':
       return `<section class="overlay"><div class="dialog"><h2>${t('Пауза','Paused')}</h2>
         ${start('resume',t('Продолжить','Resume'))}
         ${p.tour&&!trial?bid('routes',t('Карта Хаконе','Hakone map'),'secondary',icon('map')):''}
-        ${p.tour?bid('recover',t('Вернуть на дорогу','Return to road'),'secondary',icon('retry')):bid('retry',t('Заново','Restart'),'secondary',icon('retry'))}
+        ${bid('recover',t('Вернуть на дорогу','Return to road'),'secondary',icon('retry'))}
+        ${p.tour?'':bid('retry',t('Заново','Restart'),'secondary',icon('retry'))}
         ${bid('settings',t('Настройки','Settings'),'secondary',icon('settings'))}${menu}
       </div>${temp}</section>`
     case 'trial':
@@ -281,7 +283,7 @@ export function markup(state:Stats) {
           ${press('slide',t('Ручник','Handbrake'),'slide')}
           ${press('brake',t('Тормоз','Brake'),'brake')}
           ${press('gas',t('Газ','Throttle'),'gas','accelerate')}</div>`:
-          `<div class="key-tips"><kbd>W S</kbd> ${t('газ / тормоз','gas / brake')} <kbd>A D</kbd> ${t('руль','steer')} <kbd>Space</kbd> ${t('занос','drift')} <kbd>Shift</kbd> ${t('нитро','nitro')}</div>`}
+          `<div class="key-tips"><kbd>W S</kbd> ${t('газ / тормоз','gas / brake')} <kbd>A D</kbd> ${t('руль','steer')} <kbd>Space</kbd> ${t('ручник','handbrake')} <kbd>Shift</kbd> ${t('нитро','nitro')}</div>`}
       </section>`
     }
   }
@@ -317,7 +319,9 @@ export class HUD {
     const pct=(key:string,v:number)=>{this.nodes[key].style.transform='scaleX('+clamp(v,0,1)+')'}
     set('speed',String(Math.round(d.speed*3.6)))
     set('gear',d.gear<0?'R':String(d.gear))
-    if(d.motion){
+    const drifting=d.sliding&&d.driftRun>0
+    const drift=t('Дрифт ','Drift ')+num(d.driftRun)+t(' м',' m')+'   ·   '+Math.round(Math.abs(d.slip)*180/Math.PI)+'°'
+    if(d.free){
       const target=d.destination
       const point=d.sightseeing??target
       const cruising=d.motion.cruise
@@ -338,8 +342,8 @@ export class HUD {
       this.nodes.hold.classList.toggle('active',cruising>0)
       this.nodes.hold.setAttribute('aria-pressed',String(cruising>0))
       ;(this.nodes.hold as HTMLButtonElement).disabled=!cruising&&d.motion.forward<3
-      set('lesson',warmup>.1?'':d.waiting?t(touch?'Нажми на газ':'W   Газ      S   Тормоз      A D   Руль',touch?'Press the accelerator':'W   Gas      S   Brake      A D   Steer'):
-        d.time<4&&!touch?t('F   Держать скорость      T   Скрыть интерфейс','F   Hold speed      T   Hide interface'):'')
+      set('lesson',warmup>.1?'':drifting?drift:d.waiting?t(touch?'Нажми на газ':'W   Газ      S   Тормоз      A D   Руль',touch?'Press the accelerator':'W   Gas      S   Brake      A D   Steer'):
+        d.time<5&&!touch?t('Пробел   Ручник      F   Круиз      X   Вернуть машину','Space   Handbrake      F   Cruise      X   Recover'):'')
       return
     }
     set('dist',num(Math.max(0,limit-d.distance))+t(' м',' m'))
@@ -358,14 +362,18 @@ export class HUD {
       if(label)this.nodes.points.animate([{opacity:.1,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:150})
       this.shown=label
     }
-    set('chain',d.sliding&&!d.atRail&&d.driftRun>0?t('Дрифт ','Drift ')+num(d.driftRun)+t(' м',' m'):
+    set('chain',drifting?drift:
       d.combo>1?t('Серия ×','Combo ×')+d.combo:'')
     set('hint',warmup>.05?trial?t('Тест-драйв','Test drive'):labels[id][ru?0:3]:
+      !touch&&d.time>2&&(Math.cos(d.yaw)<0||d.atRail&&d.speed<3)?t('X  ·  Вернуть машину','X  ·  Recover'):
       d.speed<3?t(touch?'Нажми на газ':'W  ·  Газ',touch?'Press gas':'W  ·  Gas'):
       trial&&d.time<1.3?t('850 м без наград','850 m · no rewards'):
-      id==='pass'&&d.distance>26&&d.distance<73&&d.drift<4?
-        t(touch?'Вправо · коснись ручника':'Вправо · нажми пробел',touch?'Steer right · tap handbrake':'Steer right · tap space'):
-      id==='pass'&&d.distance>99&&d.distance<148&&d.driftRun<4?t('Теперь налево','Now turn left'):
+      id==='pass'&&drifting&&d.drift<50?(d.slip>0?t('Лови влево','Countersteer left'):t('Лови вправо','Countersteer right')):
+      id==='pass'&&d.distance>43&&d.distance<=73&&d.drift<4?
+        t('Правый поворот · 70–85 км/ч','Right bend · 70–85 km/h'):
+      id==='pass'&&d.distance>73&&d.distance<109&&d.drift<4?
+        t(touch?'Вправо · коротко ручник':'D + пробел на миг',touch?'Right · tap handbrake':'D + tap Space'):
+      id==='pass'&&d.distance>146&&d.distance<186?t('Следующий поворот налево','Next turn left'):
       id==='bay'&&d.time<2.6?t('Между конусами — запас нитро','Drive between cones for nitro'):
       id==='night'&&d.time<2.6?t('Обгоняй рядом с машинами','Pass close to traffic'):
       !trial&&spec.length-d.distance<175?t('Финиш','Finish'):'')

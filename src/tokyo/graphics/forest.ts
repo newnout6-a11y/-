@@ -164,27 +164,6 @@ function terrain(b:Batch,course:Course,ground:Caldera,s:number,side:number){
     }
   }
 }
-// The rolled edges of the W-beam and the thin gap beneath it are especially
-// visible in the low, long-lens parking shot.
-function barrier(b:Batch,course:Course,s:number,side:number){
-  const profile=[[.036,.408],[.0,.46],[-.083,.502],[-.083,.547],[-.012,.60],
-      [-.012,.635],[-.083,.684],[-.083,.731],[.0,.774],[.036,.829]]
-  const at=(ds:number,dx:number,z:number)=>point(course.at(s+ds,(roadEdge(s+ds,side)+.04+dx)*side),z)
-  for(let i=1;i<profile.length;i++){
-    const [x,h]=profile[i-1],[X,H]=profile[i]
-    b.face(at(0,x,h),at(2,x,h),at(2,X,H),at(0,X,H),0xc7c6bd,56,1,.08,.93+.07*cos(i))
-  }
-  if(s%4!==0)return
-  const heading=course.at(s).heading
-  b.box(at(0,.125,.37),.125,.904,.137,0xc2c5c0,heading)
-  b.box(at(0,.125,.819),.137,.019,.148,0x656b66,heading)
-  for(const y of [.472,.615,.752])b.box(at(0,-.036,y),.065,.036,.087,0x6d6f6d,heading)
-  if(s%8===0&&s!==0){
-    b.bar(at(0,.126,.812),at(0,.126,1.052),.032,0xe2dbc6)
-    b.box(at(0,.126,1.05),.14,.14,.075,0xe4ddd2,heading)
-    b.box(at(0,.126,1.05),.108,.108,.084,side<0?0xe49a27:0xeeeee2,heading,57)
-  }
-}
 function sign(b:Batch,course:Course,s:number,x:number,h:number,w:number,height:number,id:number,tilt=0){
   const anchor=course.at(s,x)
   const angle=anchor.heading+tilt
@@ -257,7 +236,7 @@ export function ridge(b:Batch,course:Course,start:number,ground:Caldera,grove:Ro
     if(roadside(b,course,s))continue
     for(const side of [-1,1]){
       terrain(b,course,ground,s,side)
-      if(!verge(b,course,s,side))barrier(b,course,s,side)
+      verge(b,course,s,side)
       const section=Math.floor((s-start)/25)
       if(s%4===0)foliage(b,course,ground,s,side,rand,seeds[section],objects[section])
       if(s%6===0){

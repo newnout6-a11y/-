@@ -8,6 +8,8 @@ import type { Light } from './light'
 import { vehicle, type CarAsset } from './assets'
 import { Automobile } from './automobile'
 import { still } from '../vehicle'
+import {RoadObjects} from './roadObjects'
+import {TyreMarks} from './tyreMarks'
 import type { World } from './stage'
 
 function rapid(mat:Materials){
@@ -55,22 +57,8 @@ function jet(mat:Materials){
 }
 function arch(mat:Materials){
   const b=new Batch()
-  // Low flexible course cones, two retroreflective bands and faded guide paint.
+  // Paint stays on the road. The two cones are independent bodies.
   for(const side of [-1,1]){
-    const x=side*2.08
-    b.box([x,.014,.24],.37,.043,.37,0x222321)
-    const ring=(a:number,h:number):[number,number,number]=>{
-      const r=.155-.187*h
-      return [x+r*Math.cos(a),h,.24+r*Math.sin(a)]
-    }
-    const bands=[.032,.243,.334,.422,.508,.651]
-    for(let k=0;k<12;k++){
-      const a=k*Math.PI/6,z=(k+1)*Math.PI/6
-      for(let j=1;j<bands.length;j++){
-        const h=bands[j-1],u=bands[j]
-        b.face(ring(a,h),ring(z,h),ring(z,u),ring(a,u),j%2?0xfa5822:0xfaf5dd,57)
-      }
-    }
     for(let j=0;j<3;j++){
       const d=.85+j*1.44
       b.face([0,.012,d],[side*1.28,.012,d+.52],[side*1.28,.012,d+.77],[0,.012,d+.255],0xf2d790,58)
@@ -138,18 +126,19 @@ class Atmospherics {
     const yaw=p.heading+d.yaw
     const c=Math.cos(yaw),s=Math.sin(yaw)
     const local=(x:number,y:number,z:number)=>new Vector3(p.x+c*x-s*z,p.y+y,p.z+s*x+c*z)
-    if(d.sliding){
-      for(const side of [-1,1]){
-        this.emit(local(side*.81,.14,1.4),.48,.8,0,-s*3,.87,c*3)
-        this.emit(local(side*.81,.12,1.72),.36,.7,0,-s*6,.61,c*6)
-      }
+    for(let i=0;i<4;i++){
+      const w=d.motion.wheels[i]
+      if(w.heat<.16)continue
+      const x=(i%2?1:-1)*d.stats.axle[0]
+      const z=d.stats.axle[1]-(i<2?d.motion.tune.wheelbase:0)
+      this.emit(local(x,.105,z),.27+.38*w.heat,w.heat*.98,0,-s*3,.81,c*3)
     }
     if(d.boost>.16){
       const [x,y,z]=cars[d.car].exhaust
       for(let k=0;k<4;k++)this.emit(local(x,y,z+.09+k*.18),.46-.04*k,d.boost*1.38,1,-s*7,0,c*7)
     }
     if(d.impact>.28){
-      for(let i=0;i<9;i++)this.emit(local(Math.sign(d.offset)*.99,.25,1.44),.08,1,2,
+      for(let i=0;i<9;i++)this.emit(local(d.motion.strikeSide,.34,-d.motion.strikeFront),.08,1,2,
         (Math.random()-.5)*3-s*9,Math.random()*4,c*9)
     }
     for(let i=0;i<maxParticles;i++){
@@ -183,6 +172,8 @@ export class Action {
   private readonly train?:Group
   private readonly plane?:Group
   private readonly atmosphere:Atmospherics
+  private readonly objects:RoadObjects
+  private readonly rubber=new TyreMarks()
   private readonly markers:Group[]
   private readonly world:World
   private alive=true
@@ -197,6 +188,8 @@ export class Action {
       this.plane=jet(world.materials)
       world.scene.add(this.plane)
     }
+    this.objects=new RoadObjects(world.materials,world.vehicles)
+    world.vehicles.add(this.rubber.object)
     const m=arch(world.materials)
     this.markers=[m,m.clone(),m.clone()]
     this.atmosphere=new Atmospherics(world.light)
@@ -227,7 +220,7 @@ export class Action {
     const car=list[slot]
     car.material.uniforms.paint.value.set((r.color>>16)/255,((r.color>>8)&255)/255,(r.color&255)/255)
     this.world.traffic.push(car)
-    car.pose(course.at(r.distance,r.offset),r.steer*1.6,{...still,spin:r.spin,steer:r.steer,signal:r.signal,brake:r.brake})
+    car.pose(course.at(r.distance,r.offset),r.yaw,{...still,spin:r.spin,steer:r.steer,heave:r.heave,signal:r.signal,brake:r.brake})
   }
   update(t:number,d?:Drive){
     const course=this.world.course
@@ -247,6 +240,9 @@ export class Action {
     this.world.traffic.length=0
     for(const list of this.pool.values())for(const car of list)car.root.visible=false
     for(const marker of this.markers)marker.visible=false
+    this.world.sides.setDamage(d?.contacts.guards)
+    this.objects.update(d)
+    this.rubber.update(d)
     this.atmosphere.object.visible=!!d
     if(!d)return
     for(const v of d.vehicles){
@@ -271,6 +267,8 @@ export class Action {
     this.pool.forEach(list=>list.forEach(v=>v.dispose()))
     if(this.train)clearGroup(this.train)
     if(this.plane)clearGroup(this.plane)
+    this.objects.dispose()
+    this.rubber.dispose()
     clearGroup(this.markers[0])
     this.markers.slice(1).forEach(g=>g.removeFromParent())
     const p=this.atmosphere.object

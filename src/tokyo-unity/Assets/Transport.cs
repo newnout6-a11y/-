@@ -61,11 +61,12 @@ namespace Touge
         unsafe Mesh Acquire(int row)
         {
             int id=(int)frame[row+1],version=(int)frame[row+43];
+            bool dynamicMesh=(int)frame[row]==Smoke||((int)frame[row]==Contact&&version>0);
             if (!surfaces.TryGetValue(id,out var asset))
             {
                 asset=new Surface{mesh=new Mesh { name="Span "+id }};
                 surfaces.Add(id,asset);
-                if ((int)frame[row]==Smoke) asset.mesh.MarkDynamic();
+                if (dynamicMesh) asset.mesh.MarkDynamic();
             }
             asset.last=stamp;
             if (asset.version==version) return asset.mesh;
@@ -81,7 +82,7 @@ namespace Touge
             source.SetSubMesh(0,new SubMeshDescriptor(0,indices),MeshUpdateFlags.DontValidateIndices);
             Mesh.ApplyAndDisposeWritableMeshData(data,asset.mesh,MeshUpdateFlags.DontValidateIndices);
             asset.mesh.RecalculateBounds();
-            if ((int)frame[row]!=Smoke) asset.mesh.UploadMeshData(true);
+            if (!dynamicMesh) asset.mesh.UploadMeshData(true);
             asset.version=version;
             return asset.mesh;
         }
