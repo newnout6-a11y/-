@@ -1,9 +1,12 @@
 """Join the distant Cycles canopies to the close branch and bark maps."""
 from sprays import WORK,OUT,dilate
+from pathlib import Path
+import os
 from PIL import Image
 import numpy as np
 import json
 
+WORK=Path(os.environ.get('TOUGE_GROVE', WORK))
 frames=json.loads((WORK/'sugi/frames.json').read_text())
 atlas=Image.open(WORK/'sprays.png')
 coords=[]

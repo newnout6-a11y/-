@@ -1,6 +1,6 @@
 import {BufferAttribute, BufferGeometry, Group, Mesh} from 'three'
-import {along} from '../tour'
-import {lap} from '../hakone'
+import {lap,ribbon} from '../hakone'
+import {standLevels} from './standLevels'
 import type {Materials, Point} from './batch'
 import sheets from '../media/world/grove.json'
 import templates from '../media/world/grove.bin?url'
@@ -33,7 +33,7 @@ class Stand {
   readonly indices:Uint32Array|Uint16Array
   offset=0
   index=0
-  constructor(vertices:number,indices:number){
+  constructor(vertices:number,indices:number,private tier=0){
     this.pos=new Float32Array(vertices*3)
     this.n=new Float32Array(vertices*3)
     this.uv=new Float32Array(vertices*2)
@@ -63,7 +63,7 @@ class Stand {
       this.shade[4*k]=light*.984
       this.shade[4*k+1]=light
       this.shade[4*k+2]=light*.941
-      this.shade[4*k+3]=id<7?86:87
+      this.shade[4*k+3]=(id<7?86:87)+this.tier
     }
     for(let i=0;i<idx.length;i++)this.indices[this.index++]=base+idx[i]
   }
@@ -84,7 +84,7 @@ class Stand {
       this.n[3*k]=right?width:-width;this.n[3*k+1]=sun;this.n[3*k+2]=upper?1:0
       this.uv[2*k]=(right!==(shape>.5))?U:u
       this.uv[2*k+1]=upper?v:V
-      this.shade[4*k]=r;this.shade[4*k+1]=g;this.shade[4*k+2]=b;this.shade[4*k+3]=85
+      this.shade[4*k]=r;this.shade[4*k+1]=g;this.shade[4*k+2]=b;this.shade[4*k+3]=85+this.tier
     }
     const l=this.index
     this.indices[l]=j;this.indices[l+1]=j+1;this.indices[l+2]=j+2
@@ -110,7 +110,7 @@ class Stand {
       this.shade[4*k]=f*(bark?.93:r)
       this.shade[4*k+1]=f*(bark?.87:g)
       this.shade[4*k+2]=f*(bark?.82:b)
-      this.shade[4*k+3]=v[i+9]
+      this.shade[4*k+3]=v[i+9]+this.tier
     }
     for(let i=0;i<idx.length;i++)this.indices[this.index++]=base+idx[i]
   }
@@ -172,7 +172,7 @@ export class Nursery {
     const scans=objects.filter(p=>detail<2||p.id<=6)
     const scan=(p:Specimen)=>this.specimens[2*p.id+Math.min(detail,1)]
     const stand=new Stand(vertices+scans.reduce((a,p)=>a+scan(p).vertices.length/9,0),
-      indices+scans.reduce((a,p)=>a+scan(p).indices.length,0))
+      indices+scans.reduce((a,p)=>a+scan(p).indices.length,0),(detail+1)*.125)
     for(const p of scans)stand.scan(scan(p),p)
     for(const tree of seeds){
       if(detail===2)stand.far(...tree.p,tree.h,tree.species,tree.color,tree.light,tree.sun,tree.angle/(Math.PI*2))
@@ -182,29 +182,42 @@ export class Nursery {
   }
 }
 
-type Patch={seeds:Seed[];objects:Specimen[]; mesh?:Mesh; level:number}
+type Patch={seeds:Seed[];objects:Specimen[];meshes:(Mesh|undefined)[];active:number;radius:number}
 export class RoadTrees {
   private sections=new Map<number,Patch>()
   constructor(private root:Group,private mat:Materials,private trees:Nursery){}
   set(s:number,seeds:Seed[],objects:Specimen[]){
-    if(seeds.length||objects.length)this.sections.set(s,{seeds,objects,level:-1})
+    if(!seeds.length&&!objects.length)return
+    const centre=ribbon[lap(s+12)]
+    let radius=0
+    for(const {p} of [...seeds,...objects])radius=Math.max(radius,Math.hypot(p[0]-centre.x,p[2]-centre.z))
+    this.sections.set(s,{seeds,objects,meshes:[],active:0,radius:radius+7})
   }
   release(s:number){
     const p=this.sections.get(s)
-    if(p?.mesh){p.mesh.geometry.dispose();p.mesh.removeFromParent()}
+    if(p)for(const mesh of p.meshes)if(mesh){mesh.geometry.dispose();mesh.removeFromParent()}
     this.sections.delete(s)
   }
   refresh(s:number){
+    const eye=ribbon[Math.floor(lap(s))]
     for(const [start,patch] of this.sections){
-      const dist=Math.abs(along(lap(s),start+12.5))
-      const level=dist<(patch.level===0?54:46)?0:dist<(patch.level===1?137:126)?1:2
-      if(patch.level===level)continue
-      if(patch.mesh){patch.mesh.geometry.dispose();patch.mesh.removeFromParent()}
-      patch.level=level
-      if(!patch.seeds.length&&level===2&&!patch.objects.some(p=>p.id<=6))continue
-      patch.mesh=new Mesh(this.trees.batch(patch.seeds,patch.objects,level),this.mat.solid)
-      patch.mesh.layers.enable(level<2?1:3)
-      this.root.add(patch.mesh)
+      const centre=ribbon[lap(start+12)]
+      const d=Math.hypot(centre.x-eye.x,centre.z-eye.z)
+      const active=standLevels(d,patch.radius,patch.active)
+      if(patch.active===active)continue
+      patch.active=active
+      for(let i=0;i<3;i++){
+        const mesh=patch.meshes[i]
+        if(!(active&(1<<i))){
+          if(mesh){mesh.geometry.dispose();mesh.removeFromParent();patch.meshes[i]=undefined}
+        }else if(!mesh){
+          if(i===2&&!patch.seeds.length&&!patch.objects.some(p=>p.id<=6))continue
+          const draw=new Mesh(this.trees.batch(patch.seeds,patch.objects,i),this.mat.solid)
+          draw.layers.enable(i<2?1:3)
+          patch.meshes[i]=draw
+          this.root.add(draw)
+        }
+      }
     }
   }
   clear(){for(const s of this.sections.keys())this.release(s)}

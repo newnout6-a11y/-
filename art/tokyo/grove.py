@@ -7,12 +7,13 @@ Y is up. The subject is one metre tall before the final transform.
 from math import cos, sin, pi, tau, sqrt
 from pathlib import Path
 import gzip
+import os
 import struct
 import random
 import numpy as np
 
 ROOT=Path(__file__).resolve().parents[2]
-WORK=ROOT/'output/reboot/temp'
+WORK=Path(os.environ.get('TOUGE_GROVE', ROOT/'output/reboot/temp'))
 OUT=ROOT/'src/tokyo/media/world'
 up=np.array([0.,1.,0.])
 def around(a):
@@ -90,8 +91,8 @@ class Sapling:
     def cedar(self):
         rand=self.rand
         low=self.level
-        width=rand(.134,.174)
-        length=rand(.55,.78)
+        width=rand(.157,.202)
+        length=rand(.612,.803)
         trunk=rand(.0086,.0123)
         lean=around(rand(0,tau))*rand(.007,.046)
         def centre(h):
@@ -103,32 +104,32 @@ class Sapling:
         for i in range(rings):
             t=i/rings
             h=1-length+length*t
-            count=6 if t<.79 else 5
+            count=7 if t<.79 else 5
             start=centre(h)
             for j in range(count):
                 a=i*2.388+j*tau/count+rand(-.29,.29)
                 d=around(a)
-                length_h=width*(1-t*.896)**.77*rand(.54,1.14)*min(1.,.47+t*6.8)
-                dy=(-.28+.72*t+rand(-.28,.19))*length_h
+                length_h=width*(1-t*.892)**.77*rand(.63,1.13)*min(1.,.61+t*6.1)
+                dy=(-.45+.84*t+rand(-.26,.26))*length_h
                 if self.species==2:dy-=length_h*.11
                 target=start+length_h*d+up*dy
-                w=length_h*rand(.54,.86)
+                w=length_h*rand(.66,.94)
                 tilt=rand(-.93,.91)
                 light=(.75+.275*t)*rand(.814,1.13)
                 cell=self.rng.randrange(4)
-                if low and (j+i)%2:continue
                 shoulder=start+(target-start)*.38+up*length_h*.134
                 if not low and i%2==0 and j%2==0 and i<17:
                     self.stem([start,shoulder,target],[.0027,.0017,.00029],3)
-                self.frond(start,target,w*(1.44 if low else 1.),tilt,light,cell,
+                self.frond(start,target,w*(1.21 if low else 1.),tilt,light,cell,
                     .127*length_h,.183*length_h,not low)
                 if not low and (i+j)%2==0:
                     for side in [-1,1]:
                         end=target+around(a+side*pi/2)*length_h*.32-d*length_h*.22-up*length_h*.17
                         self.frond(shoulder,end,w*.517,tilt+.81*side,light*.93,(cell+j)%4,detail=False)
         # Crown tip, including several branchlets breaking the silhouette.
-        for j in range(6):
-            self.frond(centre(.911),centre(1.)+around(j*pi/3)*.018,.051,.4,1.05,j%4,detail=False)
+        for j in range(8):
+            tip=centre(1.-.009*(j%4))+around(j*pi/4)*(.009+.006*(j%3))
+            self.frond(centre(.893),tip,.026,j*.56,1.05,j%4,detail=False)
         if not low:
             for j in range(10):
                 p=centre(rand(.11,1-length+.017))
@@ -181,13 +182,19 @@ class Sapling:
                 cell=(self.species//2-2)*2+4+self.rng.randrange(2) if not pine else self.rng.randrange(4)
                 ao=(.73+t*.27)*rand(.87,1.13)
                 tilt=rand(-1.21,1.21)
+                # Consume the skeleton RNG identically at both resolutions.
+                # Otherwise every skipped twig also moves all later limbs.
+                rise=rand(-.41,.87)
                 if low and i==2:continue
                 if not low:
                     self.stem([start,tip],[thick*.477,.00057],3)
-                rise=rand(-.41,.87)
                 top=tip+f*radius*(.72 if not low else .94)+up*radius*(rise if not low else rise+.21)
                 self.frond(start,top,radius*(2.26 if low else 1.167),tilt,ao,cell,radius*.28,radius*.32,not low)
-                if not low:
+                if low:
+                    for sign in (-1,1):
+                        end=tip+around(aim+sign*1.07)*radius*.94+up*radius*.27
+                        self.frond(start,end,radius*1.25,tilt+sign*.77,ao,cell,detail=False)
+                else:
                     for k in range(6):
                         az=aim+(k-2.5)*.876+self.twig.uniform(-.31,.31)
                         dw=around(az)+up*self.twig.uniform(-.34,.89)
@@ -202,7 +209,7 @@ class Sapling:
         v[:,:3]/=v[:,1].max()
         return v,np.asarray(self.indices,dtype='<u2')
 
-def generate():
+def generate(work=WORK):
     sets={}
     with (OUT/'grove.bin').open('wb') as output:
         with gzip.GzipFile(filename='',mode='wb',fileobj=output,compresslevel=8,mtime=0) as data:
@@ -217,6 +224,6 @@ def generate():
                     data.write(struct.pack('<II',len(v),len(idx)))
                     data.write(v.tobytes())
                     data.write(idx.tobytes())
-    np.savez(WORK/'grove.npz',**sets)
+    np.savez(work/'grove.npz',**sets)
 
 if __name__=='__main__':generate()

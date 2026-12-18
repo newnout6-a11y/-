@@ -43,9 +43,19 @@ vec3 bankCover(vec3 w,vec3 n,vec3 ground,float meadow){
   earth=mix(earth,rock*vec3(.74,.733,.676),face*.67);
   return earth*(.87+.39*patch.g)*(.98-.65*ground.b)*(.63+.37*ground.g);
 }
-// The valley, the caldera rim and the remote mountain use world-space
-// coordinates throughout. A height-dependent extinction field lets the
-// summit rise through the warm layer over the lake.
+// The canopy and terrain under it need identical air perspective. A
+// different extinction law makes every distant crown a bright speck.
+vec3 mountainAir(vec3 c,float d,float y,float sun){
+  float high=smoothstep(490.,2320.,y);
+  float valley=(1.-smoothstep(-35.,192.,y))*smoothstep(80.,890.,d);
+  float optical=d*(.000018+.000378*exp(-d*.00045))*(1.03-.58*high);
+  float back=pow(sun,7.);
+  float mist=1.-exp(-optical-valley*.107);
+  vec3 air=mix(vec3(.174,.252,.341),vec3(.49,.322,.213),back);
+  return mix(c,air,mist)+vec3(.11,.051,.026)*back*smoothstep(290.,3600.,d);
+}
+
+// The valley, caldera rim and summit use continuous world coordinates.
 vec3 landscape(vec3 p,vec3 n,vec3 color,vec2 exposure){
   vec3 dir=p-cameraPosition;
   float distanceToEye=max(.05,length(dir));
@@ -53,10 +63,6 @@ vec3 landscape(vec3 p,vec3 n,vec3 color,vec2 exposure){
   float sun=sat(dot(uSun,dir));
   float altitude=max(.0,p.y+37.);
   float ledge=smoothstep(970.,2270.,altitude);
-  float m=1.-exp(-distanceToEye*(.000021+.000276*exp(-distanceToEye*.00058))*
-    (1.42-.74*ledge));
-  float back=pow(sun,7.);
-  vec3 fog=mix(vec3(.166,.228,.319),vec3(.379,.302,.262),back);
   vec2 st=p.xz+p.y*vec2(.217,.57);
   vec3 noise=texture2D(uWear,st*.011).rgb;
   vec3 cover=tile(uGround,1,st*.197);
@@ -78,9 +84,11 @@ vec3 landscape(vec3 p,vec3 n,vec3 color,vec2 exposure){
   vec3 direct=uDirect*lit;
   vec3 c=albedo*(fill*exposure.y+direct);
   c*=mix(1.,.88+.264*noise.r,outcrop);
-  float valley=(1.-smoothstep(-25.,187.,p.y))*smoothstep(53.,840.,distanceToEye);
-  m=1.-(1.-m)*(1.-valley*.119);
-  return mix(c,fog,m)+vec3(.108,.061,.023)*back*smoothstep(370.,3500.,distanceToEye);
+  float slope=1.-smoothstep(175.,410.,p.y);
+  float woods=slope*smoothstep(280.,940.,distanceToEye);
+  vec3 canopy=vec3(.022,.043,.039)*(.55+.48*exposure.y+.48*lit)*(.68+.76*noise.x);
+  c=mix(c,canopy,woods*.72);
+  return mountainAir(c,distanceToEye,p.y,sun);
 }
 vec3 reservoir(vec3 p){
   vec3 v=cameraPosition-p;
@@ -131,36 +139,52 @@ void main(){
     gl_FragColor=vec4(outputLight(reservoir(w)),1.);
     return;
   }
+  // Fractions are exact eighths. Hill trees have no fraction. Ease the
+  // other three meshes per fragment while both neighbours are resident.
+  float tier=shade.a-float(t);
+  float density=1.;
+  if(tier>.06&&t>=83&&t<=87){
+    float range=length(uHero.xz-w.xz);
+    if(tier<.19)density=1.-smoothstep(39.,62.,range);
+    else if(tier<.31)density=smoothstep(27.,51.,range)*(1.-smoothstep(148.,193.,range));
+    else density=smoothstep(122.,172.,range);
+    if(density<((uCasting!=0||uQuality<.75)?.49:.092))discard;
+  }
   bool tree=t==60||t==61||t==83||t==85||t==87||t==88;
   if(tree){
-    vec4 plant=t>=87?texture2D(uWild,vSt):t>82?texture2D(uGrove,vSt,-.47):texture2D(uCanopy,vSt);
     float d=max(.01,length(cameraPosition-w));
-    float cut=uCasting!=0?.345:mix(.438,.258,smoothstep(6.,83.,d));
-    if(t==85)cut=.388;
-    if(t==83)cut=.483;
-    if(t==88)cut=.28;
-    float coverage=sat((plant.a-cut)/max(.164,fwidth(plant.a)*1.024)+.5);
-    if(coverage<((uCasting!=0||uQuality<.75)?.5:.19))discard;
+    float filterScale=t==85?1.17:t==83?1.31:1.16;
+    vec2 dx=dFdx(vSt)*filterScale,dy=dFdy(vSt)*filterScale;
+    vec4 plant=t>=87?textureGrad(uWild,vSt,dx,dy):t>82?textureGrad(uGrove,vSt,dx,dy):textureGrad(uCanopy,vSt,dx,dy);
+    float cut=t==85?.367:t==83?.414:t==88?.297:.354;
+    float width=max(.42+.24*smoothstep(8.,61.,d),fwidth(plant.a)*1.22);
+    float coverage=sat((plant.a-cut)/width+.5)*density;
+    if(t==85){
+      float border=min(1.-abs(vNorm.x),min(1.-vNorm.z,vNorm.z)*2.);
+      coverage*=smoothstep(.0,.043+.263*smoothstep(314.,1520.,d),border);
+    }
+    if(coverage<((uCasting!=0||uQuality<.75)?.46:.103))discard;
     if(uCasting!=0){gl_FragColor=vec4(1.);return;}
     vec3 view=(w-cameraPosition)/d;
     float back=pow(sat(dot(view,uSun)),6.);
     vec3 leaf=linearize(plant.rgb*shade.rgb);
     vec3 c=vec3(0.);
     if(t==85){
-      float crown=.24+.76*smoothstep(.18,.94,vNorm.z);
+      float crown=.16+.84*smoothstep(.19,.9,vNorm.z);
       float sunshine=vNorm.y*crown;
       vec3 reflected=leaf*(uAmbient*(.278+.31*crown)+uDirect*sunshine*(.16+.31*back));
-      float m=1.-exp(-d*(.00036+.00019*exp(-d*.004)));
-      vec3 fog=mix(vec3(.18,.222,.28),vec3(.417,.284,.214),back);
-      c=mix(reflected,fog,m);
+      float merge=smoothstep(205.,1020.,d);
+      vec3 wood=vec3(.023,.043,.037)*(.59+.32*crown+.4*sunshine);
+      reflected=mix(reflected,wood,.923*merge);
+      c=mountainAir(reflected,d,w.y,sat(dot(view,uSun)));
     }else{
       vec3 branch=normalize(vNorm);
       float direct=sunVisibility(w,uSun*.85);
       float facing=t==83?sat(dot(branch,uSun)):t>=87?abs(dot(branch,uSun))*.72:.29;
-      float trans=direct*(.081+facing*.513+back*.494);
-      float a=t==83?.536+.223*branch.y:t==60?.49:t==61?.362:.52;
+      float trans=direct*(.053+facing*.471+back*.589);
+      float a=t==83?.532+.241*branch.y:t==60?.49:t==61?.362:.52;
       if(t==61)leaf*=vec3(.76,.81,.674);
-      if(t==83)leaf*=vec3(.77,.803,.93);
+      if(t==83)leaf*=vec3(.74,.824,1.04);
       c=leaf*(a*uAmbient+uDirect*trans);
       c+=leaf*back*.13;
       c+=headlights(w)*leaf*.34;
@@ -370,5 +394,5 @@ void main(){
   }
   vec3 result=base*lighting+spec;
   result+=headlights(w)*base*.38;
-  gl_FragColor=vec4(outputLight(aerial(result,w)),1.);
+  gl_FragColor=vec4(outputLight(aerial(result,w)),density);
 }

@@ -3,12 +3,31 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {gunzipSync} from 'node:zlib'
 import {Course} from '../src/tokyo/course'
+import {standLevels} from '../src/tokyo/graphics/standLevels'
 import {angle,lap,lapLength,ribbon} from '../src/tokyo/hakone'
 import {along,baseEdge,closestSight,inTunnel,parking,roadEdge,rollingBridge,sights,tunnel} from '../src/tokyo/tour'
 
 const track=new Course('pass')
 const binary=async (key:string)=>gunzipSync(await readFile(new URL('../src/tokyo/media/world/'+key+'.bin',import.meta.url)))
 const close=(a:number,b:number,tolerance=1e-6)=>assert.ok(Math.abs(a-b)<=tolerance,a+' vs '+b)
+
+test('both tree meshes stay resident throughout each fade, even in reverse or off the centre line',()=>{
+  for(const direction of [-1,1])for(const radius of [8,19,34,56]){
+    let active=0
+    for(let k=0;k<=400;k++){
+      const distance=direction>0?k:400-k
+      active=standLevels(distance,radius,active)
+      for(const shift of [-radius-14,0,radius+14]){
+        const d=Math.max(0,distance+shift)
+        if(d<62)assert.ok(active&1)
+        if(d>27&&d<193)assert.ok(active&2)
+        if(d>122)assert.ok(active&4)
+      }
+    }
+  }
+  assert.equal(standLevels(91,8,1)&1,1)
+  assert.equal(standLevels(91,8,0)&1,0)
+})
 
 test('The open circuit is continuous in both directions including the wraparound',()=>{
   assert.equal(track.extent,9300)

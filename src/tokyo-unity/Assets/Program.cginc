@@ -125,10 +125,11 @@ Fragment vertexMain(Vertex v){
         if(v.data.w==88.){
           float blade=(sin(1.56*uTime+o.world.x*.38+o.world.z*.21)+.57*sin(2.16*uTime+o.world.z*.79));
           o.world.x+=blade*.047*max(.0,v.data.r-.48);
-        }else if(v.data.w==85.){
+        }else if(floor(v.data.w)==85.){
           float2 view=cameraPosition.xz-o.world.xz;
           o.world.xz+=float2(view.y,-view.x)*v.n.x/max(.001,length(view));
-        }else if(v.data.w==83.||v.data.w==60.||v.data.w==61.){
+          o.n.x=sign(v.n.x);
+        }else if(floor(v.data.w)==83.||v.data.w==60.||v.data.w==61.){
           // A broad gust moves a branch as a whole. Fine motion only
           // affects the blades, avoiding a visible crack where stems fork.
           float wave=sin(.91*uTime+o.world.x*.33+o.world.z*.28)+.57*sin(1.37*uTime+o.world.z*.31);

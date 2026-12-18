@@ -19,10 +19,11 @@ export function surfaceMaterials(light:Light) {
         if(tint.a==88.){
           float blade=(sin(1.56*uTime+w.x*.38+w.z*.21)+.57*sin(2.16*uTime+w.z*.79));
           w.x+=blade*.047*max(.0,tint.r-.48);
-        }else if(tint.a==85.){
+        }else if(floor(tint.a)==85.){
           vec2 view=cameraPosition.xz-w.xz;
           w.xz+=vec2(view.y,-view.x)*normal.x/max(.001,length(view));
-        }else if(tint.a==83.||tint.a==60.||tint.a==61.){
+          vNorm.x=sign(normal.x);
+        }else if(floor(tint.a)==83.||tint.a==60.||tint.a==61.){
           // A broad gust moves a branch as a whole. Fine motion only
           // affects the blades, avoiding a visible crack where stems fork.
           float wave=sin(.91*uTime+w.x*.33+w.z*.28)+.57*sin(1.37*uTime+w.z*.31);

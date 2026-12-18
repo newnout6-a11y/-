@@ -5,6 +5,7 @@ occlusion, into eight orthographic distant views. The live renderer keeps
 the sun vector, the slope shadow and the air perspective under its control.
 """
 import bpy
+import os
 from mathutils import Vector
 import math
 import numpy as np
@@ -12,13 +13,13 @@ from pathlib import Path
 import json
 
 ROOT=Path(__file__).resolve().parents[2]
-WORK=ROOT/'output/reboot/temp'
+WORK=Path(os.environ.get('TOUGE_GROVE', ROOT/'output/reboot/temp'))
 OUT=WORK/'sugi'
 OUT.mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
-scene.cycles.samples=9
+scene.cycles.samples=24
 scene.cycles.use_denoising=False
 scene.cycles.max_bounces=1
 scene.cycles.transparent_max_bounces=22
