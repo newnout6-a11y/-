@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
-const work = resolve('output/reboot/temp/export')
+const work = resolve(process.env.TOUGE_EXPORT || 'output/reboot/temp/export')
 const output = resolve('src/tokyo/media/cars')
 const pipeline = createRequire(resolve('output/reboot/tools/pipeline/package.json'))
 const use = name => import(pathToFileURL(pipeline.resolve(name)))
@@ -15,8 +15,8 @@ await Promise.all([MeshoptEncoder.ready, simplify.ready])
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder})
 const source = JSON.parse(readFileSync('art/tokyo/sources.json', 'utf8'))
 const budgets = {
-  supra: 76000, skyline: 129000, r34: 182000, bmw: 54000, lada: 19000,
-  mustang: 105000, italia: 120000,
+  supra: 99000, skyline: 129000, r34: 182000, bmw: 62000, lada: 52000,
+  mustang: 120000, italia: 120000,
 }
 async function pack(id) {
   const input = suffix => readFileSync(resolve(work, id + '.' + suffix))
@@ -37,13 +37,25 @@ async function pack(id) {
   for(let k=0;k<count;k++) attributes.set(vertex.subarray(k*11+3,k*11+8),k*5)
   for (const [key, ids] of grouped) {
     const kind = Math.floor(key / 8)
-    const ratio = (budgets[id] || 10000) / (idx.length/3)
+    // Give the tread and rim the same angular resolution on every chassis.
+    // An imported body may contain anything from 10k to 480k triangles.
+    const wheel = key%8!==0 && budgets[id] && id!=='skyline'
+    const ratio = wheel ? .48 : (budgets[id] || 10000) / (idx.length/3)
     let indices = Uint32Array.from(ids)
     if(ratio < 1 && ids.length>1500) {
       const weight = kind === 1 ? 1.75 : kind===0||kind===16||kind===9 ? .65 : 1
       const target = Math.floor(ids.length/3*Math.min(1,ratio*weight))*3
+      let lock=null
+      if(wheel && kind===7){
+        // Preserve the raised sidewall bead. Decimating it asymmetrically
+        // makes the wheel appear to precess when it rotates.
+        lock=new Uint8Array(count)
+        let lip=0
+        for(const i of ids)lip=Math.max(lip,Math.abs(vertex[i*11]))
+        for(const i of ids)if(Math.abs(vertex[i*11])>lip-.0002)lock[i]=1
+      }
       const [out, error] = simplify.simplifyWithAttributes(
-        indices, vertex, 11, attributes, 5, [.055,.055,.055,.13,.13],null,target,.011,
+        indices, vertex, 11, attributes, 5, [.055,.055,.055,.13,.13],lock,target,.011,
         kind===1||kind===2||kind===4?['Sparse','LockBorder']:['Sparse','Permissive','Prune'])
       errors = Math.max(errors, error)
       indices = out

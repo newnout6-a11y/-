@@ -20,7 +20,8 @@ void main(){
     vec3 pivot=vec3(hubs.z*side,hubs.w,front?hubs.x:hubs.y);
     p-=pivot;
     float angle=front?(side<0.?tyreAngles.x:tyreAngles.y):(side<0.?tyreAngles.z:tyreAngles.w);
-    mat2 spin=turn(-angle);
+    // The caliper steers with the upright but stays fixed to it.
+    mat2 spin=turn(tags.x==10.?0.:-angle);
     p.yz=spin*p.yz;n.yz=spin*n.yz;
     if(front){
       mat2 steer=turn(side<0.?wheelSteer.x:wheelSteer.y);

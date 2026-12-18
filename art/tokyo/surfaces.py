@@ -6,6 +6,7 @@ signal independently without duplicating the body into dozens of draws.
 """
 import io
 import json
+import os
 import struct
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ from embreex.mesh_construction import TriangleMesh
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "output/reboot/temp"
-EXP = WORK / "export"
+EXP = Path(os.environ.get("TOUGE_EXPORT", WORK / "export"))
 OUT = ROOT / "src/tokyo/media/cars"
 SOURCES = json.loads(Path(__file__).with_name("sources.json").read_text("utf8"))
 
@@ -75,12 +76,22 @@ MATERIALS = {
         38: "red", 40: "tyre", 41: "tyre", 42: "tyre", 43: "tyre", 44: "red", 50: None,
     },
     "lada": {
-        0: "alloy:2", 1: "paint", 2: "trim:8", 3: "lens:11", 4: "cabin:0", 5: "glass",
+        0: "alloy", 1: "paint", 2: "trim:8", 3: "lens:11", 4: "cabin:0", 5: "glass",
     },
 }
 SURFACES = ["black", "paint", "glass", "trim", "clear", "chrome", "metal", "tyre",
             "rim", "rotor", "red", "head", "tail", "stop", "signal", "lens", "cabin",
             "commuter", "lamp", "sidewall"]
+# Widths at the arches, then source slots replaced by original running gear.
+# Lada's alloy shares its mesh with the underside, so trim it per triangle.
+WHEELS = {
+    "r34": (.246,.246,[*range(4,13),16,17,34,43,44]),
+    "supra": (.266,.296,[6,7,8,9,11,12]),
+    "bmw": (.248,.266,[3,4,13,14,15]),
+    "mustang": (.271,.297,[17,18,19,20]),
+    "italia": (.251,.289,[*range(2,6),*range(10,14),*range(24,28),*range(29,33),*range(40,44),*range(45,49)]),
+    "lada": (.201,.214,[]),
+}
 # Comrade1280's pack. Use the four hub positions to infer each chassis rotation.
 CIVIL = {
     "sedan": (19, [31, 33, 35, 37], 27, 29, 1),
@@ -153,6 +164,27 @@ def civil_frame(tris, key):
     return pivot, rot, mats, [dims[:, 1].min(), dims[:, 1].max(), abs(dims[:, 0]).mean(), hubs[:, 2].mean()]
 
 
+def wheels(key, hubs):
+    front, rear, track, radius = hubs
+    widths = WHEELS[key][:2]
+    wheel = np.load(EXP / f'wheel-{key}.npz')
+    tags = dict(tyre='tyre', rim='rim', bolt='chrome', edge='metal',
+                holes='black', rotor='rotor', caliper='red')
+    for part in wheel.files:
+        shape = wheel[part][:, ::-1, [0,2,1,3,5,4,6,7]]
+        for hub in range(1,5):
+            axle = int(hub > 2)
+            side = -1 if hub % 2 else 1
+            scale = np.array([side * widths[axle]/.246, radius/.3266, side * radius/.3266])
+            a = shape.copy()
+            a[:,:,:3] = a[:,:,:3]*scale + [side*track, radius, rear if axle else front]
+            a[:,:,3:6] /= scale
+            a[:,:,3:6] /= np.maximum(np.linalg.norm(a[:,:,3:6], axis=2, keepdims=True), 1e-6)
+            a[:,:,6:] = -1
+            attr = np.broadcast_to([SURFACES.index(tags[part]), hub], (len(a),3,2))
+            yield np.concatenate([a, attr], axis=2).astype(np.float32)
+
+
 def assemble(key):
     civil = key in CIVIL
     tris = np.load(EXP / (("traffic" if civil else key) + ".npz"))
@@ -163,13 +195,14 @@ def assemble(key):
         ox, oy, oz, sign, scale, *hubs = FRAMES[key]
         pivot = np.array([ox, oy, oz])
         rot = np.diag([sign, sign, 1])
-        mats = MATERIALS[key]
+        mats = MATERIALS[key].copy()
+        if key in WHEELS:
+            for slot in WHEELS[key][2]:
+                mats[slot] = None
     lookup = atlas(key, mats)
     chunks = []
     for name in tris.files:
         idx = int(name)
-        if key == 'r34' and idx in [*range(4,13),16,17,34,43,44]:
-            continue
         value = mats.get(idx, None if civil else "black")
         if value is None:
             continue
@@ -216,10 +249,11 @@ def assemble(key):
             if key == "lada":
                 # Keep the long chassis triangles adjoining the rear axle stationary.
                 moving &= (abs(a[:,:,1] - np.where(y < 0, hubs[0], hubs[1])[:,None]) < .32).all(1)
-        if key == "italia" and 24 <= idx <= 27:
-            moving[:] = True
-        if key == "mustang" and spec == "alloy":
-            moving[:] = True
+        if key == "lada" and idx == 0:
+            a = a[~moving]
+            x, y = x[~moving], y[~moving]
+            moving = moving[~moving]
+            spec = "black"
         # Centre of mass follows the body. Per-corner IDs carry wheel and tint information.
         wheel = np.where(moving, 1 + (x > 0) + 2*(y > 0), 0)
         if spec == "bulb":
@@ -244,17 +278,8 @@ def assemble(key):
         attr = np.stack([surface, wheel], axis=1)
         chunks.append(np.concatenate([a[:, :, [0, 2, 1, 3, 5, 4, 6, 7]], np.broadcast_to(
             attr[:, None, :], (len(a), 3, 2))], axis=2)[:, ::-1].astype(np.float32))
-    if key == "r34":
-        wheel = np.load(EXP / 'wheel.npz')
-        for name in wheel.files:
-            code, part = name.split('_')
-            style = dict(tyre='tyre', rim='rim', bolt='chrome', edge='metal',
-                         holes='black', rotor='rotor', caliper='red')[part]
-            hub = (1 + int(code[0]=='R') + 2*int(code[1]=='B')) if part!='caliper' else 0
-            a = wheel[name].copy()
-            a[:,:,6:] = -1
-            tags = np.broadcast_to([SURFACES.index(style), hub], (len(a),3,2))
-            chunks.append(np.concatenate([a[:, :, [0,2,1,3,5,4,6,7]], tags], axis=2)[:,::-1].astype(np.float32))
+    if key in WHEELS:
+        chunks.extend(wheels(key, hubs))
     return np.concatenate(chunks), list(map(float, hubs)), bool(lookup)
 
 

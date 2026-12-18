@@ -103,6 +103,7 @@ Fragment vertexMain(Vertex v){
             float3 pivot=float3(hubs.z*side,hubs.w,front?hubs.x:hubs.y);
             p-=pivot;
             float spin=front?(side<0.?tyreAngles.x:tyreAngles.y):(side<0.?tyreAngles.z:tyreAngles.w);
+            if(o.data.x==10.)spin=0.; // Brake caliper follows steering only.
             p.yz=turn(p.yz,-spin); n.yz=turn(n.yz,-spin);
             if(front){
                 float lockAngle=side<0.?wheelSteer.x:wheelSteer.y;
