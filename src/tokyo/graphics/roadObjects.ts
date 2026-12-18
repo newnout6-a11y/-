@@ -5,6 +5,16 @@ import {along} from '../tour'
 import {roadClosure,timber,type Prop} from '../physics/objects'
 import {Batch,type Materials,type Point} from './batch'
 
+function reflector(){
+  const b=new Batch()
+  b.box([0,.024,0],.30,.048,.30,0x242529)
+  b.tube([0,.047,0],[0,.96,0],.073,0xe3dfce,8,14,.061)
+  b.tube([0,.574,0],[0,.895,0],.069,0x23242a,8)
+  for(const h of [.32,.411])b.tube([0,h,0],[0,h+.054,0],.075,0xff6537,8,57)
+  b.box([0,.747,0],.09,.116,.149,0xffcb69,0,57)
+  return b
+}
+
 function cone(){
   const b=new Batch()
   b.box([0,.0215,0],.37,.043,.37,0x222321)
@@ -99,9 +109,9 @@ export class RoadObjects {
   private readonly models:Group[][]
   private readonly group=new Group()
   private closure?:Group
-  private readonly slots=new Uint16Array(2+timber.pieces.length+railTypes.length)
+  private readonly slots=new Uint16Array(3+timber.pieces.length+railTypes.length)
   constructor(private materials:Materials,scene:Group){
-    this.models=[cone(),board(),...timber.pieces.map((_,i)=>piece(i)),...railTypes.map(looseRail)].map(b=>[b.make(materials,true)])
+    this.models=[cone(),board(),...timber.pieces.map((_,i)=>piece(i)),...railTypes.map(looseRail),reflector()].map(b=>[b.make(materials,true)])
     for(const [base] of this.models)this.group.add(base)
     scene.add(this.group)
   }
@@ -134,7 +144,8 @@ export class RoadObjects {
     for(const item of d.contacts.props){
       const ds=d.course.id==='pass'?along(item.s,d.distance):item.s-d.distance
       if(Math.abs(ds)>270)continue
-      if(item.rail)this.place(item,2+timber.pieces.length+railTypes.indexOf(item.rail))
+      if(item.kind==='post')this.place(item,this.models.length-1)
+      else if(item.rail)this.place(item,2+timber.pieces.length+railTypes.indexOf(item.rail))
       else if(item.parts)for(const i of item.parts)this.place(item,i+2)
       else this.place(item,item.kind==='cone'?0:1)
     }

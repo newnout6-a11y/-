@@ -14,9 +14,10 @@ export class Wheel {
   slipAngle=0
   steer=0
   heat=0
+  gravel=0
   reset(speed:number){
     this.speed=speed
-    this.distance=this.load=this.fx=this.fy=this.slipAngle=this.slipRatio=this.steer=this.heat=0
+    this.distance=this.load=this.fx=this.fy=this.slipAngle=this.slipRatio=this.steer=this.heat=this.gravel=0
   }
 }
 

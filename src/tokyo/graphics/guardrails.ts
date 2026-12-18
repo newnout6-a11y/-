@@ -89,8 +89,14 @@ export function guardTile(course:Course,start:number,damage?:Guardrails){
     }
     if(!damage?.missing(s,side))span(b,kind,at)
     else if(kind!=='city'){
-      // The beam has gone. The foot of the buckled barrier remains.
-      b.bar(base(0,l,.091),base(length,r,.091),.176,0x706c61)
+      // The torn beam exposes its low anchor plinth and crushed posts.
+      // The inner face stays aligned with the remaining collision edge.
+      b.bar(base(0,l+.103,.134),base(length,r+.103,.134),.36,0x8d8375,115)
+      b.bar(base(0,l+.025,.349),base(length,r+.025,.349),.167,0x62605c,56)
+      for(const t of [.18,.48,.82]){
+        const p=l+(r-l)*t
+        b.bar(base(length*t,p+.026,.375),base(length*t+.17,p+.21,.53),.098,0x857865,56)
+      }
     }
     post(b,kind,s,side,course.at(s).heading,at,base,l)
   }

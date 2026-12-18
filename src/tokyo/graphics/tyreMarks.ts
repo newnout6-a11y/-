@@ -67,7 +67,7 @@ export class TyreMarks {
     const start=this.cursor
     for(let i=0;i<4;i++){
       const w=c.wheels[i],prev=this.previous[i]
-      const density=clamp((w.heat-.14)*1.4,0,1)
+      const density=clamp((w.heat-.14)*1.4,0,1)*(1-w.gravel)
       if(!density||d.speed<1||c.support<.12){prev.density=0;continue}
       const side=d.stats.axle[0]*(i%2?1:-1)
       const front=(i<2?c.tune.wheelbase:0)-d.stats.axle[1]

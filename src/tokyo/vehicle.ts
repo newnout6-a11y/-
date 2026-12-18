@@ -2,6 +2,7 @@ import {cars,type CarId} from './cars'
 import {clamp,damp,smooth,type Course} from './course'
 import {Chassis} from './physics/chassis'
 import {Wheel,differential,patch,rollingSlip} from './physics/tyres'
+import {shoulder} from './physics/guardrails'
 import {angle} from './hakone'
 import type {Controls} from './drive'
 
@@ -282,6 +283,7 @@ export class VehicleDynamics extends Chassis {
     const centre=awd?awd+.085*smooth((rollingSlip(this.wheels)-.08)/.35):0
     const split=this.cable&&awd?1:centre*(1-.55*this.driftAssist)
     const cornerGrip=this.assisted?1+.18*smooth((abs(this.lateral)-1)/6):1
+    const offLine=this.course.id==='pass'&&abs(this.x)+this.extent>this.course.spec.half-.17
     // Road-speed stability control. Brake the outside front tyre when
     // the rear departs, preserving the driver's ability to induce a slide
     // at low speeds. No alignment to the course or direct yaw injection.
@@ -327,10 +329,21 @@ export class VehicleDynamics extends Chassis {
         const stability=a&&side*excess<0?esc*w.load*.87:0
         const service=(m*this.brake*13.5*bias+stability)*absLimit
         const brake=service+(!a&&this.cable?m*5.6:0)
-        const mu=grip*cornerGrip*(a?1:1.046)*clamp(1-.087*(w.load*4/staticWeight-1),.85,1.12)
+        w.gravel=0
+        if(offLine){
+          const c=cos(this.yaw),s=sin(this.yaw),front=z+this.cog
+          const at=this.s+(front*c-x*s)/max(.45,1-road.bend*this.x)
+          const across=this.x+front*s+x*c
+          const margin=shoulder(at,sign(across))
+          if(margin>0)w.gravel=smooth((abs(across)-this.course.edge(at,sign(across))+.11)/.26)*smooth(margin/.26)
+        }
+        const mu=grip*cornerGrip*(a?1:1.046)*clamp(1-.087*(w.load*4/staticWeight-1),.85,1.12)*(1-.44*w.gravel)
         patch(w,h,fwd,lat,.5*shaft+side*diff,brake,this.wheelMass(a),mu,
           a?.144:.131,a?.883:1.014-.193*this.stats.drift)
-        const f=c*w.fx-s*w.fy,r=s*w.fx+c*w.fy
+        // Rolling resistance is local to the wheel. A tyre in the loose
+        // shoulder pulls the car slightly towards that side.
+        const drag=w.gravel*w.load*.106/max(1.8,this.speed)
+        const f=c*w.fx-s*w.fy-u*drag,r=s*w.fx+c*w.fy-v*drag
         force+=f;sideways+=r;torque+=z*r-x*f
         skid=max(skid,w.heat)
       }

@@ -4,6 +4,7 @@ import type {Caldera} from './terrain'
 import type {RoadTrees,Seed,Specimen} from './grove'
 import {baseEdge,roadEdge,parking,closestSight,along} from '../tour'
 import {lap} from '../hakone'
+import {shoulder} from '../physics/guardrails'
 import { Batch,point,type Point } from './batch'
 import { Course, random, clamp, smooth } from '../course'
 import sheets from '../media/world/canopy.json'
@@ -35,7 +36,7 @@ function brush(b:Batch,p:Point,id:number,h:number,a:number,tint:number,rnd:()=>n
 function foliage(b:Batch,course:Course,ground:Caldera,s:number,side:number,rand:()=>number,seeds:Seed[],objects:Specimen[]){
   const edge=roadEdge(s,side)
   const land=(width:number,lift=0)=>{
-    const w=width+edge-baseEdge
+    const w=width+edge-baseEdge+shoulder(s,side)
     return point(course.at(s,side*w),drop(course,ground,s,side,w)+lift)
   }
   const slope=drop(course,ground,s,side,edge+7)
@@ -82,6 +83,7 @@ function foliage(b:Batch,course:Course,ground:Caldera,s:number,side:number,rand:
   const bank=!lake&&!overlook
   const meadow=grass&&bank
   const wild=(w:number,t:number,id:number,h:number,shade:number,angle=rand()*2*PI)=>{
+    w+=shoulder(t,side)
     const a=course.at(t,(w+parking(t,side))*side)
     const height=w>17.?ground.height(a.x,a.z)-a.y:drop(course,ground,t,side,w+parking(t,side))
     if(a.y+height< -82.11)return
@@ -121,7 +123,7 @@ function foliage(b:Batch,course:Course,ground:Caldera,s:number,side:number,rand:
   for(let j=0;j<limit;j++){
     const area=Math.pow(rand(),1.56)
     const t=s+rand()*4
-    const w=5.76+area*(meadow?28.2:13.3)
+    const w=5.76+shoulder(t,side)+area*(meadow?28.2:13.3)
     const a=course.at(t,(w+parking(t,side))*side)
     let y=w>15.14?ground.height(a.x,a.z)-a.y:drop(course,ground,t,side,w+parking(t,side))
     if(a.y+y<-82.)continue
@@ -202,7 +204,7 @@ function posts(b:Batch,course:Course,s:number){
   const bend=course.at(s).bend
   if(Math.abs(bend)>.012&&s%12===0){
     const side=bend>0?-1:1
-    const rail=roadEdge(s,side)+.29
+    const rail=roadEdge(s,side)+shoulder(s,side)+.29
     post(rail*side,1.59)
     sign(b,course,s,rail*side,1.43,.657,.81,side<0?14:15,-.31*side)
   }
@@ -240,13 +242,13 @@ export function ridge(b:Batch,course:Course,start:number,ground:Caldera,grove:Ro
       const section=Math.floor((s-start)/25)
       if(s%4===0)foliage(b,course,ground,s,side,rand,seeds[section],objects[section])
       if(s%6===0){
-        const x=roadEdge(s,side)+.48+rand()*.45
+        const x=roadEdge(s,side)+shoulder(s,side)+.48+rand()*.45
         const scale=1.23+rand()*1.81
         objects[section].push({p:point(course.at(s,x*side),-.099),id:10+Math.floor(rand()*5),
           angle:rand()*PI*2,scale:[scale,scale,scale],shade:.86+rand()*.29})
       }
       for(let i=0;i<4;i++){
-        const x=roadEdge(s,side)+.1+rand()*.71
+        const x=roadEdge(s,side)+shoulder(s,side)+.1+rand()*.71
         const p=point(course.at(s+rand()*2,x*side),-.058)
         brush(b,p,8+Math.floor(rand()*4),.107+.269*rand(),rand()*PI,rand()<.5?0xd4c997:0xc7cd9e,rand)
       }

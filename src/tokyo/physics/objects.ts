@@ -1,7 +1,7 @@
 import R from '@dimforge/rapier3d-compat'
 import type {Course} from '../course'
 import {sights} from '../tour'
-import {profiles,type Rail} from './guardrails'
+import {profiles,shoulder,type Rail} from './guardrails'
 import timber from '../media/world/timber.json' with {type:'json'}
 
 export {timber}
@@ -12,7 +12,7 @@ export type Zone={
   s:number;x:number;width:number;collected:boolean;expired:boolean;hit:number;hitAt:number
 }
 export type Prop={
-  kind:'cone'|'board'|'piece'|'rail';rail?:Rail;s:number;x:number;parts?:number[];zone?:Zone
+  kind:'cone'|'board'|'piece'|'rail'|'post';rail?:Rail;s:number;x:number;parts?:number[];zone?:Zone
   position:R.Vector;rotation:R.Rotation;hit:boolean;body?:R.RigidBody
   motion?:{linear:R.Vector;angular:R.Vector}
 }
@@ -37,6 +37,14 @@ export function roadside(course:Course,gates:Zone[]){
         const at=stop.s+d
         put('cone',at,side*(course.edge(at,side)-.48))
       }
+    }
+    // Freestanding reflectors are light enough to knock down. They can
+    // roll and slide on the gravel, independently of the retaining fence.
+    for(let s=0;s<course.extent;s+=18)for(const side of [-1,1]){
+      if(shoulder(s,side)>1.14)put('post',s,side*(course.edge(s,side)+.28))
+    }
+    for(const [s,side] of [[91,1],[99,1],[107,1],[384,-1],[392,-1],[400,-1]]){
+      put('post',s,side*(course.edge(s,side)-.36))
     }
   }else{
     for(const side of [-1,1]){
@@ -69,6 +77,9 @@ export function spawn(world:R.World,p:Prop){
     // gravity than a solid cone of uniform density.
     world.createCollider(material(R.ColliderDesc.cuboid(.185,.021,.185).setTranslation(0,.021,0).setMass(1.54)),body)
     world.createCollider(material(R.ColliderDesc.roundCone(.286,.116,.027).setTranslation(0,.351,0).setMass(.68)).setFriction(.15),body)
+  }else if(p.kind==='post'){
+    world.createCollider(material(R.ColliderDesc.cuboid(.149,.024,.149).setTranslation(0,.024,0).setMass(2.68)),body)
+    world.createCollider(material(R.ColliderDesc.cylinder(.448,.067).setTranslation(0,.49,0).setMass(.93)),body)
   }else if(p.kind==='rail'){
     const {width,depth,mass}=profiles[p.rail!]
     const length=p.rail==='city'?5:2

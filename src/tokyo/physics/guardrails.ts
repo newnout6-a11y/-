@@ -1,4 +1,4 @@
-import type {Course} from '../course'
+import {smooth,type Course} from '../course'
 import {lap} from '../hakone'
 import {along,closestSight,rollingBridge,tunnel} from '../tour'
 import guard from '../media/world/guard.json' with {type:'json'}
@@ -13,6 +13,19 @@ export const profiles={
 }
 export type Rail=keyof typeof profiles
 
+// The gravel beyond the painted edge is driveable. The retaining fence is
+// set back, tapering into steel at either end and around the lookout bay.
+export function shoulder(station:number,side:number){
+  const s=lap(station)
+  let edge=0
+  if(s>=6126&&s<=6844){
+    edge=Math.min(s-6126,6844-s)
+    if(side>0)edge=Math.min(edge,Math.abs(s-6550)-56)
+  }else if(side>0&&s>=158&&s<=326)edge=Math.min(s-158,326-s)
+  else if(side<0&&s>=1008&&s<=1162)edge=Math.min(s-1008,1162-s)
+  return 1.42*smooth(edge/16)
+}
+
 // The renderer and contact solver must agree on openings, masonry and
 // rail types. The station is the start of a two-metre mountain section.
 export function mountainEdge(s:number,side:number){
@@ -26,7 +39,7 @@ export function mountainEdge(s:number,side:number){
   if(side>0&&s>2730&&s<4416)return 'tube'
   if(s>4950&&s<5734)return side>0?'wood':'stone'
   if(side<0&&(s>1186&&s<1862||s>2210&&s<=2670||s>4388&&s<4910))return 'wall'
-  if(s>6126&&s<6844)return 'open'
+  if(shoulder(s,side)>0||shoulder(s+2,side)>0)return 'open'
   return 'beam'
 }
 
@@ -53,6 +66,11 @@ export class Guardrails {
   missing(s:number,side:number){return this.gaps.has(key(this.at(s),side))}
   fold(s:number,side:number){return this.bends.get(key(this.at(s),side))??0}
   version(s:number){return this.tiles.get(floor(this.at(s)/100))??0}
+  boundary(s:number,side:number){
+    const edge=this.course.edge(s,side)
+    if(this.course.id!=='pass')return edge-.077
+    return edge+shoulder(s,side)+this.offset(s,side)-.077
+  }
   offset(s:number,side:number){
     // Concrete on the expressway stays in place under the steel handrail.
     if(this.course.id!=='pass'||!this.revision)return 0

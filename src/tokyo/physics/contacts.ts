@@ -85,7 +85,7 @@ function section(world:R.World,course:Course,start:number,guards:Guardrails){
   for(let i=0;i<=64;i++){
     const s=start+i
     for(const side of [-1,1]){
-      const p=course.at(s,side*(course.edge(s,side)+guards.offset(s,side)-.077))
+      const p=course.at(s,side*guards.boundary(s,side))
       road.push(p.x,p.y,p.z)
       walls.push(p.x,p.y-.5,p.z,p.x,p.y+1.12,p.z)
       const u=walls.length/3-2

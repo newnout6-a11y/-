@@ -1,7 +1,7 @@
 import { Batch,point,type Point } from './batch'
 import { type Course,clamp } from '../course'
 import { sights,roadEdge,rollingBridge,tunnel,along } from '../tour'
-import {mountainEdge} from '../physics/guardrails'
+import {mountainEdge,shoulder} from '../physics/guardrails'
 
 const {sin,cos,PI}=Math
 const steel=0x983e30,vermilion=0xd14e36,trim=0x672926
@@ -14,10 +14,20 @@ export function panel(b:Batch,pos:Point,angle:number,width:number,height:number,
 }
 
 function verge(b:Batch,course:Course,s:number,side:number){
-  const k=course.at(s).heading
   const at=(i:number,w:number,z:number)=>point(course.at(s+i,side*(roadEdge(s+i,side)+w)),z)
   const edge=mountainEdge(s,side)
   if(edge==='beam')return
+  if(edge==='open'){
+    const l=shoulder(s,side),r=shoulder(s+2,side)
+    const u=(s%120)/2
+    b.face(at(0,0,-.009),at(2,0,-.009),at(2,r+.23,-.006),at(0,l+.23,-.006),
+      0xe4d2b5,50,1,1,1,[0,u,0,u+1,(r+.23)*.5,u+1,(l+.23)*.5,u])
+    b.bar(at(0,l+.03,.17),at(2,r+.03,.17),.206,0x777065,107)
+    b.bar(at(0,l+.04,.55),at(2,r+.04,.55),.171,0x815438,102)
+    b.tube(at(0,l+.112,-.45),at(0,l+.112,.761),.106,0x654333,8,102)
+    b.tube(at(0,l+.112,.69),at(0,l+.112,.77),.112,0x40352e,8)
+    return
+  }
   const height=edge==='tube'&&side>0&&s>2730&&s<4416?.218:edge==='tube'||edge==='gap'?.151:.136
   // Stone drainage channel with a return lip and an iron inlet.
   const corners=[[-.074,-.08],[-.074,height-.04],[-.047,height],[.25,height],[.28,-.12]]
@@ -38,10 +48,11 @@ function verge(b:Batch,course:Course,s:number,side:number){
     b.face(at(0,.317,-.36),at(2,.317,-.36),q,p,0xbabcad,scenic?100:107,1,1,1,
       [u,1,u+1/3,1,u+1/3,.91-H/3,u,.91-h/3])
     b.bar(p,q,.118,0x92928a,115)
-  }else if(edge==='open'&&s%12===0){
-    b.tube(at(0,.28,-.31),at(0,.28,1.),.061,0xe6e5d8)
-    b.tube(at(0,.28,.67),at(0,.28,.916),.064,0x32373a)
-    b.box(at(0,.28,.807),.104,.101,.151,0xf8d479,k,57)
+  }else if(edge==='gap'){
+    // Wheel stops and reflector bollards protect the raised terrace.
+    b.bar(at(0,.067,.23),at(2,.067,.23),.293,0xc9c0ac,115)
+    b.tube(at(0,.075,.34),at(0,.075,.713),.096,0x625648)
+    b.tube(at(0,.075,.63),at(0,.075,.699),.101,0xffd17a,8,57)
   }
 }
 

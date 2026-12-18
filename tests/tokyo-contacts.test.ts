@@ -5,7 +5,8 @@ import {lapLength} from '../src/tokyo/hakone'
 import {Drive,dt,neutral} from '../src/tokyo/drive'
 import {Chassis} from '../src/tokyo/physics/chassis'
 import {Contacts} from '../src/tokyo/physics/contacts'
-import {Guardrails} from '../src/tokyo/physics/guardrails'
+import {Guardrails,railAt,shoulder} from '../src/tokyo/physics/guardrails'
+import {VehicleDynamics} from '../src/tokyo/vehicle'
 
 const pass=new Course('pass'),city=new Course('night')
 const body=(mass=1495)=>new Chassis([.95,2.24],mass,2500)
@@ -13,6 +14,71 @@ function step(c:Contacts,...actors:Chassis[]){
   for(const a of actors)a.begin(dt,c.course.at(a.s))
   c.step(actors,dt)
 }
+
+test('open gravel runs to the fence, with a continuous taper and no asphalt-edge collision',()=>{
+  for(const [s,side] of [[208,1],[1090,-1],[6361,-1],[6361,1],[6361+lapLength,1]]){
+    const c=new Contacts(pass,[],()=>{}),a=body()
+    const edge=pass.edge(s,side)
+    assert.equal(railAt(pass,s,side),undefined)
+    assert.equal(shoulder(s,side),1.42)
+    a.s=s;a.x=side*(edge-2.7);a.yaw=side*Math.PI/2;a.forward=11
+    let far=0
+    for(let k=0;k<65&&!a.contact;k++){
+      step(c,a)
+      far=Math.max(far,Math.abs(a.x)+a.extent-edge)
+    }
+    assert.ok(far>1.16&&far<1.52,'extent on gravel '+far)
+    assert.ok(a.contact>0)
+    assert.equal(c.guards.revision,0)
+    c.dispose()
+  }
+  for(let s=0;s<lapLength;s+=2)for(const side of [-1,1]){
+    const w=shoulder(s,side)
+    if(w>0)assert.equal(railAt(pass,s,side),undefined)
+    assert.ok(Math.abs(w-shoulder(s+2,side))<.27)
+  }
+  assert.equal(shoulder(6550,1),0)
+  assert.equal(shoulder(208,-1),0)
+})
+
+test('only wheels on loose gravel lose grip and create drag, recovery clears them',()=>{
+  const car=new VehicleDynamics(pass,'r34')
+  const run=(x:number)=>{
+    car.set(210,x)
+    car.forward=20
+    car.vertical=car.forward*pass.at(car.s).pitch/(1-pass.at(car.s).bend*x)
+    for(const w of car.wheels)w.reset(20)
+    car.accelerate(neutral(),dt)
+    return car.forward
+  }
+  const road=run(0)
+  assert.ok(car.wheels.every(w=>w.gravel===0))
+  assert.ok(run(5)<road)
+  assert.deepEqual(car.wheels.map(w=>w.gravel),[0,1,0,1])
+  car.set(210,0)
+  assert.ok(car.wheels.every(w=>w.gravel===0))
+  run(-5)
+  assert.ok(car.wheels.every(w=>w.gravel===0))
+})
+
+test('an apex reflector falls independently of the barrier and preserves car speed',()=>{
+  const hits:string[]=[]
+  const c=new Contacts(pass,[],p=>hits.push(p.kind)),a=body()
+  const pole=c.props.find(p=>p.kind==='post'&&p.s===91)!
+  a.s=pole.s-4;a.x=pole.x-.72;a.forward=21
+  let rotation=0
+  for(let k=0;k<29;k++){
+    step(c,a)
+    const w=pole.body!.angvel()
+    rotation=Math.max(rotation,Math.hypot(w.x,w.z))
+  }
+  assert.deepEqual(hits,['post'])
+  assert.ok(pole.hit&&rotation>15&&Math.abs(pole.rotation.w)<.88)
+  assert.ok(a.speed>20)
+  assert.equal(a.contact,0)
+  assert.equal(c.guards.revision,0)
+  c.dispose()
+})
 
 test('swept bumper bends the beam at moderate speed, tears both mounts at speed, and leaves masonry solid',()=>{
   for(const side of [-1,1])for(const [road,station,speed,kind] of [
