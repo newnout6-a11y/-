@@ -1,4 +1,5 @@
 import {attractions} from './locations'
+import {lanterns} from './lanterns'
 import {roadside,verge} from './infrastructure'
 import type {Caldera} from './terrain'
 import type {RoadTrees,Seed,Specimen} from './grove'
@@ -60,6 +61,10 @@ function foliage(b:Batch,course:Course,ground:Caldera,s:number,side:number,rand:
   if(local===-32&&side===1)add(8.21,3,8.18)
   if(local===-40&&side===1)add(10.82,2,16.84)
   if(local===-44&&side===1)add(13.16,0,14.11)
+  // Leave a window onto the valley between the two autumn crowns.
+  if(local===8&&side===1)add(7.42,6,10.73,true)
+  if(local===16&&side===1)add(8.12,5,10.29,true)
+  if(local===20&&side===-1)add(8.74,4,12.42,true)
   if(!stopping&&!overlook){
     const region=.61+.324*cos(s*.018+side*1.1)+.183*sin(s*.054)
     const density=lake?.047:grass?.075+.14*Math.max(0,sin(s*.027)):tall?.97:
@@ -176,7 +181,7 @@ function sign(b:Batch,course:Course,s:number,x:number,h:number,w:number,height:n
     [a+dx,y+height*.5,c+dz],[a-dx,y+height*.5,c-dz],0xffffff,64+id)
 }
 function posts(b:Batch,course:Course,s:number){
-  if(s!==0&&Math.abs(along(s,closestSight(s).s))<58)return
+  if(s!==0&&s!==12&&Math.abs(along(s,closestSight(s).s))<58)return
   const at=s===0?-3.6:s
   const post=(x:number,h:number)=>{
     const {x:u,y,z}=course.at(at,x)
@@ -197,9 +202,10 @@ function posts(b:Batch,course:Course,s:number){
     post(-6.48,3.62)
     sign(b,course,s,-6.48,3.2,2.84,1.32,s<3900?3:s<5900?4:s<8100?2:5,-.16)
   }
-  if(s>0&&s%360===28){
-    post(-6.12,2.36)
-    sign(b,course,s,-6.12,2.18,.68,.68,6,-.2)
+  if(s===12||s>0&&s%360===28){
+    const x=s===12?-5.64:-6.12
+    post(x,2.36)
+    sign(b,course,s,x,2.18,.72,.72,6,-.2)
   }
   const bend=course.at(s).bend
   if(Math.abs(bend)>.012&&s%12===0){
@@ -254,6 +260,7 @@ export function ridge(b:Batch,course:Course,start:number,ground:Caldera,grove:Ro
       }
     }
     posts(b,course,s)
+    lanterns(b,course,s)
     utilities(b,course,s)
     if(s%6===0){
       const p=course.at(s)

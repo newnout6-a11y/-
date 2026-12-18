@@ -49,6 +49,20 @@ test('brief taps survive a frame boundary but never persist across a pause',()=>
   assert.ok(!k.handbrake(false))
 })
 
+test('launch view frames the rear quarter while parked and releases as soon as the car rolls',()=>{
+  const lens=new LookAround()
+  lens.turn(-1,.32,1)
+  lens.reset(.32)
+  for(let i=0;i<60;i++)lens.update(1/60,.1,false)
+  assert.ok(Math.abs(lens.yaw-.32)<.0001)
+  assert.equal(lens.tilt,0)
+  assert.equal(lens.zoom,0)
+  lens.update(1/60,2,false)
+  assert.ok(lens.yaw<.32&&lens.yaw>.27)
+  for(let i=0;i<90;i++)lens.update(1/60,8,false)
+  assert.equal(lens.yaw,0)
+})
+
 test('camera holds a parked composition and returns smoothly at speed, even past 360 degrees',()=>{
   const lens=new LookAround()
   lens.turn(Math.PI*6+1.7,-8,19)

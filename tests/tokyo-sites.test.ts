@@ -7,6 +7,7 @@ import {Course} from '../src/tokyo/course'
 import {roadEdge,sights} from '../src/tokyo/tour'
 import {firstPhoto,eyePoint} from '../src/tokyo/lens'
 import {Batch,type Materials} from '../src/tokyo/graphics/batch'
+import {lanterns,lanternRows} from '../src/tokyo/graphics/lanterns'
 import type {Seed,Specimen} from '../src/tokyo/graphics/grove'
 import {PropLibrary} from '../src/tokyo/graphics/props'
 import {attractions} from '../src/tokyo/graphics/locations'
@@ -25,6 +26,32 @@ function height(x:number,z:number){
   return .02*grid[Math.round((z+2320)/2)*1665+Math.round((x+560)/2)]
 }
 const land={height,workshop:baked,props}
+
+test('Festival spans leave the roadway and parking bays clear and keep a 4.5 m overhead envelope',()=>{
+  const batch=new Batch()
+  lanterns(batch,track,2)
+  assert.equal(batch.count,0)
+  assert.equal(new Set(lanternRows).size,lanternRows.length)
+  for(const s of lanternRows){
+    assert.equal(s%2,0)
+    const b=new Batch(),base=track.at(s)
+    lanterns(b,track,s)
+    const geom=(b.make({} as Materials).children[0] as Mesh).geometry
+    const {position:p,tint,uv}=geom.attributes
+    let paper=0
+    for(let i=0;i<p.count;i++){
+      const h=p.getY(i)-base.y
+      const x=(p.getX(i)-base.x)*Math.cos(base.heading)+(p.getZ(i)-base.z)*Math.sin(base.heading)
+      if(h<4.5)assert.ok(Math.abs(x)>roadEdge(s,Math.sign(x))+.3)
+      if(tint.getW(i)!==156)continue
+      paper++
+      assert.ok(h>=4.5&&h<7.1)
+      assert.ok(uv.getX(i)>=0&&uv.getX(i)<=1&&uv.getY(i)>=0&&uv.getY(i)<=1)
+    }
+    assert.ok(paper>=7*12*4)
+    geom.dispose()
+  }
+})
 
 test('Site assets have metric, indexed geometry with material tags and finite UVs',()=>{
   let triangles=0

@@ -21,8 +21,9 @@ export class LookAround {
     }
     this.zoomTarget=clamp(this.zoomTarget+zoom,-1.8,4.3)
   }
-  reset(){
-    this.delay=this.azimuth=this.elevation=this.zoomTarget=this.yaw=this.tilt=this.zoom=0
+  reset(yaw=0){
+    this.yaw=this.azimuth=angle(yaw)
+    this.delay=this.elevation=this.zoomTarget=this.tilt=this.zoom=0
   }
   update(dt:number,speed:number,held:boolean){
     if(!held&&speed>1.1){

@@ -160,7 +160,7 @@ export abstract class Presentation {
     const menu=smooth(q.showroom)
     const narrow=clamp((1.54-aspect)*1.45,0,1)
     const small=aspect<1
-    const angle=.668+.031*Math.sin(.208*t)-q.orbit
+    const angle=.668+.031*Math.sin(.208*t)-q.orbit*menu
     const {place:p}=q
     centre.set(p.x,p.y,p.z)
     const delta=clamp(t-this.lensTime,0,.1)
@@ -169,7 +169,7 @@ export abstract class Presentation {
     // the entire slip angle. A hood camera always follows the chassis.
     const wanted=wrapAngle(q.yaw+.72*wrapAngle((q.follow??q.yaw)-q.yaw))
     this.swingYaw=menu>.7?wanted:wrapAngle(this.swingYaw+damp(0,wrapAngle(wanted-this.swingYaw),9,delta))
-    const orbit=q.showroom>0||q.view>=2?0:q.orbit
+    const orbit=q.view>=2?0:q.orbit*(1-menu)
     const tilt=q.view>=2?0:q.tilt??0
     const manual=smooth(Math.abs(orbit)/1.26+Math.abs(tilt)*2.7)
     const az=p.heading+(q.view===2?q.yaw:this.swingYaw)+orbit

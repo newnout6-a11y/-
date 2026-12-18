@@ -281,6 +281,22 @@ void main(){
     vec3 froth=vec3(.364,.512,.558)*(.267+.69*a.g+.287*b.b);
     gl_FragColor=vec4(outputLight(aerial(froth,w)),wet);
     return;
+  }else if(t==156){
+    // Ink panels and fine paper ribs disappear into their average colour
+    // before they are smaller than a pixel.
+    float arc=vSt.x*4.;
+    float wave=cos(6.2831853*arc);
+    float spread=clamp(.09+fwidth(arc)*2.74,.09,1.);
+    float ink=mix(smoothstep(-spread,spread,wave),.5,smoothstep(.29,.76,fwidth(arc)));
+    float fold=vSt.y*23.;
+    float rib=1.+.126*cos(6.2831853*fold)*(1.-smoothstep(.14,.54,fwidth(fold)));
+    float wick=sat(1.-sq(vSt.y*2.-1.));
+    float edge=.36+.64*sat(dot(n,eye));
+    vec3 paper=mix(vec3(1.,.819,.59),base,ink);
+    vec3 lamp=paper*edge*rib*(vec3(.264,.311,.372)+vec3(1.51,1.19,.819)*wick);
+    lamp+=uDirect*lit*sat(dot(n,uSun))*paper*.422;
+    gl_FragColor=vec4(outputLight(aerial(lamp,w)),1.);
+    return;
   }else if(t>=100){
     vec3 enamel=materialTile(t,vSt);
     base*=enamel;

@@ -255,7 +255,7 @@ export class Game {
     this.currentEvent=undefined
     this.entry=start&&(start.s!==0||start.yaw!==0)?0:1.13
     this.orbit=0
-    this.look.reset()
+    this.look.reset(track.id==='pass'&&this.entry>0&&this.p.prefs.view===0?.32:0)
     this.shot=parked(track)
     this.garage.start(track.id,trial,this.p.tour)
     if(!this.p.tour)this.audio.ui('go')
@@ -563,7 +563,7 @@ export class Game {
       shot.impact=d.impact
       shot.view=this.input.rear?3:this.p.prefs.view
       this.look.update(delta,d.speed,this.input.dragging)
-      shot.orbit=this.look.yaw
+      shot.orbit=this.look.yaw*smooth(1-shot.showroom*2.1)
       shot.tilt=this.look.tilt
       shot.zoom=this.look.zoom
       this.hud?.update(d,s.trial,this.entry,s.touch)
