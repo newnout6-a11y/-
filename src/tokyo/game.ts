@@ -1,6 +1,7 @@
 import { cars,fleet,stock,type CarId } from './cars'
 import { Course,courses,damp,clamp,smooth,type Route } from './course'
-import { Drive,dt } from './drive'
+import type { Drive } from './drive'
+import {beginLoading,startup,allRequested,endLoading} from './loading'
 import {canStart,itinerary,openGuide,stopPosition,type Departure} from './navigation'
 import {sights,type Sight} from './tour'
 import { Garage } from './profile'
@@ -12,7 +13,7 @@ import { ClipPlayer } from './clip'
 import { allowOtherAudio,channels,type Channel } from './acoustics'
 import { HUD,markup,type Screen,type Stats } from './view'
 import { Stage,parked,type Shot,type Presentation } from './graphics/stage'
-import { Action } from './graphics/action'
+import type { Action } from './graphics/action'
 import './styles.css'
 import './tour.css'
 import './guide.css'
@@ -34,6 +35,7 @@ export class Game {
   private clip:ClipPlayer
   private platform:Platform
   private stage!:Presentation
+  private simulation!:typeof import('./drive')
   private action!:Action
   private shot!:Shot
   private state:Stats
@@ -104,12 +106,17 @@ export class Game {
   }
   async boot(){
     allowOtherAudio(navigator)
-    this.show('loading')
+    beginLoading()
+    document.body.dataset.view='loading'
+    this.state.lang=localStorageLanguage()??this.state.lang
     try{
       const setup=initialize(this.platform)
       this.stage=import.meta.env.VITE_UNITY==='1'?new (await import('./graphics/unity')).UnityStage(canvas):new Stage(canvas)
       this.stage.setQuality(quality[this.p.prefs.quality])
-      await Promise.all([setup,this.stage.ready(),this.load(this.p.route,this.p.selected)])
+      const physics=startup(import('./drive'))
+      const ready=Promise.all([physics,setup,startup(this.stage.ready()),startup(this.load(this.p.route,this.p.selected))])
+      allRequested()
+      this.simulation=(await ready)[0]
       this.stage.draw(0,this.shot)
       await this.stage.present()
       const preferred=localStorageLanguage()
@@ -117,11 +124,12 @@ export class Game {
       this.state.canWatch=this.platform.rewarded
       this.applyLanguage()
       this.show('menu')
+      endLoading(true)
       this.loop(performance.now())
       this.clockStarted=true
       requestAnimationFrame(()=>this.platform.ready())
       void this.action.prepare().catch(()=>{})
-    }catch(e){this.failure(e)}
+    }catch(e){endLoading(false);this.failure(e)}
   }
   private applyLanguage(){
     const lang=this.state.lang
@@ -178,7 +186,7 @@ export class Game {
     const look=this.p.livery[id]??stock(id)
     if(same)await this.stage.world.select(id,look)
     else{
-      const done=await this.stage.load(course(route),id,look)
+      const [done,{Action}]=await Promise.all([this.stage.load(course(route),id,look),import('./graphics/action')])
       if(!done)return
       this.action?.dispose()
       this.action=new Action(this.stage.world)
@@ -240,7 +248,7 @@ export class Game {
     if(!trial)this.garage.select(id)
     this.state.prize=undefined;this.state.result=undefined
     const track=course(this.p.route)
-    const drive=new Drive(track,id,45+this.p.records[track.id].starts%29,this.p.tour)
+    const drive=new this.simulation.Drive(track,id,45+this.p.records[track.id].starts%29,this.p.tour)
     drive.motion.assisted=this.p.prefs.assist
     if(drive.free){
       if(start)drive.moveTo(start.s,start.x,start.yaw)
@@ -551,6 +559,7 @@ export class Game {
       if(this.entry===0)this.platform.gameplay(true)
     }
     if(this.entry===0&&d&&s.screen==='drive'){
+      const {dt}=this.simulation
       this.acc+=delta
       while(this.acc>=dt){
         d.tick(input)

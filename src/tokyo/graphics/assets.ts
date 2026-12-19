@@ -2,6 +2,7 @@ import { TextureLoader, ClampToEdgeWrapping, RepeatWrapping, Texture, Mesh, Buff
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { highlands } from './terrain'
+import {startup} from '../loading'
 import type { Vehicle } from '../cars'
 import type { Route } from '../course'
 
@@ -9,7 +10,7 @@ const urls = import.meta.glob(['../media/cars/*','../media/world/*'],{eager:true
 const textures = new Map<string, Promise<Texture>>()
 const images = new TextureLoader()
 export function texture(name:string) {
-  if(!textures.has(name)) textures.set(name,images.loadAsync(urls['../media/'+name+'.webp']).then(t=>{
+  if(!textures.has(name)) textures.set(name,startup(images.loadAsync(urls['../media/'+name+'.webp'])).then(t=>{
     t.wrapS=RepeatWrapping
     t.wrapT=/\/(pass|night|bay|canopy|prefecture|grove|wild|exposure|buildings|props)$/.test(name)?ClampToEdgeWrapping:RepeatWrapping
     t.flipY=false

@@ -4,6 +4,15 @@ import { statSync,createReadStream,readFileSync } from 'node:fs'
 import { resolve,extname } from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { readFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
+
+const compress=promisify(gzip)
+const acceptsGzip=req=>req.headers['accept-encoding']?.split(',').some(item=>{
+  const [codec,q]=item.trim().toLowerCase().split(/\s*;\s*q\s*=\s*/)
+  return codec==='gzip'&&(q===undefined||Number(q)>0)
+})
 
 const base=fileURLToPath(new URL('.',import.meta.url))
 const output=resolve(process.env.TOKYO_DIR||resolve(base,'../../output/reboot/yandex'))
@@ -15,7 +24,10 @@ export function preview(root=output){
   if(!statSync(resolve(root,'index.html'),{throwIfNoEntry:false})?.isFile()){
     throw new Error('Run npm run build:tokyo first.')
   }
-  return createServer((req,res)=>{
+  // Keep compression local to this preview. The upload archive still works
+  // on plain static hosts and on hosts applying their own content encoding.
+  const packed=new Map()
+  return createServer(async(req,res)=>{
     const reqPath=req.url.split('?')[0]
     const file=reqPath==='/'?'index.html':reqPath.slice(1)
     const type=types[extname(file)]
@@ -26,8 +38,30 @@ export function preview(root=output){
     const path=resolve(root,file)
     const info=statSync(path,{throwIfNoEntry:false})
     if(!info?.isFile()){res.writeHead(404).end();return}
-    res.writeHead(200,{'Content-Type':type,'Content-Length':info.size,'Cache-Control':'no-cache'})
-    if(req.method==='HEAD'){res.end();return}
+    const zip=info.size>8192&&(/\.(js|wasm|css)$/.test(file)||file==='assets/Player.data')&&acceptsGzip(req)
+    const tag='"'+info.size+'-'+info.mtimeMs+(zip?'-gz':'')+'"'
+    const hashed=/-[\w-]{8}\.[a-z0-9]+$/.test(file)
+    const headers={'Content-Type':type,'Cache-Control':hashed?'max-age=31536000, immutable':'no-cache',
+      'Vary':'Accept-Encoding','ETag':tag}
+    const current=req.headers['if-none-match']===tag
+    if(zip){
+      const key=file+tag
+      try{
+        if(!packed.has(key)){
+          if(packed.size>=16)packed.delete(packed.keys().next().value)
+          packed.set(key,readFile(path).then(bytes=>compress(bytes,{level:4})))
+        }
+        const bytes=await packed.get(key)
+        res.writeHead(current?304:200,{...headers,'Content-Encoding':'gzip','Content-Length':bytes.length})
+        res.end(current||req.method==='HEAD'?undefined:bytes)
+      }catch{
+        packed.delete(key)
+        res.writeHead(500).end()
+      }
+      return
+    }
+    res.writeHead(current?304:200,{...headers,'Content-Length':info.size})
+    if(current||req.method==='HEAD'){res.end();return}
     createReadStream(path).on('error',()=>res.destroy()).pipe(res)
   })
 }

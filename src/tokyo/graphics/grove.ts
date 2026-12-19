@@ -1,6 +1,7 @@
 import {BufferGeometry, Group, Mesh} from 'three'
 import {lap,ribbon} from '../hakone'
 import {standLevels} from './standLevels'
+import {startup} from '../loading'
 import type {Approach} from './approach'
 import {geometry,type Materials,type Shape} from './batch'
 import {Stand,makeStand,type Model,type Seed,type Specimen} from './stand'
@@ -9,7 +10,8 @@ import templates from '../media/world/grove.bin?url'
 import scans from '../media/world/wild.bin?url'
 import stands from '../media/world/woodland.bin?url'
 
-export async function binary(source:string){
+export function binary(source:string){return startup(readBinary(source))}
+async function readBinary(source:string){
   const response=await fetch(source)
   if(!response.ok)throw new Error('Landscape fetch '+response.status)
   const bytes=await response.arrayBuffer()
