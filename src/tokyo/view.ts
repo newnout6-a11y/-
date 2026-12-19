@@ -1,7 +1,7 @@
 import { type CarId, cars, finishes, wheels, fleet } from './cars'
-import {along,type Sight} from './tour'
+import type {Sight} from './tour'
 import {guidePage} from './guide'
-import {direction,distanceLabel,itinerary,type Guide} from './navigation'
+import {directions,type Guide} from './navigation'
 import { courses, type Route, clamp, closePassGoal, driftGoal, trialLength } from './course'
 import type { Language } from './platform'
 import { type Profile, type Prize } from './profile'
@@ -358,20 +358,9 @@ export class HUD {
     const drift=t('Дрифт ','Drift ')+num(d.driftRun)+t(' м',' m')+'   ·   '+Math.round(Math.abs(d.slip)*180/Math.PI)+'°'
     const lesson=this.beginner&&warmup<=0?firstBend(d,touch,ru):''
     if(d.free){
-      const target=d.destination
-      const point=d.sightseeing??target
+      const point=d.destination??d.sightseeing
       const cruising=d.motion.cruise
-      let status=point?.jp??''
-      if(point&&d.sightseeing&&d.time>1.3&&!d.stopped){
-        const dist=along(point.s,d.distance)*direction(d.yaw)
-        const side=point.side*direction(d.yaw)<0?t('Слева','Left'):t('Справа','Right')
-        if(dist>-29)status='P   ·   '+side+(dist>29?'   ·   '+distanceLabel(Math.round(dist/5)*5,ru):'')
-        else status=''
-      }
-      if(target&&!d.sightseeing){
-        const plan=itinerary(target,{s:d.distance,x:d.offset,yaw:d.yaw})
-        status=t('До цели','Destination')+'   ·   '+distanceLabel(Math.round(plan.distance/10)*10,ru)
-      }
+      const status=directions(d,ru)
       set('stat',trial?t('Тест-драйв','Test drive'):status)
       set('mission',trial?num(Math.ceil(Math.max(0,limit-d.odometer)))+t(' м',' m'):status?point?.name[ru?0:1]??'':'')
       set('limit',cruising?num(cruising*3.6):touch?'':'F')

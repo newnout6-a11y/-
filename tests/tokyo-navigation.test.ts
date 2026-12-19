@@ -4,7 +4,7 @@ import {Course} from '../src/tokyo/course'
 import {Drive,neutral} from '../src/tokyo/drive'
 import {lap,lapLength} from '../src/tokyo/hakone'
 import {sights,parkedAt} from '../src/tokyo/tour'
-import {canStart,itinerary,stopPosition,project,openGuide,traceRoad,distanceLabel} from '../src/tokyo/navigation'
+import {canStart,itinerary,stopPosition,project,openGuide,traceRoad,distanceLabel,directions} from '../src/tokyo/navigation'
 
 const track=new Course('pass')
 test('map opens on the current stop or its destination and never mutates the trip',()=>{
@@ -64,6 +64,20 @@ test('fast travel cannot discover a stop or rack up mileage by itself',()=>{
     assert.equal(d.stopped,point)
     assert.equal(d.odometer,0)
   }
+})
+
+test('a destination survives other signs, a missed parking bay, turning around and the lap seam',()=>{
+  const falls=sights[1],workshop=sights[8]
+  const d={destination:falls,sightseeing:sights[0],time:0,distance:0,yaw:0}
+  assert.equal(directions(d,true),'До цели · 930 м')
+  assert.equal(directions({...d,destination:workshop,yaw:Math.PI},true),'До цели · 450 м')
+  assert.equal(directions({...d,distance:falls.s-55},true),'P · Справа · 55 м')
+  assert.equal(directions({...d,distance:falls.s+28},true),'P · Справа')
+  assert.equal(directions({...d,distance:falls.s+40},false),'Turn around · 40 m')
+  assert.equal(directions({...d,distance:falls.s+40,yaw:Math.PI},false),'P · Left · 40 m')
+  assert.equal(directions({...d,distance:falls.s+1,stopped:falls},true),falls.jp)
+  assert.equal(directions({...d,destination:undefined,time:4,distance:55},true),'')
+  assert.equal(directions({...d,destination:undefined,sightseeing:undefined},true),'')
 })
 
 test('after driving into a bay the car must settle there to collect the stop once',()=>{

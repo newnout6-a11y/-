@@ -55,3 +55,23 @@ export const distanceLabel=(metres:number,ru:boolean)=>{
   const km=(metres/1000).toFixed(1)
   return (ru?km.replace('.',','):km)+(ru?' км':' km')
 }
+
+// Do not replace the selected destination with the name of the place
+// we are leaving, or send a driver who just missed a turnout on a full lap.
+export function directions(d:Pick<Drive,'destination'|'sightseeing'|'distance'|'yaw'|'stopped'|'time'>,ru:boolean){
+  const point=d.destination??d.sightseeing
+  if(!point)return ''
+  if(d.stopped===point)return point.jp
+  const sign=direction(d.yaw)
+  const gap=along(point.s,d.distance)*sign
+  if(d.destination){
+    if(gap<=-29&&gap>=-185)return (ru?'Развернись':'Turn around')+' · '+distanceLabel(Math.round(-gap/5)*5,ru)
+    if(Math.abs(gap)>124)return (ru?'До цели':'Destination')+' · '+distanceLabel(Math.round(lap(gap)/10)*10,ru)
+  }else{
+    if(d.time<1.3)return point.jp
+    if(gap<=-29)return ''
+  }
+  const left=point.side*sign<0
+  const side=ru?(left?'Слева':'Справа'):(left?'Left':'Right')
+  return 'P · '+side+(gap>29?' · '+distanceLabel(Math.round(gap/5)*5,ru):'')
+}
