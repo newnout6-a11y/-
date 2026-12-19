@@ -3,21 +3,20 @@ import { clamp } from '../math'
 import type { Settings } from '../ui/storage'
 import type { Appearance } from '../simulation/entry'
 import type { CarId } from '../physics/cars'
-import { commonUniforms, sky } from './atmosphere'
+import { commonUniforms } from './atmosphere'
 import { coupeModels } from './coupe'
 import { seat } from './camera'
-import { hangar } from './hangar'
+import { Studio } from './studio'
 import { V } from './geometry'
-import { rainfall } from './weather'
 import { Budget } from './quality'
 
 const rest = { x: 0, y: 0, h: 0, s: 0, spin: 0, pitch: 0, roll: 0 }
 type Model = ReturnType<ReturnType<typeof coupeModels>>
 export class Showroom {
   private readonly common = commonUniforms()
-  private readonly scene = new T.Scene()
+  private readonly bay = new Studio(this.common)
+  private readonly scene = this.bay.scene
   private readonly eye = new T.PerspectiveCamera(32, 1, 0.048, 170)
-  private readonly bay = hangar(this.common, true)
   private readonly env = new T.WebGLCubeRenderTarget(256)
   private readonly mirror = new T.WebGLRenderTarget(432, 114)
   private readonly probe = new T.CubeCamera(0.18, 135, this.env)
@@ -32,15 +31,29 @@ export class Showroom {
   private model!: Model
   private lastMirror = -1
   private then = 0
-  private azimuth = -2.261
-  private pitch = 0.158
+  private azimuth = -1.803
+  private pitch = 0.119
   private zoom = 1
-  private target = -2.261
+  private target = -1.803
   private head = 0
   private tilt = 0
   private dirty = true
   private returning = false
   inside = false
+  private photo = false
+  private resizePending = false
+  private capture?: (image: Blob | null) => void
+  photoMode(enabled: boolean) {
+    this.photo = enabled
+    this.resizePending = true
+  }
+  /** Snapshot the next complete frame without keeping a duplicate WebGL buffer. */
+  snapshot() {
+    return new Promise<Blob | null>(resolve => {
+      if (!this.photo || this.capture || this.renderer.getContext().isContextLost()) resolve(null)
+      else this.capture = resolve
+    })
+  }
 
   constructor(canvas: HTMLCanvasElement, settings: Settings, look: Appearance) {
     this.canvas = canvas
@@ -54,7 +67,6 @@ export class Showroom {
     })
     this.common.uHero.value = 2
     this.common.uHead.value.set(0, 0, -1)
-    this.scene.add(sky(this.common), this.bay.group, rainfall(this.common, true))
     this.probe.position.set(0, 1.12, 0)
     this.rear.position.set(0, 1.22, 0.64)
     this.rear.lookAt(0, 0.1, 26)
@@ -84,12 +96,13 @@ export class Showroom {
   private resize() {
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight
-    const scale = this.budget.scale * Math.min(devicePixelRatio, 2048 / w, 1280 / h)
+    // The interactive image can adapt. Stills keep device resolution up to 2048 x 1280.
+    const scale = (this.photo ? 1 : this.budget.scale) * Math.min(devicePixelRatio, 2048 / w, 1280 / h)
     this.renderer.setSize(Math.round(w * scale), Math.round(h * scale), false)
-    this.bay.glows.material.uniforms.viewportH.value = h * scale
+    this.bay.resize(this.canvas.width, this.canvas.height)
   }
   choose(car: CarId, look: Appearance) {
-    if (this.model) this.scene.remove(this.model.root)
+    if (this.model) this.bay.carrier.remove(this.model.root)
     let model = this.cars.get(car)
     if (!model) {
       model = this.build(look.color, true, false, 0, car)
@@ -97,7 +110,8 @@ export class Showroom {
       this.cars.set(car, model)
     }
     this.model = model
-    this.scene.add(this.model.root)
+    this.bay.carrier.add(this.model.root)
+    this.bay.setCar(car)
     this.appearance(look)
     this.lastMirror = -1
   }
@@ -185,7 +199,7 @@ export class Showroom {
     } else {
       if (this.returning)
         this.azimuth += (this.target - this.azimuth) * (this.settings.reduced ? 1 : 1 - Math.exp(-10 * dt))
-      const portrait = aspect < 1.02
+      const portrait = aspect < 1.02 || this.photo
       const r = 6.39 * this.zoom
       const c = Math.cos(this.pitch)
       cam.position.set(
@@ -195,7 +209,7 @@ export class Showroom {
       )
       cam.lookAt(0, 0.72, 0)
       // Frame the car rather than moving the whole scene into the side controls.
-      const half = Math.atan(2.73 / (6.39 * aspect * (portrait ? 0.91 : 0.595)))
+      const half = Math.atan(2.73 / (6.39 * aspect * (this.photo ? 0.83 : portrait ? 0.91 : 0.595)))
       cam.fov = clamp((half * 360) / Math.PI, 27.5, 96)
       cam.setViewOffset(w, h, portrait ? 0 : w * 0.123, -h * (portrait ? 0.005 : 0.054), w, h)
     }
@@ -206,13 +220,18 @@ export class Showroom {
     if (document.hidden || this.renderer.getContext().isContextLost()) return
     const dt = Math.min(0.12, (now - this.then) / 1000)
     this.then = now
+    // setSize clears the canvas. Schedule this before the draw to avoid a black frame.
+    if (this.resizePending || (!this.photo && this.budget.observe(dt, true))) {
+      this.resizePending = false
+      this.resize()
+    }
     const model = this.model,
       r = this.renderer
     const t = (this.common.uTime.value += dt)
     this.camera(dt)
-    this.bay.update(t)
     model.root.visible = false
     if (this.dirty) {
+      this.bay.prepareProbe()
       this.probe.update(r, this.scene)
       this.dirty = false
     }
@@ -225,6 +244,7 @@ export class Showroom {
     model.root.visible = true
     model.glow.material.uniforms.viewportH.value = this.canvas.height
     model.update(rest, undefined, false, this.inside)
+    this.bay.reflect(r, this.eye, !this.inside && (this.photo || this.budget.quality > 0))
     r.render(this.scene, this.eye)
     if (this.inside && model.inside) {
       model.inside.root.visible = true
@@ -233,11 +253,15 @@ export class Showroom {
       r.render(model.inside.root, this.eye)
       r.autoClear = true
     }
-    if (this.budget.observe(dt, true)) this.resize()
+    if (this.capture) {
+      this.canvas.toBlob(this.capture, 'image/png')
+      this.capture = undefined
+    }
     if (this.canvas.dataset.diagnostic) {
       this.canvas.dataset.report = JSON.stringify({
         car: model.type,
         inside: this.inside,
+        photo: this.photo,
         orbit: this.azimuth,
         zoom: this.zoom,
         position: this.eye.position.toArray(),

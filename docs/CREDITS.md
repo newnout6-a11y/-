@@ -1,26 +1,16 @@
-# Авторы и материалы
+# KERBLINE · Credits and third-party notices
 
-Купе «Волна», контур трассы и окружение северного порта построены непосредственно в коде этой игры. В том же проекте созданы леттеринг «ЛИВЕНЬ», пиктограммы, дорожные щиты, номерные знаки, процедурные текстуры, шейдеры и звуки Web Audio. В игре нет скачанных моделей автомобилей, фотографий, музыкальных записей или видеоподложек.
+This edition retains the driving simulation, course layout and multiplayer foundation of the original project. North Quay and Pier 07 are fictional. Kestrel S and Mica R are in-game vehicle names.
 
-## Встроенные материалы
+## Runtime software
 
-| Компонент | Автор и проект | Лицензия |
-| --- | --- | --- |
-| Three.js 0.187.0 | [three.js authors, 2010–2026](https://github.com/mrdoob/three.js) | [MIT](../licenses/third-party-three.txt) |
-| Rapier 2D Compat 0.21.0 | [Dimforge EURL, Sébastien Crozet и участники проекта](https://github.com/dimforge/rapier) | [Apache 2.0](../licenses/rapier.txt) |
-| Golos Text Variable 5.3.1 | [The Golos Text Project Authors](https://github.com/googlefonts/golos-text), поставка Fontsource | [SIL OFL 1.1](../licenses/golos-text.txt) |
-| Roboto Condensed Variable 5.3.1 | [Google Inc.](https://github.com/googlefonts/roboto), поставка Fontsource | [SIL OFL 1.1](../licenses/roboto-condensed.txt) |
+- Three.js and its loaders: [MIT](../licenses/third-party-three.txt).
+- Rapier 2D Compat, by Dimforge and contributors: [Apache 2.0](../licenses/rapier.txt).
+- ws, the WebSocket library: [MIT](../licenses/ws.txt).
+- The Windows x64 portable package includes the unmodified Node.js executable and its complete third-party notices in `runtime/LICENSE`. Its origin and checksums are in `runtime/SOURCE.txt`.
 
-Полные тексты лицензий вложены и в автономный HTML, в блок `licenses`. Для надписей в процедурных текстурах используется доступный в системе Arial либо системный шрифт без засечек. Файлы системных шрифтов не распространяются.
+## Typography and art
 
-Для разработки применены TypeScript, Vite, vite-plugin-singlefile, tsx и Playwright. Версии пакетов фиксирует `package-lock.json`.
+Fontsource distributes the typefaces under the SIL Open Font License. See the matching license files in `licenses/`. The game package lists all active font notices in `app/licenses.txt`; older font notices are retained with the source where applicable. System fonts are not bundled.
 
-## Визуальные ориентиры
-
-- [Awwwards WebGL](https://www.awwwards.com/websites/webgl/) помог выбрать цельную композицию первого экрана с переходом в тот же игровой мир.
-- В [Liquid Glass](https://liquidglass.onemorethink.dev/) изучено движение ползунка. В «Ливне» рукоятка сжимает изображение, стирает воду и управляет оборотами двигателя.
-- В [видеопревью Project Endurance](https://webgpu.com/showcase/project-endurance-webgpu-racing/) изучались масштаб машины относительно дороги, свет на мокром покрытии и периферийное расположение приборов.
-- [Статья Lucas Bebber на Codrops](https://tympanus.net/codrops/2015/11/04/rain-water-effect-experiments/) и [RainEffect](https://github.com/codrops/RainEffect) послужили техническим ориентиром для сливающихся капель и следов. Здесь высоты капель суммируются в одноканальной текстуре. Нормали смещают выборку из текущего кадра WebGL.
-- [Страница Awards Racing](https://www.cssdesignawards.com/sites/awards-racing/50130/) не ответила в отведённое браузером время. Композиция с низким ракурсом и крупным кириллическим заголовком разработана по описанию.
-
-Графика, видео и код этих визуальных примеров в сборку не включались.
+The project source includes the original modeling work, render code, graphics and audio synthesis in its source and art directories. Build tools and dependencies used for development are documented in the package manifest and lockfile. The source archive does not include installed dependencies or the Node.js executable.

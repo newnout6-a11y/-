@@ -1,19 +1,20 @@
-@import '@fontsource-variable/golos-text';
-@import '@fontsource-variable/roboto-condensed';
+@import '@fontsource-variable/archivo/standard.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource/dm-mono/latin-400.css';
 
 .port-page {
-  --ice: #f1f7fb;
-  --hint: #afc2cf;
-  --accent: #ff7036;
+  --ice: #f5f5ee;
+  --hint: #b9bfc1;
+  --accent: #ffd44e;
   --hair: #bef0ff32;
-  --cond: 'Roboto Condensed Variable', Arial, sans-serif;
+  --cond: 'Barlow Condensed', Arial, sans-serif;
   --edge: max(clamp(22px, 4.3vw, 95px), env(safe-area-inset-left));
   --head-h: clamp(66px, 9.2vh, 108px);
   font:
-    500 clamp(14px, 1.05vw, 20px)/1.42 'Golos Text Variable',
+    500 clamp(14px, 1.05vw, 20px)/1.42 'Archivo Variable',
     Arial,
     sans-serif;
-  background: #0a131d;
+  background: #101317;
   color: var(--ice);
   color-scheme: dark;
   min-height: 100dvh;
@@ -57,7 +58,7 @@
   display: none !important;
 }
 .port-page :focus-visible {
-  outline: 2px solid #ffc59f;
+  outline: 2px solid #ffd44e;
   outline-offset: 4px;
 }
 .port-page svg {
@@ -131,7 +132,7 @@
 }
 .port-back:hover,
 .port-page .quiet:hover {
-  color: #ffab7a;
+  color: #ffd44e;
 }
 .port-page .kicker,
 .port-page .tiny {
@@ -153,7 +154,7 @@
 }
 .port-page .display {
   font:
-    900 clamp(48px, 6.1vw, 124px)/0.96 'Golos Text Variable',
+    900 clamp(48px, 6.1vw, 124px)/0.96 'Archivo Variable',
     sans-serif;
   text-transform: uppercase;
   transform: skew(-10deg);
@@ -179,7 +180,7 @@
   letter-spacing: -0.025em;
 }
 .port-page .action:is(:hover, :focus-visible) {
-  background: #ff9056;
+  background: #ffd44e;
 }
 .port-page .action:disabled {
   opacity: 0.55;

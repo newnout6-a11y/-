@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { commonUniforms, sky } from './atmosphere'
+import { Studio } from './studio'
 import { Rig } from './camera'
 import { harbour } from './harbour'
 import { asphalt } from './asphalt'
@@ -70,6 +71,61 @@ export class World {
   quality = 2
   private rebuild = true
   private face = 0
+  private stage?: Studio
+  private inStudio = false
+  private studioDirty = true
+
+  /** The entry screen and the garage share a physical studio. The selected
+   * vehicle is moved between scenes, never duplicated. Optical and shadow
+   * targets are reused as the session cuts to the wet event grid. */
+  private cover(race: Race, dt: number) {
+    const stage = (this.stage ??= new Studio(this.common))
+    const r = this.renderer
+    const eye = this.rig.camera
+    const u = this.common
+    const car = this.vehicles[race.player]
+    const w = r.domElement.width, h = r.domElement.height
+    const compact = this.aspect <= 1
+    const travel = this.rig.settings.reduced ? 0 : Math.sin(this.time * .148)
+    const distance = (compact ? 8.8 : 7.25) + travel * .083
+    const yaw = -2.373 + travel * .056
+    const aspect = this.aspect
+    const width = compact ? .91 : Math.min(.62,1.3 / aspect)
+    eye.clearViewOffset()
+    eye.aspect = aspect
+    eye.fov = (360/Math.PI) * Math.atan(2.44 / (distance * aspect * width))
+    eye.position.set(Math.sin(yaw)*distance,1.116+.072*travel, Math.cos(yaw)*distance)
+    eye.lookAt(0, .79, 0)
+    eye.setViewOffset(w,h,compact?0:-w*.189,-h*(compact ? .052 : .046),w,h)
+    eye.updateProjectionMatrix()
+    eye.updateMatrixWorld()
+    u.uHead.value.set(0,0,-1)
+    u.uFocus.value.set(0,0,0)
+    u.uRoof.value = 0
+    u.uHero.value = .52
+    stage.setCar(car.type)
+    stage.resize(w,h)
+    if (!this.inStudio || this.studioDirty) {
+      stage.prepareProbe()
+      this.probe.position.set(0,1.12,0)
+      this.probe.update(r,stage.scene)
+      this.studioDirty = false
+    }
+    this.inStudio = true
+    this.rebuild = true
+    stage.carrier.add(car.root)
+    car.root.visible = true
+    car.material.uniforms.dry.value = 1
+    car.glow.material.uniforms.viewportH.value = h
+    car.update({x:0,y:0,s:0,h:0,pitch:0,roll:0,spin:0}, undefined, false)
+    stage.reflect(r,eye,this.quality>0)
+    r.setRenderTarget(this.optics.main)
+    r.render(stage.scene,eye)
+    this.optics.windshield(null,eye)
+    this.optics.render(r,race,'cover',0,dt,true)
+    this.scene.add(car.root)
+    car.material.uniforms.dry.value = 0
+  }
 
   reset(continueCover = false) {
     this.spray.clear()
@@ -97,6 +153,7 @@ export class World {
       h = Math.round(innerHeight * px)
     this.renderer.setSize(w, h, false)
     this.optics.resize(w, h, this.quality)
+    this.studioDirty = true
     const factor = [0.25, 0.37, 0.56][this.quality]
     this.reflection.setSize(Math.max(1, Math.round(w * factor)), Math.max(1, Math.round(h * factor)))
     const mirrorSize = [256, 352, 480][this.quality]
@@ -126,6 +183,8 @@ export class World {
     u.uSpeed.value = race.me.speed
     u.uHero.value = this.rig.hero
     u.uQuality.value = [0.18, 0.57, 1][this.quality]
+    if (race.phase === 'menu') return this.cover(race,dt)
+    this.inStudio = false
     this.city.cull(camera.position, this.quality)
     this.surface.roadGroup.visible = this.ghost.root.visible = false
     this.rain.visible = this.spray.root.visible = false

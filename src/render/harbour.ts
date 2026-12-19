@@ -6,6 +6,7 @@ import { frequency, portMaterial, type Common } from './atmosphere'
 import { landmarks } from './landmarks'
 import { dockCourse } from './start'
 import { Lights } from './glow'
+import { hasQuay, quayStructures, type CraneBerth } from './quay'
 
 const steel = 0x263945,
   orange = 0xf88734,
@@ -16,30 +17,47 @@ function artwork() {
     for (let i = 0; i < 8; i++) {
       c.save()
       c.translate(0, i * 128)
-      c.fillStyle = i === 0 || i === 4 || i === 6 ? '#101d29' : i === 5 ? '#dfa447' : '#e1e8de'
-      c.fillRect(0, 0, 1024, 128)
-      c.fillStyle = i === 0 || i === 4 || i === 6 ? '#edf4ff' : '#14202a'
       if (i === 0 || i === 4 || i === 6) {
-        c.beginPath()
-        for (let j = 0; j < 3; j++) {
-          const x = 36 + j * 35
-          c.moveTo(x, 101)
-          c.lineTo(x + 38, 25)
-          c.lineTo(x + 61, 25)
-          c.lineTo(x + 23, 101)
-        }
-        c.fillStyle = '#ff6926'
-        c.fill()
-        c.font = 'italic 900 82px Arial'
+        c.fillStyle = '#131c21'
+        c.fillRect(0, 0, 1024, 128)
+        c.fillStyle = '#ffd44e'
+        c.fillRect(5, 5, 128, 118)
+        c.fillStyle = '#141d21'
+        c.font = '900 82px Arial, sans-serif'
         c.textAlign = 'center'
-        c.fillStyle = '#f1f8ff'
-        c.fillText(['СЕВЕРНЫЙ ПОРТ', '', '', '', 'ТОННЕЛЬ  07', '', 'ТЕРМИНАЛ  СЕВЕР'][i], 567, 94, 768)
-        c.fillStyle = '#ff6926'
-        c.fillRect(0, 121, 1024, 7)
+        if (i === 4) {
+          // Tunnel pictogram; the portal cheek plates already carry its number.
+          c.beginPath()
+          c.moveTo(25, 106)
+          c.lineTo(25, 61)
+          c.arc(69, 61, 44, Math.PI, 2 * Math.PI)
+          c.lineTo(113, 106)
+          c.lineTo(94, 106)
+          c.lineTo(94, 62)
+          c.arc(69, 62, 25, 0, Math.PI, true)
+          c.lineTo(44, 106)
+          c.fill()
+          c.fillRect(66, 66, 6, 13)
+          c.fillRect(65, 87, 8, 19)
+        } else c.fillText(i === 0 ? '01' : '03', 69, 94, 99)
+        c.fillStyle = '#eeeade'
+        c.font = 'bold 86px Arial, sans-serif'
+        c.fillText(i === 0 ? 'NORTH QUAY' : i === 4 ? 'CHANNEL LINK' : 'PIER 07', 497, 95, 642)
+        c.fillRect(838, 25, 3, 78)
+        c.textAlign = 'left'
+        c.fillStyle = '#92a6a8'
+        c.font = 'bold 23px Arial, sans-serif'
+        c.fillText(i === 0 ? 'CIRCUIT' : i === 4 ? 'TUNNEL' : 'EAST', 862, 51, 141)
+        c.font = 'bold 40px Arial, sans-serif'
+        c.fillStyle = '#e9e7d8'
+        c.fillText(i === 0 ? '2.73 KM' : i === 4 ? '202 M' : 'ZONE', 862, 95, 141)
       } else {
+        c.fillStyle = i === 5 ? '#e99f4c' : '#efece2'
+        c.fillRect(0, 0, 1024, 128)
         c.scale(5.73, 1)
         c.textAlign = 'center'
-        c.font = '900 109px Arial'
+        c.fillStyle = '#19232a'
+        c.font = '900 109px Arial, sans-serif'
         c.fillText(['', '150', '100', '50', '', '30', '', '07'][i], 89, 103, 162)
         c.strokeStyle = '#162936'
         c.lineWidth = 5
@@ -92,7 +110,7 @@ function boundary(b: Batch, s: number, end: number) {
       band(0.24, 0.65, 0.015, 0.19, 0x8898a1, 2)
       band(0.65, 0.88, 0.19, 0.19, 0x88919a, 2)
       band(0.88, 0.89, 0.19, 0.65, 0x8497aa)
-      band(0.72, 0.79, 0.185, 0.185, Math.floor(a / 12) % 2 ? 0xe4e5d6 : 0xf98331, 6)
+      band(0.72, 0.79, 0.185, 0.185, Math.floor(a / 12) % 2 ? 0xe4e5d6 : 0xe6bb4b, 6)
       if (a > ENTRY - 4 && a < EXIT + 4) continue
       const h = bridge ? 1.4 : 1.16
       band(h - 0.11, h, 0.36, 0.36, 0x414f5b)
@@ -103,7 +121,7 @@ function boundary(b: Batch, s: number, end: number) {
           at(a, x + 0.16 * side, 0.68),
           at(a, x + 0.16 * side, 0.84),
           0.033,
-          side === 1 ? 0xff5b24 : 0xffda7b,
+          side === 1 ? 0xff7a47 : 0xffe5ad,
           1,
         )
       }
@@ -276,7 +294,7 @@ function chevrons(b: Batch, lights: Lights) {
     for (let s = bend.start + 4; s < last; s += hairpin ? 12 : 20) {
       b.frame(at(s, 8.98 * side), road(s).h + side * 0.87)
       for (const x of [-1.52, 1.52]) b.box(x, 1.49, -0.07, 0.09, 1.81, 0.09, steel)
-      const col = hairpin ? 0xff722b : 0xffbe55
+      const col = hairpin ? 0xffd44e : 0xeedb91
       b.box(0, 2.55, -0.08, 4.56, 1.65, 0.16, steel)
       b.quad(
         b.point(-2.18, 1.79, 0.016),
@@ -293,9 +311,18 @@ function chevrons(b: Batch, lights: Lights) {
 
 function startBridge(b: Batch, lights: Lights) {
   b.local(19)
+  if (hasQuay()) {
+    sign(b, 0, 7.72, 1.44, 13.6, 1.7, 0)
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 4; j++) {
+        lights.add(b.point(side * (4.75 + j * 1.025), 6.32, .72), 0xffcf8e, 5.1, .54)
+      }
+    }
+    return
+  }
   for (const side of [-1, 1]) {
     b.box(side * 8.99, 4, 0, 0.62, 8.4, 1.36, steel)
-    b.box(side * 8.63, 3.77, 0.73, 0.15, 7.45, 0.12, 0xff7d28, 1)
+    b.box(side * 8.63, 3.77, 0.73, 0.15, 7.45, 0.12, 0xf7c64e, 1)
     for (let i = 0; i < 5; i++) {
       const x = side * (3.7 + i * 1.04)
       b.box(x, 6.7, 0.32, 0.55, 0.064, 0.72, 0xffe3b5, 1)
@@ -492,6 +519,24 @@ function tanks(b: Batch, lights: Lights, x: number, z: number, size: number) {
   lights.add(b.point(0, size + 1.28, 0), 0xff4823, 8, 1.65, 1)
 }
 
+const cranes: CraneBerth[] = [
+  [[-123, -104], -0.51, 1.03],
+  [[-62, -137], -0.65, 1.22],
+  [[-45, -265], -0.08, 1.32],
+  [[-144, -4], -2.45, 0.91],
+  [[-60, 90], 1.83, 1.65],
+  [[5, -403], -0.47, 1.06],
+  [[339, -497], 0.46, 1.18],
+  [[510, -563], 0.75, 1.38],
+  [[610, -260], 1.12, 1.22],
+  [[640, -53], -0.72, 1.89],
+  [[565, 71], 3.04, 1.31],
+  [[383, -35], 0.37, 1.5],
+  [[380, -152], 0.81, 1],
+  [[205, -66], 2.54, 1.19],
+  [[83, 236], -0.52, 1.44],
+]
+
 export function harbour(common: Common) {
   const group = new T.Group(),
     lights = new Lights(),
@@ -517,15 +562,23 @@ export function harbour(common: Common) {
     if (i === 0) startBridge(b, lights)
     add(b)
   }
-  for (let i = 0; i < 4; i++) {
-    const frame = new Batch(),
-      span = (BRIDGE.end - BRIDGE.start) / 4
-    bridge(frame, lights, BRIDGE.start + span * i, BRIDGE.start + span * (i + 1))
-    add(frame)
+  const engineered = quayStructures(common, lights, material, cranes)
+  if (engineered) {
+    group.add(engineered.group)
+    const portal = new Batch().local(ENTRY)
+    sign(portal, 0, 11.17, 0.844, 13.69, 1.73, 4)
+    add(portal)
+  } else {
+    for (let i = 0; i < 4; i++) {
+      const frame = new Batch(),
+        span = (BRIDGE.end - BRIDGE.start) / 4
+      bridge(frame, lights, BRIDGE.start + span * i, BRIDGE.start + span * (i + 1))
+      add(frame)
+    }
+    const inside = new Batch()
+    tunnel(inside, lights)
+    add(inside)
   }
-  const inside = new Batch()
-  tunnel(inside, lights)
-  add(inside)
   const gate = new Batch()
   dockGate(gate, lights, 2078)
   add(gate)
@@ -564,27 +617,12 @@ export function harbour(common: Common) {
   }
   add(b)
 
-  const cranes: [[number, number], number, number][] = [
-    [[-123, -104], -0.51, 1.03],
-    [[-62, -137], -0.65, 1.22],
-    [[-45, -265], -0.08, 1.32],
-    [[-144, -4], -2.45, 0.91],
-    [[-60, 90], 1.83, 1.65],
-    [[30, -375], -0.47, 1.06],
-    [[339, -497], 0.46, 1.18],
-    [[510, -563], 0.75, 1.38],
-    [[610, -260], 1.12, 1.22],
-    [[640, -53], -0.72, 1.89],
-    [[535, 54], 3.14, 1.63],
-    [[383, -35], 0.37, 1.5],
-    [[380, -152], 0.81, 1],
-    [[205, -66], 2.54, 1.19],
-    [[83, 236], -0.52, 1.44],
-  ]
-  for (const [[x, z], h, k] of cranes) {
-    const block = new Batch()
-    crane(block, lights, V(x, -3, z), h, k)
-    add(block)
+  if (!engineered) {
+    for (const [[x, z], h, k] of cranes) {
+      const block = new Batch()
+      crane(block, lights, V(x, -3, z), h, k)
+      add(block)
+    }
   }
   const tankBatch = new Batch()
   for (let i = 0; i < 5; i++) {
@@ -708,6 +746,7 @@ export function harbour(common: Common) {
       for (const g of features.glows) g.material.uniforms.viewportH.value = h
     },
     cull(camera: Vec, quality = 2) {
+      engineered?.cull(camera, quality)
       features.update(camera, quality)
       for (const chunk of chunks) {
         const ball = chunk.geometry.boundingSphere!

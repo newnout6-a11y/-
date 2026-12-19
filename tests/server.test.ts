@@ -230,9 +230,9 @@ test(
       const first = await attach(),
         entry = standardEntry()
       first.send('invalid')
-      assert.match((await first.next('error')).message, /команда/)
+      assert.match((await first.next('error')).message, /command/)
       first.send({ type: 'join', code: 'WRNG7', entry })
-      assert.match((await first.next('error')).message, /не найдена/)
+      assert.match((await first.next('error')).message, /not found/)
       first.send({ type: 'create', entry, mode: 'race' })
       const owner = await first.next('joined')
       const ids = [owner.seat],
@@ -242,7 +242,7 @@ test(
         const next = await attach()
         next.send({ type: 'join', code: owner.room.code, entry: standardEntry('briz', 'Пилот ' + i) })
         if (i === 4) {
-          assert.match((await next.next('error')).message, /заняты/)
+          assert.match((await next.next('error')).message, /taken/)
           break
         }
         peers.push(next)
@@ -257,7 +257,7 @@ test(
       const states = await Promise.all(peers.map((p) => p.next('frame')))
       assert.ok(states.every((m) => m.frame.phase === 'countdown' && m.frame.cars.length === 4))
       first.send({ type: 'finish', time: 1 })
-      assert.match((await first.next('error')).message, /команда/)
+      assert.match((await first.next('error')).message, /command/)
       assert.ok(service.rooms.get(owner.room.code)!.race?.standings.every((p) => p.finish === null))
     } finally {
       for (const client of connections) client.terminate()

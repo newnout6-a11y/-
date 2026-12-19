@@ -1,8 +1,8 @@
 export const PHYSICS = '2.0'
 export const cars = {
   volna: {
-    name: 'Волна',
-    body: 'Купе',
+    name: 'Kestrel S',
+    body: 'Coupé',
     mass: 1370,
     length: 4.56,
     width: 2.01,
@@ -19,8 +19,8 @@ export const cars = {
     torque: [0.72, 0.84, 0.97, 1, 0.99, 0.96, 0.91, 0.84, 0.74],
   },
   briz: {
-    name: 'Бриз',
-    body: 'Хетчбэк',
+    name: 'Mica R',
+    body: 'Hatchback',
     mass: 1160,
     length: 4.06,
     width: 1.86,

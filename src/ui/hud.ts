@@ -2,7 +2,7 @@ import type { Client } from '../net/client'
 import { steeringDefaults } from '../physics/cars'
 import { clamp } from '../math'
 import { type Mode, type Race } from '../simulation/race'
-import { countLabel, events, lengthLabel, nextMode } from '../simulation/events'
+import { countLabel, events, lengthLabel, nextMode, route } from '../simulation/events'
 import { inRace, link, localLinks } from './navigation'
 import { results } from './results'
 import type { Sound } from '../audio'
@@ -15,6 +15,7 @@ import { clock, type Saves, type Settings } from './storage'
 import layout from './layout.html?raw'
 import wordmark from './wordmark.svg?inline'
 import './style.css'
+import './identity.css'
 
 type Actions = {
   client?: Client
@@ -85,13 +86,13 @@ export class HUD {
     this.world.rig.reset()
     this.sync()
     get('nextRace').hidden = true
-    get('pauseScreen').querySelector('h2')!.textContent = 'Меню'
+    get('pauseScreen').querySelector('h2')!.textContent = 'Menu'
     get('pauseScreen').querySelector<HTMLElement>('[data-act=restart]')!.hidden = true
-    get('finish').querySelector<HTMLElement>('[data-act=restart]')!.textContent = 'Реванш'
+    get('finish').querySelector<HTMLElement>('[data-act=restart]')!.textContent = 'Rematch'
     for (const id of ['difficulty', 'steerProfile', 'sensitivity', 'stability', 'steerReset'])
       get<HTMLInputElement>(id).disabled = true
     for (const el of document.querySelectorAll<HTMLButtonElement>('[data-act="menu"]'))
-      el.textContent = 'Выйти из комнаты'
+      el.textContent = 'Leave room'
     if (this.sound.context) this.sound.pause(false)
     this.update()
   }
@@ -150,7 +151,7 @@ export class HUD {
         btn.innerHTML = icon(document.fullscreenElement ? 'shrink' : 'fullscreen')
         btn.setAttribute(
           'aria-label',
-          document.fullscreenElement ? 'Выйти из полноэкранного режима' : 'Во весь экран',
+          document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen',
         )
       }
     })
@@ -255,17 +256,23 @@ export class HUD {
     this.world.rig.settings = s
     this.world.optics.pane.density = s.density
     const trial = s.mode === 'trial'
-    get('eventType').textContent = trial && this.race.best ? 'Против призрака' : events[s.mode].name
+    get('eventType').textContent = trial && this.race.best ? 'Ghost run' : events[s.mode].name
+    get('venue').textContent = route(s.mode).name
+    get('coverCar').textContent = this.race.me.spec.name
+    get('heldVenue').textContent = this.race.course.name
+    const action = ({ race: 'Start race', sprint: 'Start sprint', trial: 'Start time trial', practice: 'Start practice' })[s.mode]
+    get('launchText').textContent = action
+    get('ignite').setAttribute('aria-label', action)
     get('length').textContent = lengthLabel(s.mode)
     get('eventCount').textContent = countLabel(s.mode)
     get('eventIcon').innerHTML = icon(trial ? 'timer' : 'flag')
     get('noSession').hidden = !inRace() || this.race.phase !== 'menu'
     const last = this.saves.last()
     get('resumeLast').hidden = !last || inRace()
-    if (last) get('resumeLast').textContent = 'Продолжить · ' + events[last].name
+    if (last) get('resumeLast').textContent = 'Repeat · ' + events[last].name
     const audio = get('audio')
     audio.innerHTML = icon(s.mute ? 'muted' : 'sound')
-    audio.setAttribute('aria-label', s.mute ? 'Включить звук' : 'Выключить звук')
+    audio.setAttribute('aria-label', s.mute ? 'Unmute' : 'Mute')
     get<HTMLInputElement>('soundEnabled').checked = !s.mute
     get<HTMLSelectElement>('camSelect').value = s.camera
     get<HTMLInputElement>('volume').value = String(Math.round(s.volume * 100))
@@ -274,7 +281,7 @@ export class HUD {
     get('best').textContent = clock(this.race.best?.time ?? null)
     if (this.saves.failed && !this.issued) {
       this.issued = true
-      this.toast('Сохранения недоступны в этом браузере')
+      this.toast('Saving is unavailable in this browser')
     }
   }
   private mute() {
@@ -297,7 +304,7 @@ export class HUD {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     } catch {
-      this.toast('Полноэкранный режим недоступен')
+      this.toast('Fullscreen unavailable')
     }
   }
   private toast(text: string) {
@@ -307,7 +314,7 @@ export class HUD {
     this.message = window.setTimeout(() => (get('message').hidden = true), 2800)
   }
   private open(settings: boolean) {
-    get('dialogTitle').textContent = settings ? 'Настройки' : 'Управление'
+    get('dialogTitle').textContent = settings ? 'Settings' : 'Controls'
     get('controls').hidden = settings
     get('settings').hidden = !settings
     get<HTMLSelectElement>('difficulty').disabled =

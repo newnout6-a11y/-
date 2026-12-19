@@ -3,6 +3,7 @@ import { TAU } from '../math'
 import { BRIDGE, ENTRY, EXIT, HAIRPIN } from '../simulation/track'
 import { at, Batch, V, type Vec } from './geometry'
 import { Lights } from './glow'
+import { hasQuay } from './quay'
 import { dockPosition, hangar } from './hangar'
 import type { Common } from './atmosphere'
 
@@ -240,9 +241,11 @@ export function landmarks(common: Common, material: T.Material) {
     root.add(mesh)
   }
   add(pier, 218)
-  add(span, 348)
-  add(ventilation, 231)
-  add(beacon, 430)
+  if (!hasQuay()) {
+    add(span, 348)
+    add(ventilation, 231)
+    add(beacon, 430)
+  }
   const boat = tug(common, material),
     shed = hangar(common)
   const { origin, yaw } = dockPosition()

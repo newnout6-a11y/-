@@ -1,0 +1,10 @@
+# Kestrel S · Mica R
+Original fictional vehicles designed for KERBLINE. No vehicle scans, donor game meshes, outside textures or real automotive branding were used. The original meshes, hand-authored profiles, cabin controls, light signatures, materials and Blender source in this directory were made for this project; no third-party model attribution or runtime asset service is required. Existing Three.js licensing applies to the loader (included with the game). Blender is a build-time tool, not a distributed runtime.
+
+Run from the project root with Blender 4.3.2:
+```sh
+blender -b --factory-startup -t 2 --python-exit-code 1 -P art/coachwork/build.py -- --save
+```
+This regenerates the .blend and five local GLB assets. Omit `--save` to export binaries only. Blender's optional Draco shared library is not required: the models use indexed, uncompressed glTF, avoiding decoder startup and network downloads. The game does not need Blender installed.
+
+The default Blender view shows two complete assembled cars in the Review collections. Their meshes are linked to the original parts. Driver, traffic and component collections are hidden to avoid overlapping coachwork; enable them to inspect design-space geometry and pivots. The `Components` collection stores wheel and steering components at their local pivots; the engine instances and animates them, integrates the dynamic dashboard, samples a real rear-view render target (the two wing mirrors use opposite crops of this same image, not two additional camera passes) and supplies the current body and wheel colours. Coordinates: metres, Blender X right and Z up, glTF X right and Y up, -Z forward in the game. The front/rear axle spacing is 2.66 m and 2.49 m; tyres 0.352 m and 0.324 m. The high-detail and traffic sets share their pivot. Body glass and lights are separate draws; paint, brake state, rims and reflections use COLOR_0 and the custom vertex field _STYLE. The original material swatches in the .blend are for editing; the running game is the reference for appearance.

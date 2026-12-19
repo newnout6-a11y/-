@@ -1,5 +1,5 @@
 .port-page[data-page='events'] #app {
-  background: radial-gradient(ellipse at 58% 55%, #244453, #0b1a27 68%);
+  background: radial-gradient(ellipse at 58% 55%, #293036, #101216 68%);
 }
 .event-stage {
   display: grid;
@@ -98,7 +98,7 @@
 }
 #mapBox {
   position: absolute;
-  inset: 9% -4% 2%;
+  inset: 9% 0 2%;
   display: grid;
   place-items: center;
   z-index: -1;
@@ -113,7 +113,7 @@
 }
 .event-chart .chart-base {
   opacity: 0.89;
-  mask-image: radial-gradient(ellipse 63% 66%, black 46%, transparent);
+  mask-image: radial-gradient(ellipse 53% 57%, black 37%, transparent 96%);
 }
 .event-chart text {
   font: 650 20px var(--cond);
@@ -155,6 +155,8 @@
   color: #c4d8e3;
 }
 .event-detail {
+  position: relative;
+  z-index: 2;
   padding-left: 1.3vw;
 }
 #eventStats {
@@ -173,7 +175,7 @@
   line-height: 1.19;
 }
 #eventStats div:last-child dd {
-  color: #ff9c62;
+  color: #ffd44e;
 }
 #routeInfo {
   color: var(--hint);

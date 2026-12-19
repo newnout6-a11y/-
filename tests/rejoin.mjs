@@ -25,7 +25,7 @@ await withGame(async(browser,base)=>{
    await a.click('#serverOptions summary')
    await a.fill('#address','ws://127.0.0.1:'+await availablePort()+'/ws')
    await a.click('#create')
-   await wait(a,'#netStatus','Сервер недоступен')
+   await wait(a,'#netStatus','Server unavailable')
    await a.screenshot({path:out+'/offline.png'})
    await a.click('a.offline')
    await a.waitForSelector('#go')

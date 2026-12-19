@@ -7,11 +7,13 @@ const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.txt': 'text/plain; charset=utf-8',
+  '.glb': 'model/gltf-binary',
   '.wasm': 'application/wasm',
   '.ico': 'image/x-icon',
 }
@@ -40,6 +42,7 @@ export async function serve(root: string, req: IncomingMessage, res: ServerRespo
   if (
     !pages.some((p) => path === p + 'index.html') &&
     path !== '/licenses.txt' &&
+    !/^\/quay\/[a-zA-Z0-9_-]+\.glb$/.test(path) &&
     !/^\/assets\/[a-zA-Z0-9_.-]+$/.test(path)
   ) {
     res.writeHead(404)
@@ -71,6 +74,6 @@ export async function serve(root: string, req: IncomingMessage, res: ServerRespo
         .pipe(res)
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
-    res.end('Страница не найдена. Проверьте сборку ЛИВНЯ.')
+    res.end('Page not found. Check the KERBLINE build.')
   }
 }

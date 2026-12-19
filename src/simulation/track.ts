@@ -83,16 +83,16 @@ export const grade = (s: number) => (elevation(s + 2) - elevation(s - 2)) / 4
 export function sector(distance: number) {
   const s = wrap(distance, LENGTH)
   return s < BRIDGE.start
-    ? 'Набережная'
+    ? 'Seawall'
     : s < ENTRY
-      ? 'Стальной мост'
+      ? 'Viaduct'
       : s < EXIT
-        ? 'Тоннель'
+        ? 'Tunnel'
         : s < HAIRPIN + 205
-          ? 'Шпилька'
+          ? 'Hairpin'
           : s < LENGTH - 180
-            ? 'Док № 7'
-            : 'Набережная'
+            ? 'Pier 07'
+            : 'Seawall'
 }
 
 function exact(s: number): Frame {

@@ -1,56 +1,38 @@
-# Проверка «Ливня» 1.0
+# KERBLINE verification guide
 
-Проверка готового HTML на Windows 11 Pro, сборка 26300. Процессор AMD Ryzen 7 7840HS, встроенная AMD Radeon 780M, драйвер 32.0.32029.2010. Chrome 159.0.8154.58 запускался через Playwright 1.66.0 в режиме headless. WebGL 2 сообщил `ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)`. Для сборки использованы Node.js 26.15.0 и npm 11.8.0.
+Run these checks from the source root with Node.js 22.13 or newer and Python 3.10 or newer. Run the build before the release tests: they inspect the real production tree, not just fixtures.
 
-**Проверенная версия** — автономный HTML размером 4 501 638 байт с SHA-256 `4bf23ee5699c3b5d9f5488418b70e9b7932c6f3d5c7f814c5b520cf7aa5d9a76`. Результаты относятся к этому файлу. В архиве лежат отчёты JSON и реальные кадры из браузера.
+```sh
+npm ci
+npm run build
+npm test
+python -B -m unittest discover -s tests -p "test_*.py"
+python -B tools/release.py --smoke
+```
 
-## Полные заезды
+The default test command uses the tsx loader directly, without the optional CLI IPC socket.
 
-| Сценарий | 1-й круг | 2-й круг | 3-й круг | Итог |
-| --- | ---: | ---: | ---: | --- |
-| Гонка в реальном времени | 1:26,777 | 1:19,754 | 1:18,798 | 4:05,329, первое место |
-| Гонка с более медленным пилотом | 1:32,102 | 1:27,302 | 1:27,300 | 4:26,704, четвёртое место |
-| На время с сохранённым призраком | 1:30,831 | 1:27,297 | 1:27,300 | 4:25,429, новый рекорд |
+## What the checks cover
 
-В каждой гонке пилот рассчитывал газ, тормоз и руль по положению машины. Эти команды обрабатывались теми же шинами, трансмиссией, столкновениями и контрольными точками, что у клавиатуры. Во время заезда сценарий не устанавливал координаты, позиции в таблице или счётчики кругов. В двух нижних строках время симуляции ускорено до 8×. У тестового водителя менялся целевой темп, а характеристики автомобиля и поведение трёх соперников оставались прежними.
+- TypeScript tests exercise steering, collisions, timing, event rules, track geometry, vehicle meshes, local saves and the network simulation.
+- Python tests check launchers, real build inputs, packaging of GLB files and scripts, exclusion of temporary files, deterministic ZIP contents, checksum manifests, and rejection of incomplete builds or unexpected runtime archives.
+- The package smoke check extracts the assembled web app into a temporary folder, starts the bundled JavaScript server on 127.0.0.1 with an ephemeral port, checks the six pages and delivered asset bytes, then stops that process. It does not execute the Windows binary.
+- `npm run test:boot` uses Playwright with Chrome to check startup and a short drive. Use `npm run test:browser` for controls and `npm run test:optics` for wet-weather rendering. Browser tests require a working WebGL 2 context. Software rendering may exceed test timeouts.
 
-На первом круге основного заезда при 38,54 с в тоннеле на лобовом стекле было 0 капель. При 39,84 с снаружи стало 166. В этот момент красная машина в 24,9 м впереди тормозила. На мосту при выходе из следа соперника коэффициент водяной пыли снизился с 0,57 до 0. Эти показания взяты из телеметрии рядом с кадрами, захват снимка в браузере происходит с небольшой задержкой.
+## Acceptance on the target device
 
-**Производительность** измерялась только в первой строке. Внутреннее разрешение и размер окна составили 1920×1080 при масштабе 1. Средняя частота по 14 714 интервалам `requestAnimationFrame` — 59,996 FPS. Медиана — 16,7 мс, 95-й процентиль — 17,2 мс. На всех измеренных интервалах размер буфера оставался 1920×1080. Время паузы и меню исключено. Это замер конкретного браузерного прогона, он не измеряет физическую развёртку дисплея и не гарантирует такую же частоту при другой нагрузке, питании или драйвере.
+1. Extract the Windows game ZIP to a directory with spaces. Start `Play KERBLINE.cmd` without installing developer dependencies. Check that the URL printed in the console opens the game in a hardware-accelerated browser.
+2. Change car and paint, reload, and check that the selection persists. Try a test drive, then enter a circuit race. Cycle through chase, hood and cockpit views with C. Check the rear view, steering and braking.
+3. Finish a valid lap. Verify that results and the time trial ghost correspond to the selected car. Check that a reset does not create an eligible personal best.
+4. In a separate test on a trusted LAN, start `Host LAN.cmd`. Connect a second device to the same server, join a room by code, ready both players and check movement, finish and rematch.
+5. Stop the host and verify that the local game can still be started. Report the operating system, GPU, browser and viewport with performance measurements.
 
-## Управление и физика
+A passing archive check does not establish Windows compatibility, frame rate, real-network latency, or input feel on another device.
 
-- С фиксированным шагом 1/120 с серии при частотах выдачи кадров 30 и 60 Гц дали одинаковые времена всех кругов и финиш 245,329220297 с.
-- На прямой со 100 км/ч до скорости меньше 0,05 м/с получены тормозные пути **23,06 м** при влажности 0,015, **27,24 м** при 0,35 и **42,00 м** в глубокой воде при 1,0. В тесте менялась только влажность. Боковое отклонение в глубокой воде меньше 0,02 м. Отдельно проверяется, что в самой шпильке физическая карта воды даёт глубокую воду справа и более сухую траекторию слева.
-- Сценарий с восемью дискретными командами в секунду прошёл дистанцию за 4:00,337 и выиграл. Один зажатый газ вдоль ограждений дал 4:38,241 и четвёртое место. Эти два прогона начинаются с мгновенного старта и входят в тесты симуляции.
-- Проверены удары о барьеры под разными углами, выход из упора носом, передача импульса второй машине, разворот с ручником и самостоятельное восстановление соперника задним ходом. Пропуск контрольных точек, большой скачок пути, выезд за границы и обратное пересечение финиша не дают лишний круг.
-- В браузере отдельно проверены физические коды русской раскладки, стрелки, одновременный газ и ручник, движение назад с предупреждением, возврат с потерей дистанции, звук, обе камеры, полный экран, повтор, хранение параметров и рекорда после перезагрузки. Пауза останавливает время, физику, дворник, капли и AudioContext. На событии потери фокуса зажатые команды сбрасываются. Автоповтор клавиши не включает их заново.
-- Эмуляция телефона в Chrome охватила альбомные размеры 844×390 и 640×320. Два одновременных касания проверены как с газом, так и с тормозом. На 390×844 проверена обложка. На 640×320 проверены также справка, настройки и результаты. Физическое мобильное устройство не использовалось.
 
-## Изображение и звук
+## Graphics checks
 
-В браузерном тесте WebGL 2 при 1280×720 заключительный шейдер повторно отрисовывался с тем же исходным кадром и с отключённым эффектом. Между сравниваемыми изображениями физика, камера, карта света и время оставались неизменными. Тест проверял привязку текстуры сцены и смещённую выборку в коде реально скомпилированного шейдера.
-
-- Линза на ползунке изменила 1 667 пикселей внутри него. За пределами радиуса расхождений не обнаружено.
-- На двух кадрах из салона вода изменила 9 042 и 9 774 пикселя. На втором кадре 3 635 изменённых пикселей пришлись на движущийся фон. Порог отличия — сумма абсолютных изменений каналов RGB больше 8, движения — больше 28.
-- По результатам просмотра кадров уточнены стык световода и бампер, добавлен отражающий мокрый капот при виде из салона, усилены брызги от тормозящих машин, проработаны вход в тоннель и освещение доков. После повторного просмотра увеличен контраст приборов над светлым капотом и уменьшена высота меню на узком экране.
-- Ненулевой сигнал проверен анализатором Web Audio на выходе, отключение звука — на работающем аудиоконтексте. Субъективная оценка тембра через динамики не проводилась. Отдельный MP4 смонтирован из игровых кадров и стереозвука предшествующей сборки с теми же сценами и физикой. Формат записи 1600×900, 30 кадров/с, 28,13 с.
-
-## Воспроизведение
-
-| Команда | Фактический результат |
-| --- | --- |
-| `npm ci` | Установлен 41 пакет из lock-файла |
-| `npm run check` | TypeScript без ошибок |
-| `npm test` | 22 из 22, без пропусков |
-| `npm run build` | Один автономный HTML со встроенными ресурсами и лицензиями |
-| `npm run test:boot` | Обычный запуск без сети и тестовых параметров, Enter, разгон, пауза, продолжение |
-| `npm run test:browser` | 23 из 23, без предупреждений консоли, ошибок и внешних запросов |
-| `npm run test:optics` | Сравнение ползунка и двух кадров с каплями прошло |
-| `npm run test:loss` | Четвёртое место, повтор, перезагрузка, три круга на время и ещё один повтор |
-| `npm run test:drive` | Победа, экран 640×320, повтор, загрузка рекорда, призрак и разница с ним |
-| `npm run preview` и `node tests/boot.mjs http://127.0.0.1:4173/` | Игра по HTTP совпала с локальной сборкой, разгон до 43 км/ч и пауза прошли |
-| `python -B -m unittest discover -s tests -p "test_*.py"` | Все 3 теста упаковки прошли, в том числе повторная сборка ZIP и защита от подмены готового файла неполным |
-| `npm run release` и `python tools/release.py --evidence` | Проверены базовый архив и расширенный вариант с 15 игровыми кадрами и 5 отчётами. Проверяется целостность ZIP и содержимое каждого файла |
-
-Пилот включается только с тестовым параметром `?check=pilot`. Сценарии с параметром `check` хранят данные отдельно. Обычный пользовательский запуск оставляет управление игроку.
+- Run `node tools/quay/check.mjs` to load all eight quay modules and validate the mesh structure.
+- Run `node tests/adaptive-frame.mjs` to sample pixels in the exact frame the automatic quality controller resizes its WebGL drawing buffer. The test forces slow animation timestamps, without altering the production renderer. It checks both the home page and the garage. Supply a Chrome executable via `LIVEN_CHROME_PATH` if required; set `LIVEN_SOFTWARE=1` only for an isolated software-rendering test. Frame times from this environment do not represent native GPU performance.
+- Open Garage, select either car, set a paint finish and use Photo. Orbit, zoom, save a PNG and compare the exported car with the preview. It should contain the studio only, with no DOM buttons, and not a blank frame. Press Escape and check that the garage and previous settings are restored.
+- Repeat the main menu and garage layout check at 390 × 844 and 844 × 390. The Start button should be fully visible without overlapping the car on tall screens.

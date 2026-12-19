@@ -100,8 +100,8 @@ export class Room {
     })
   }
   join(peer: Connection, entry: Entry): Seat | string {
-    if (this.stage !== 'lobby') return 'Гонка уже началась'
-    if (this.seats.length >= MAX_CARS) return 'Все места заняты'
+    if (this.stage !== 'lobby') return 'Race already in progress'
+    if (this.seats.length >= MAX_CARS) return 'All seats taken'
     const s = new Seat(peer, entry)
     this.seats.push(s)
     this.welcome(s)
@@ -110,7 +110,7 @@ export class Room {
   }
   resume(peer: Connection, token: string, now: number): Seat | string {
     const s = this.seats.find((t) => t.token === token)
-    if (!s || s.departed || s.expires <= now || s.peer) return 'Место уже занято или время возврата истекло'
+    if (!s || s.departed || s.expires <= now || s.peer) return 'Seat unavailable or rejoin window expired'
     s.peer = peer
     s.expires = 0
     s.rtt = null

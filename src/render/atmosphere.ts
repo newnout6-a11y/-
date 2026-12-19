@@ -79,18 +79,26 @@ float roofAt(vec3 p) {
   return smoothstep(538.,542.,p.x)*(1.-smoothstep(559.,563.,p.x))*
     smoothstep(-487.,-471.,p.z)*(1.-smoothstep(-284.,-267.,p.z));
 }
+// North Quay is photographed just before sunrise: cold high cloud, a thin
+// break near the east horizon, and a warm reflection that changes with heading.
+vec3 dawnVector() { return normalize(vec3(-.29,.059,-.958)); }
 vec3 horizon(vec3 ray) {
-  float sunrise = pow(sat(.5+.5*dot(ray,vec3(-.28,0.,-.96))),19.);
-  return mix(vec3(.312,.465,.582),vec3(.745,.714,.702),sunrise*.76);
+  float east=pow(sat(.5+.5*dot(ray,dawnVector())),6.);
+  float band=exp(-abs(ray.y-.035)*8.5);
+  vec3 coast=mix(vec3(.55,.632,.674),vec3(.853,.787,.691),east);
+  return coast+vec3(.141,.048,.007)*east*band;
 }
 vec3 haze(vec3 c, vec3 p) {
   vec3 dir=p-cameraPosition;
-  float dist=length(dir);
-  vec3 fog=mix(horizon(normalize(dir)),vec3(.125,.195,.285),smoothstep(3.,105.,p.y));
-  float amount=1.-exp(-pow(max(.0,dist-5.)*.0063,1.30));
+  float dist=max(length(dir),.001);
+  vec3 ray=dir/dist;
+  vec3 fog=mix(horizon(ray),vec3(.259,.34,.433),smoothstep(8.,125.,p.y));
+  float mist=(1.-smoothstep(-.6,4.,p.y));
+  // Distinct near/mid/far planes rather than a uniform blue veil.
+  float amount=1.-exp(-pow(max(.0,dist-5.)*(.0046+.0008*mist),1.34));
   float indoor=uRoof*roofAt(p);
-  amount*=1.-.6*indoor;
-  fog=mix(fog,vec3(.72,.312,.092),indoor);
+  amount*=1.-.59*indoor;
+  fog=mix(fog,vec3(.676,.411,.224),indoor);
   return mix(c,fog,amount);
 }
 float beams(vec3 p) {
@@ -141,15 +149,33 @@ export function sky(uniforms: Common) {
     void main() {
       vec3 ray=normalize(dir);
       float h=max(0.,ray.y);
-      vec2 plane=ray.xz/(.15+h)*.17+vec2(uTime*.0015,0.);
-      vec2 weather=texture2D(uNoise,plane).rg;
-      weather += texture2D(uNoise,plane*3.6+weather.yx*.135).gr*.38;
-      float clouds=smoothstep(.39,1.,weather.x-.13*weather.y);
-      vec3 top=mix(vec3(.047,.103,.169),vec3(.272,.398,.523),clouds);
-      vec3 c=mix(horizon(ray),top,1.-exp(-h*5.2));
-      c+=(weather.y-.68)*.245*smoothstep(.01,.14,h);
-      float sun=pow(sat(dot(ray,normalize(vec3(-.28,.07,-.96)))),126.);
-      c+=vec3(.21,.145,.078)*sun;
+      vec3 sunDir=dawnVector();
+      float east=sat(dot(ray,sunDir));
+      // Layered banks at different altitudes and wind speeds. The warped
+      // projection keeps fine stratus near the horizon, broad folds overhead.
+      vec2 wind=vec2(uTime*.00048,uTime*.000125);
+      vec2 st=ray.xz*(.074/(.115+h));
+      vec2 base=texture2D(uNoise,st+wind).rg;
+      vec2 high=texture2D(uNoise,st*1.95+base.gr*.082-wind*.35).gr-.5;
+      vec2 thin=texture2D(uNoise,st*vec2(2.27,3.95)+high*.104+wind*1.62).rg-.5;
+      float density=base.r+.45*high.x+.17*thin.r+.09*thin.g;
+      float deep=smoothstep(.319,.745,density);
+      float circle=pow(east,35.);
+      float ice=exp(-h*3.5);
+      vec3 zenith=mix(vec3(.145,.226,.321),vec3(.55,.651,.717),ice);
+      vec3 cloud=mix(vec3(.584,.664,.707),vec3(.124,.186,.263),deep);
+      cloud+=.079*high.y+.074*thin.g;
+      cloud+=vec3(.153,.099,.047)*pow(east,5.)*smoothstep(.22,.57,base.g)*(1.-deep*.66);
+      float shelf=smoothstep(.115,.225,h+high.x*.15+thin.y*.126);
+      vec3 c=mix(horizon(ray),zenith,1.-exp(-h*6.5));
+      c=mix(c,cloud,shelf*.92);
+      float streaks=smoothstep(.019,.154,h)*exp(-4.2*h)*(.88+.22*thin.g);
+      c+=vec3(.055,.037,.022)*(thin.y*3.+high.y)*streaks;
+      float slit=(1.-smoothstep(.075,.149,h+high.y*.13+thin.r*.041))*circle;
+      c+=vec3(.133,.095,.062)*slit;
+      c+=vec3(.12,.13,.139)*pow(east,387.)*(1.-shelf*.89);
+      c+=vec3(.137,.156,.162)*pow(east,4900.)*(1.-shelf);
+      c=mix(c,vec3(.236,.293,.326),smoothstep(.008,.148,-ray.y));
       gl_FragColor=vec4(c,1.);
     }`,
   })
@@ -173,7 +199,13 @@ export function portMaterial(uniforms: Common, signs: T.Texture) {
       vec3 n=normalize(N);
       vec3 c = C;
       float f = abs(dot(n,normalize(vec3(.35,.88,-.42))));
-      vec3 diffuse=vec3(.55,.65,.79)*(.68+.47*f);
+      vec3 viewDir=normalize(cameraPosition-p);
+      float faceUp=sat(n.y*.5+.5);
+      float eastKey=sat(dot(n,normalize(vec3(-.26,.36,-.88))));
+      float fresnel=pow(1.-sat(abs(dot(n,viewDir))),3.);
+      vec3 diffuse=vec3(.636,.723,.79)*(.63+.23*f+.22*faceUp)+vec3(.19,.128,.074)*eastKey;
+      // Continuous soft contact at the ground and darker underside of steelwork.
+      diffuse*=.8+.2*smoothstep(-.12,1.25,p.y);
       float indoors=roofAt(p);
       float facing=step(.7,abs(n.x));
       vec2 wall=vec2(mix(p.x,p.z,facing),p.y);
@@ -184,8 +216,8 @@ export function portMaterial(uniforms: Common, signs: T.Texture) {
         c*=diffuse+grain*.2+micro*.08;
         vec2 stainCoord=wall*vec2(.277,.034);
         float oxide=smoothstep(.56,.79,texture2D(uNoise,stainCoord).r+.12*micro+.09*sin(p.y*.816));
-        c=mix(c,vec3(.389,.187,.112)*(.83+grain),oxide*.72);
-        c+=vec3(.062,.084,.101)*pow(1.-abs(dot(n,normalize(cameraPosition-p))),3.)*(.8+grain);
+        c=mix(c,vec3(.416,.245,.152)*(.83+grain),oxide*.53);
+        c+=vec3(.112,.138,.155)*fresnel*(.8+grain)+vec3(.16,.13,.10)*pow(sat(dot(reflect(-viewDir,n),dawnVector())),32.);
       } else if(kind<1.5) { // luminous strips and beacons
         c*=1.07;
       } else if(kind<2.5) { // concrete
@@ -201,10 +233,10 @@ export function portMaterial(uniforms: Common, signs: T.Texture) {
         vec2 cell=fract(win);
         float id=hash(floor(win));
         c*=diffuse*(.75+grain*.7);
-        float pane=step(.72,abs(cell.x-.5)*2.)+step(.54,abs(cell.y-.5)*2.);
+        float pane=step(.76,abs(cell.x-.5)*2.)+step(.52,abs(cell.y-.5)*2.);
         if(pane<.5 && abs(n.y)<.4) {
-          c*=.55;
-          if(id>.79) c+=mix(vec3(.32,.55,.64),vec3(1.,.68,.31),hash(floor(win*.22)))*(.32+.6*id);
+          c=c*.42+vec3(.033,.053,.072)+fresnel*.063;
+          if(id>.81) c+=mix(vec3(.39,.54,.58),vec3(1.,.77,.48),hash(floor(win*.22)))*(.23+.46*id);
         }
       } else if(kind<4.5) { // corrugated steel
         c*=diffuse*(.93+grain*.65+micro*.12+.13*smoothstep(.0,.4,sin(wall.x*23.)));
@@ -212,7 +244,7 @@ export function portMaterial(uniforms: Common, signs: T.Texture) {
       } else if(kind<5.5) { // tunnel cladding
         float row=fract(p.z/2.);
         float glow=pow(max(0.,1.-abs(sin(p.z*.314159))),1.5);
-        vec3 orange=vec3(1.,.49,.149);
+        vec3 orange=vec3(1.,.652,.308);
         c*=mix(diffuse,(.57+glow*.7)*orange,indoors);
         c+=indoors*orange*(.08+.16*glow);
         c*=.86+grain*.28+micro*.11;

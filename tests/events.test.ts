@@ -85,7 +85,7 @@ test('a nonzero local seat has independent steering, recovery, entry and eligibi
     const grid = [standardEntry(), standardEntry('briz')]
     r.reset('sprint', 'racing', grid, 1)
     assert.equal(r.rivals.length, 0)
-    assert.equal(r.me.spec.name, 'Бриз')
+    assert.equal(r.me.spec.name, 'Mica R')
     assert.equal(r.me, r.cars[1])
     for (let i = 0; i < 120; i++) r.stepMany([neutral(), { ...neutral(), gas: 1 }])
     assert.ok(r.me.speed > 1)

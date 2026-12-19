@@ -1,0 +1,58 @@
+{
+  "supra": {
+    "title": "Toyota Supra MK IV (1994)",
+    "author": "Martin Trafas",
+    "source": "https://sketchfab.com/3d-models/toyota-supra-mk-iv-1994-eb9bb1eb41db431cb078088ae1ce45f8",
+    "download": "https://raw.githubusercontent.com/pedrosoandre/carros/0a56de377f02f2574d781f6920fed08d6423ec2f/assets/toyota-supra-mk.glb",
+    "sha256": "976d994f3e2755218f6d91381000fb1b980fb166380c44bf12d3d3dbdb759a39"
+  },
+  "skyline": {
+    "title": "Nissan Skyline GT-R R34",
+    "author": "Newgrado",
+    "source": "https://sketchfab.com/3d-models/nissan-skyline-gt-r-r34-0db3bfdc1fd0401c905a926fd523915a",
+    "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-010/0db3bfdc1fd0401c905a926fd523915a.glb",
+    "sha256": "430dbb705746d44889879ea4d3f66dd196d05d8cb7ae2a34a8d4420074e76f70"
+  },
+  "lada": {
+    "title": "Old Car - VAZ 2107",
+    "author": "Arkady Gribachev",
+    "source": "https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb",
+    "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-134/91270dab9d1a47c7ba7ffaaf8c8b0beb.glb",
+    "sha256": "7edd98d8001ee394693fa506116c6933681bf095bd506508a4960a20dee90bc8"
+  },
+  "mustang": {
+    "title": "Ford Mustang ROUSH 2019 - Stage 3",
+    "author": "_the.render.box_",
+    "source": "https://sketchfab.com/3d-models/ford-mustang-roush-2019-stage-3-c3be292e50774be98bac9de749579d80",
+    "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-058/c3be292e50774be98bac9de749579d80.glb",
+    "sha256": "065e270e41118983b7cf54c389ff50170f54daa02644638a6f69970f9d5e4cf7"
+  },
+  "bmw": {
+    "title": "BMW E36 M3",
+    "author": "Martin Trafas",
+    "source": "https://sketchfab.com/3d-models/bmw-e36-m3-762b90efd3dc413cb61c3e3c8097b8ac",
+    "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-029/762b90efd3dc413cb61c3e3c8097b8ac.glb",
+    "sha256": "39347b4b1cff7df44670fe154d5cbe05758ed2d3ef798492b68559882f82f344"
+  },
+  "italia": {
+    "title": "Ferrari 458 Italia",
+    "author": "vicent091036",
+    "source": "https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6",
+    "download": "https://raw.githubusercontent.com/mrdoob/three.js/r187/examples/models/gltf/ferrari.glb",
+    "sha256": "cafe3f48da6797aa9bde75ca768bc5b57db366575fd233e90df186ae988a876e"
+  },
+  "traffic": {
+    "title": "Generic passenger car pack",
+    "author": "Comrade1280",
+    "source": "https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5",
+    "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-102/20f9af9b8a404d5cb022ac6fe87f21f5.glb",
+    "sha256": "a2d5667f3a1d47fa0dbb84cf2cf76b8aeee6a69f7fff209af09973c625f9be6e"
+  },
+  "r34": {
+    "title": "nissan gtr r34",
+    "author": "nuokenuoke",
+    "source": "https://sketchfab.com/3d-models/nissan-gtr-r34-f2483e5116d449bea2d55f308092415a",
+    "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-009/f2483e5116d449bea2d55f308092415a.glb",
+    "sha256": "aba676c89734392aef8d05ec31aa2e5fe06be67ebc2c9cd35846b67a44d82505"
+  }
+}

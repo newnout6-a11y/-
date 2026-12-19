@@ -13,20 +13,20 @@ export interface Entry {
   look: Appearance
 }
 export const palette = [
-  [0xf3f4f0, 'Иней'],
-  [0xff601f, 'Сигнал'],
-  [0x137589, 'Балтика'],
-  [0x2864ad, 'Кобальт'],
-  [0xb31426, 'Кармин'],
-  [0x404b58, 'Графит'],
-  [0xbbe24c, 'Лайм'],
+  [0xf3f4f0, 'Porcelain'],
+  [0xf8aa29, 'Saffron'],
+  [0x137589, 'Lagoon'],
+  [0x2864ad, 'Cobalt'],
+  [0xb31426, 'Garnet'],
+  [0x404b58, 'Graphite'],
+  [0xbbe24c, 'Citron'],
 ] as const
 export const factoryLook = (color: number = palette[0][0]): Appearance => ({
   color,
   finish: 'lacquer',
   rim: 'silver',
 })
-export const standardEntry = (car: CarId = 'volna', name = 'Вы', color?: number): Entry => ({
+export const standardEntry = (car: CarId = 'volna', name = 'You', color?: number): Entry => ({
   name,
   setup: stock(car),
   look: factoryLook(color ?? (car === 'briz' ? palette[1][0] : palette[0][0])),

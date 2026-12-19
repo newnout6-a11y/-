@@ -1,76 +1,105 @@
-# ЛИВЕНЬ • Северный порт
+# TOUGE
 
-04:17. Пройдите три круга по мокрой набережной и мосту, через тоннель № 7 и правую шпильку. Длина круга 2,730 км. В гонке участвуют четыре машины.
+Double-click `Play Tokyo.cmd` on Windows to open the local game. Keep the server
+window open. The default address is [127.0.0.1:5317](http://127.0.0.1:5317/).
+Use the same browser and address to keep your garage and personal bests.
 
-## Запуск на Windows
+Choose **Free drift** for the 9.3 km Hakone loop. Hold W and use A or D for
+ordinary turns. To drift, tap Space as you turn in. Ease off the gas to
+reduce the angle. With driving assist on, a short tap of the opposite key
+catches the slide. To link two bends, hold the opposite key and get back on
+the gas as the car changes direction. Release steering to straighten out.
+If your keyboard drops the third key, use the right mouse button or J for
+the handbrake.
 
-Распакуйте ZIP и дважды щёлкните **ЛИВЕНЬ.html** в корне архива. Подойдёт современный Chrome или Edge с аппаратным ускорением и WebGL 2. Интернет и установка программ для игры не нужны. В рабочем проекте эта же сборка лежит в `dist/index.html`.
-
-Нажмите **Enter**, щёлкните «На старт» или проведите оранжевую рукоятку вправо. Во время отсчёта уже можно зажать **W**. «Ещё раз» после финиша и «Заново» на паузе сразу возвращают управление на решётке.
-
-| Действие | Клавиши |
+| In the car | Controls |
 | --- | --- |
-| Газ | W или ↑ |
-| Торможение, после остановки задний ход | S или ↓ |
-| Поворот | A и D или ← и → |
-| Ручник | Пробел |
-| Камера сзади или вид через лобовое стекло | C |
-| Возврат на свободное место позади машины | R |
-| Пауза и продолжение | Esc |
-| Полный экран | F |
-| Звук | M |
+| Accelerate, brake and steer | W, S, A and D or the arrow keys |
+| Look around and zoom | Drag with the left mouse button and use the wheel |
+| Change camera or look back | C or hold B |
+| Hide the HUD or open the map | T or N |
+| Play a local video | V to choose a file, then V to pause or resume |
+| Take a photo | Z in free drift, drag to frame, Enter to save a JPEG |
+| Return to the road or pause | X or Esc |
 
-Работает и русская раскладка. На телефоне поверните экран горизонтально. Левой рукой держите направление, правой нажимайте газ или тормоз. Значок камеры переключает вид, круговая стрелка возвращает машину на трассу. В настройках можно выбрать темп соперников, громкость, количество капель, тряску и графику.
+**From source** use Node.js 22.13 or newer and Unity 6000.3.6f1 with Web
+Build Support. Set `UNITY_EDITOR` to the editor executable if installed in
+a custom location. The launcher reuses an existing build, so rebuild after
+source changes.
 
-**Шпилька после тоннеля.** На выходе ищите щиты 150, 100 и 50. Если впереди водяная пыль, сместитесь в сторону от следа соперника. Справа путь короче, но в луже колёсам нужно больше места для торможения. Слева можно заложить широкую дугу и раньше открыть газ.
-
-**Режим «На время».** Лучший круг записывается в обоих режимах. Полупрозрачная голубая машина повторяет его раз в круг и не участвует в столкновениях. Зелёное время показывает выигрыш, оранжевое — отставание. Первый круг начинается с места, поэтому призрак быстрого круга с хода может сразу уйти вперёд.
-
-Рекорд, траектория и настройки хранятся в браузере. Запускайте игру по одному и тому же адресу или из одного файла. При перемещении HTML, смене браузера, очистке данных или переходе между локальным сервером и файлом сохранения могут быть недоступны.
-
-## Работа с исходниками
-
-Проверено с Node.js 26.15.0 и npm 11.8.0. Для сборки используйте Node.js от 22.13. В распакованном архиве откройте PowerShell в каталоге **Исходники**. Для первой установки зависимостей нужен интернет.
-
-```powershell
+```sh
 npm ci
-npm run dev
-```
-
-Для сборки и запуска готовой версии используйте другую консоль.
-
-```powershell
-npm run build
-npm run preview
-```
-
-Перейдите по локальной ссылке, которую напечатает Vite. Остановить сервер можно сочетанием Ctrl+C. Исходный `index.html` в каталоге проекта служит входом Vite. Автономный HTML создаётся в `dist`.
-
-### Проверки и упаковка
-
-```powershell
 npm run check
-npm test
-npm run build
-npm run test:boot
-npm run test:browser
-npm run test:optics
-npm run test:loss
-npm run test:drive
-python -B -m unittest discover -s tests -p "test_*.py"
-npm run release
+npm run build:tokyo
+npm run play
 ```
 
-Браузерным проверкам нужен установленный Chrome. Для Edge задайте `$env:LIVEN_BROWSER = 'msedge'`. Все браузерные сценарии, кроме `test:boot`, используют отдельные тестовые сохранения. Полный заезд занимает примерно четыре с половиной минуты. Снимки и отчёты сохраняются в `output/playwright`.
+The release lives in `output/reboot/yandex`. Use `npm run dev` for the
+reference renderer. To test the built game in Chrome, run
+`node tests/tokyo-controls.mjs` and `node tests/tokyo-journey.mjs`.
+Both use temporary browser profiles.
 
-Для упаковки готового HTML и исходников достаточно Python 3.10+ с его стандартной библиотекой. `npm run release` создаёт `output/LIVEN.zip`. Команда `python tools/release.py --evidence` дополнительно собирает кадры из успешных прогонов выше и проверяет совпадение SHA-256 сборки во всех отчётах. Для этой опции нужен Pillow.
+# KERBLINE
 
-## Устройство проекта
+A browser racing game set on the North Quay street circuit. Drive the Kestrel S or Mica R through the bridge, tunnel and hairpin, or race the shorter Pier 07 section.
 
-- `src/simulation` задаёт геометрию трассы, карту воды, контрольные точки, гонщиков и запись заезда.
-- `src/physics` рассчитывает шины, перенос нагрузки, подвеску и контакты Rapier с шагом 1/120 с.
-- `src/render` строит порт и купе, рисует мокрую дорогу, дождь, отражения, брызги и стекло.
-- `src/ui` содержит русский интерфейс, ввод и сохранения. Звук синтезируется в `src/audio.ts`.
-- `tests` содержит тесты физики, правил и браузерные сценарии. `tools` отвечает за выпуск архива.
+## Play
 
-[Замеры и ограничения](docs/QA.md) · [Материалы и лицензии](docs/CREDITS.md)
+**Windows x64 package:** extract the entire ZIP, open the KERBLINE folder and double-click `Play KERBLINE.cmd`. The Windows x64 package includes Node.js. No installation or account is needed. Keep the console open while playing. Use the local URL it prints if your browser does not open automatically.
+
+**Local package:** with Node.js 22.13 or newer installed, run `node app/server/main.mjs` from the extracted KERBLINE folder. Open the displayed URL in a WebGL 2 browser. Press Ctrl+C to stop the server. Do not open an HTML file directly.
+
+**Private LAN:** one host starts `Host LAN.cmd` on a trusted local network. Other players use the LAN address in the host's console, not their own localhost address. Share the room code and confirm readiness. Only the LAN launcher intentionally binds all interfaces. Do not expose the game server to the public internet.
+
+See [controls and startup](docs/Windows.txt). Browser saves are associated with the current origin, including the port.
+
+## Build from source
+
+Use Node.js 22.13 or later and npm. In the extracted KERBLINE-Source folder:
+
+```sh
+npm ci
+npm run check
+npm run build:classic
+npm start
+```
+
+The first command downloads the dependencies pinned in `package-lock.json`. After the TypeScript check, the classic build bundles six web pages and writes the HTTP/WebSocket service to `dist/server/main.mjs`. Start that service for multiplayer. Vite's development server alone is not a multiplayer server.
+
+- `npm run play:classic` starts the production service and opens a browser locally.
+- `npm run play:lan` explicitly hosts the production service on your local network.
+- `npm run dev:classic` runs the Vite front end for development.
+
+The routes are `/`, `/garage/`, `/events/`, `/race/`, `/profile/` and `/online/`. The game supports a three-lap circuit, time trial, practice and a 780 m sprint on part of the same circuit. Online rooms support circuit and sprint for two to four players.
+
+### Studio photographs
+
+Open **Garage → Photo** to hide the tuning panels and center the selected car. Drag to orbit, use the wheel to zoom, or focus the scene and use the arrows and +/−. **Save PNG** downloads the next rendered frame at the device pixel ratio (up to 2048 × 1280), with no UI. Press Escape or select Garage to return. The car stays in the same 3D studio; the selected paint, wheels and camera orientation are retained.
+
+## Rebuild the packages
+
+Build the game first. Use Python 3.10 or later, standard library only. The packaging step does not download or install anything.
+
+```sh
+python -B tools/release.py --smoke
+```
+
+This creates `output/KERBLINE-Local.zip` for a machine with Node.js installed and `output/KERBLINE-Source.zip` for development. To bundle the portable Windows x64 runtime, download the [official Node.js 24.24.0 Windows x64 ZIP](https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip), leave it intact, and supply its local path:
+
+```sh
+python -B tools/release.py --node-zip ../node-v24.24.0-win-x64.zip --smoke
+```
+
+This creates `output/KERBLINE-Windows-x64.zip` plus the separate source ZIP. The packager verifies the archive, executable and license against pinned SHA-256 values. It copies only the unmodified Node.js executable and license from the upstream package and records their provenance. Compare the [upstream signed checksums](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt.asc) if you need an independent check.
+
+`--smoke` starts the extracted game server on loopback using the development computer's Node.js. It checks the files delivered over HTTP against the archive. This is not a native Windows or graphics test.
+
+## Project map
+
+- `src/render` and the asset folders: vehicle, environment, cameras, materials and weather.
+- `src/physics` and `src/simulation`: handling, contact, fixed-step race timing, drivers and course rules.
+- `src/ui` and `src/pages`: controls, HUD, menu, event selection, garage and profile.
+- `server` and `src/net`: HTTP delivery, shared race simulation and client prediction.
+- `tests` and `tools`: verification, server bundling and release packaging.
+
+[Verification guide](docs/QA.md) · [Credits and licenses](docs/CREDITS.md)

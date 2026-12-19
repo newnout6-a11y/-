@@ -64,49 +64,49 @@ export function chart(mode: Mode) {
   let gates = ''
   for (const [idx, n] of c.splits.slice(0, 2).entries()) {
     const [x, y] = project(c.start + (c.length * n) / c.gates)
-    gates += `<g transform="translate(${x},${y})"><circle r="9" fill="#ff7233" stroke="#091927" stroke-width="4"/><text x="-12" y="-17" class="split-label" text-anchor="end">С${idx + 1}</text></g>`
+    gates += `<g transform="translate(${x},${y})"><circle r="9" fill="#ffd44e" stroke="#091927" stroke-width="4"/><text x="-12" y="-17" class="split-label" text-anchor="end">S${idx + 1}</text></g>`
   }
-  return `<svg class="chart" role="img" aria-label="Схема маршрута ${c.name}" viewBox="-65 -10 910 972" xmlns="http://www.w3.org/2000/svg">
+  return `<svg class="chart" role="img" aria-label="Route map · ${c.name}" viewBox="-65 -10 910 972" xmlns="http://www.w3.org/2000/svg">
  <defs>
- <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M0 60V0H60" fill="none" stroke="#78bfdf" stroke-width="1" opacity=".25"/></pattern>
+ <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M0 60V0H60" fill="none" stroke="#9ba4a7" stroke-width="1" opacity=".25"/></pattern>
  <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M1 2h6" stroke="#6294a9" stroke-width="1.5" opacity=".45"/></pattern>
  <filter id="trace" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="13"/></filter>
  </defs>
  <g class="chart-base">
- <path d="M50 377 L118 377 118 470 182 470 182 387 295 387 295 235 375 235 375 76 470 76 470 -60 925 -60 925 630 790 630 790 698 610 698 610 853 465 853 465 935 34 935 34 795 62 795 62 648 50 648Z" fill="#213847"/>
- <path d="M-135 75h405v86h-72v83h-115v53h-218zM106 985h-260V718h142v222h118z" fill="#1f3846" stroke="#3f6574" stroke-width="2"/>
+ <path d="M50 377 L118 377 118 470 182 470 182 387 295 387 295 235 375 235 375 76 470 76 470 -60 925 -60 925 630 790 630 790 698 610 698 610 853 465 853 465 935 34 935 34 795 62 795 62 648 50 648Z" fill="#33393b"/>
+ <path d="M-135 75h405v86h-72v83h-115v53h-218zM106 985h-260V718h142v222h118z" fill="#34393c" stroke="#3f6574" stroke-width="2"/>
  <path d="M121 376V241H52V142h251V-40H-98v970H18V707H-28V390Z M386 631h86v-64h-62V492h-25z" fill="url(#hatch)" opacity=".7"/>
  <path d="M0 829V445H39V319H221V199H278V156H349V61H451V-60 M504 931V880H643V736H833" stroke="#6c9fb2" opacity=".4" fill="none" stroke-dasharray="13 9" stroke-width="1.6"/>
  ${warehouses()}
- <path d="M179 687h120V443h241V308H410V122M496 817h199V451h210 M765 -42V91H445v173" stroke="#3a576a" stroke-width="8" fill="none"/>
+ <path d="M179 687h120V443h241V308H410V122M496 817h199V451h210 M765 -42V91H445v173" stroke="#4b5353" stroke-width="8" fill="none"/>
  <path d="M251 97v86h-62v49h-33v53h-201 M462 798H130 M733 57V756" fill="none" stroke="#7290a2" stroke-width="1.5" opacity=".65"/>
- <path d="M416 420L465 420 465 489 428 489 428 653 395 653 395 421Z" fill="#112a39" stroke="#587a8c" stroke-width="1.4"/>
+ <path d="M416 420L465 420 465 489 428 489 428 653 395 653 395 421Z" fill="#24292b" stroke="#587a8c" stroke-width="1.4"/>
  <path d="M402 472l10 -14 10 14v118h-20z" fill="#537182"/>
  <rect x="-160" y="-120" width="1200" height="1250" fill="url(#grid)"/>
  </g>
  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
- <polyline points="${ring}" stroke="#06121d" stroke-width="36"/>
- <polyline points="${ring}" stroke="#456377" stroke-width="29"/>
- <polyline points="${ring}" stroke="#0b1e2e" stroke-width="25"/>
- <polyline points="${active}" stroke="#b9fcff" stroke-width="14" filter="url(#trace)" opacity=".53"/>
- <polyline points="${active}" stroke="#ebf6ff" stroke-width="8"/>
- <polyline points="${points(c.start + (c.length * c.splits[0]) / c.gates, (c.length * (c.splits[1] - c.splits[0])) / c.gates)}" stroke="#ff7738" stroke-width="9"/>
+ <polyline points="${ring}" stroke="#0b0f13" stroke-width="36"/>
+ <polyline points="${ring}" stroke="#64696c" stroke-width="29"/>
+ <polyline points="${ring}" stroke="#161a1f" stroke-width="25"/>
+ <polyline points="${active}" stroke="#dfdec7" stroke-width="14" filter="url(#trace)" opacity=".53"/>
+ <polyline points="${active}" stroke="#f6f6ec" stroke-width="8"/>
+ <polyline points="${points(c.start + (c.length * c.splits[0]) / c.gates, (c.length * (c.splits[1] - c.splits[0])) / c.gates)}" stroke="#ffd44e" stroke-width="9"/>
  <polyline points="${points(EXIT - 187, 175, -17)}" stroke="#89b7ca" stroke-width="2.6" stroke-dasharray="8 6"/>
  <polyline points="${points(EXIT - 187, 175, 17)}" stroke="#89b7ca" stroke-width="2.6" stroke-dasharray="8 6"/>
  <polyline points="${points(BRIDGE.start, 490, 17)}" stroke="#83a3b6" stroke-width="2.4"/>
  <polyline points="${points(BRIDGE.start, 490, -17)}" stroke="#83a3b6" stroke-width="2.4"/>
  </g>
  <g class="chart-notes">
- ${print(BRIDGE.start + 123, 'МОСТ', -90, -48, 'end')}
- ${print(EXIT - 118, 'ТОННЕЛЬ 07', 34, -22)}
- ${print(HAIRPIN + 53, 'ШПИЛЬКА', 40, 45)}
- ${print(2108, 'ДОК 07', 40, -40)}
- ${print(163, 'НАБЕРЕЖНАЯ', 49, -34)}
+ ${print(BRIDGE.start + 123, 'VIADUCT', -90, -48, 'end')}
+ ${print(EXIT - 118, 'TUNNEL 07', 34, -22)}
+ ${print(HAIRPIN + 53, 'HAIRPIN', 40, 45)}
+ ${print(2108, 'PIER 07', 40, -40)}
+ ${print(163, 'SEAWALL', 49, -34)}
  </g>
  ${gates}
- ${sprint ? point(sx, sy, 'СТАРТ', '#ff7738') : ''}
- ${point(fx, fy, sprint ? 'ФИНИШ' : 'СТАРТ / ФИНИШ', '#f4fbff')}
- <g transform="translate(8 84)" class="compass"><path fill="#99c8d7" d="M0 -18l11 31L0 7l-11 6z"/><text y="-27" text-anchor="middle">С</text></g>
- <g transform="translate(633 890)" class="compass"><path stroke="#82aec3" stroke-width="3" d="M0 0h100M0-7v12m100-12v12"/><text x="50" y="27" text-anchor="middle">100 м</text></g>
+ ${sprint ? point(sx, sy, 'START', '#ffd44e') : ''}
+ ${point(fx, fy, sprint ? 'FINISH' : 'START / FINISH', '#f8f8ee')}
+ <g transform="translate(8 84)" class="compass"><path fill="#d0d4d3" d="M0 -18l11 31L0 7l-11 6z"/><text y="-27" text-anchor="middle">N</text></g>
+ <g transform="translate(633 890)" class="compass"><path stroke="#82aec3" stroke-width="3" d="M0 0h100M0-7v12m100-12v12"/><text x="50" y="27" text-anchor="middle">100 m</text></g>
  </svg>`
 }

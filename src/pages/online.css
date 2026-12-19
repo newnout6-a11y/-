@@ -89,7 +89,7 @@ body[data-page='online'] #onlineShell[hidden] {
 .net-stage .offline {
   margin-top: 2em;
   font-size: 0.93em;
-  color: #ff985f;
+  color: #ffd44e;
 }
 .net-option {
   padding: 2.36em 0 2.7em;
@@ -105,7 +105,7 @@ body[data-page='online'] #onlineShell[hidden] {
   margin: 0.36em 0 0.77em;
 }
 .net-stage .tiny {
-  color: #ff9a63;
+  color: #ffd44e;
 }
 .net-option .controls-row {
   display: grid;
@@ -117,12 +117,12 @@ body[data-page='online'] #onlineShell[hidden] {
   gap: 0.76em;
   align-items: center;
   justify-content: center;
-  background: #304a5d;
-  border: 1px solid #d5edfa47;
-  border-radius: 3em;
+  background: #2c3135;
+  border: 1px solid #ecece041;
+  border-radius: 2px;
 }
 .net-option .join:hover {
-  background: #405f75;
+  background: #43494e;
 }
 .net-option #code {
   letter-spacing: 0.28em;
@@ -142,7 +142,7 @@ body[data-page='online'] #onlineShell[hidden] {
   padding: 0.79em 1.3em;
   color: white;
   font:
-    520 clamp(12px, 0.98vw, 19px) 'Golos Text Variable',
+    520 clamp(12px, 0.98vw, 19px) 'Archivo Variable',
     Arial,
     sans-serif;
   pointer-events: none;
@@ -151,7 +151,7 @@ body[data-page='online'] #onlineShell[hidden] {
 #netStatus {
   bottom: 3.6vh;
   background: #081627f5;
-  border: 1px solid #ff9057a8;
+  border: 1px solid #ffd44ea8;
   border-radius: 0.64em;
 }
 #connectionInfo {

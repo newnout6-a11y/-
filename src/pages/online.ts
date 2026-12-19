@@ -6,6 +6,7 @@ import { icon } from '../ui/icons'
 import { byId, mount, reduced, saves, diagnostic } from './shared'
 import { link } from '../ui/navigation'
 import './online.css'
+import './identity.css'
 
 const initial = saves.read(reduced)
 const nickname = () => {
@@ -17,40 +18,40 @@ const nickname = () => {
 }
 mount(`<div class="net-stage">
  <div class="net-lead">
-   <p class="kicker">Северный порт · 2–4 игрока</p>
-   <h1 class="display" id="onlineTitle">По сети</h1>
+   <p class="kicker">North Quay · 2–4 drivers</p>
+   <h1 class="display" id="onlineTitle">Multiplayer</h1>
    <div id="onboard">
-    <p>Создайте заезд и передайте код друзьям. Для подключения откройте игру с того же сервера.</p>
+    <p>Create a room, then share the code. All drivers need to connect to the same server.</p>
     <div class="driver-form">
-     <label>Имя пилота<input type="text" id="nickname" autocomplete="nickname" class="field" maxlength="18" placeholder="Ваше имя"></label>
-     <label>Машина<select id="netCar" class="custom-select"><option value="volna">Волна</option><option value="briz">Бриз</option></select></label>
+     <label>Driver name<input type="text" id="nickname" autocomplete="nickname" class="field" maxlength="18" placeholder="Your name"></label>
+     <label>Car<select id="netCar" class="custom-select"><option value="volna">Kestrel S</option><option value="briz">Mica R</option></select></label>
     </div>
-    <details id="serverOptions"><summary>Адрес сервера</summary><input class="field" id="address" aria-label="WebSocket" spellcheck="false"></details>
+    <details id="serverOptions"><summary>Server address</summary><input class="field" id="address" aria-label="WebSocket" spellcheck="false"></details>
    </div>
    <div id="invite" hidden>
     <p id="networkEvent"></p>
-    <div class="invite-code"><span class="tiny">Код комнаты</span><b class="digits" id="lobbyCode"></b></div>
-    <p class="dim" id="lobbyTip">Поделитесь кодом и отметьте готовность. Отсчёт начнётся, когда все будут готовы.</p>
+    <div class="invite-code"><span class="tiny">Room code</span><b class="digits" id="lobbyCode"></b></div>
+    <p class="dim" id="lobbyTip">Share the code and mark yourself ready. The countdown begins when everyone is ready.</p>
    </div>
-   <a class="quiet offline" href="/events/">Одиночный заезд ${icon('arrow')}</a>
+   <a class="quiet offline" href="/events/">Solo event ${icon('arrow')}</a>
  </div>
  <div id="connectPanel">
-   <div class="net-option"><span class="tiny">Новая комната</span><h2>Создать заезд</h2>
-    <div class="controls-row"><select id="netMode" class="custom-select" aria-label="Маршрут"><option value="sprint">Спринт · 780 м</option><option value="race">Кольцо · 3 круга</option></select>
-    <button id="create" class="action">Создать ${icon('arrow')}</button></div>
+   <div class="net-option"><span class="tiny">New room</span><h2>Host a race</h2>
+    <div class="controls-row"><select id="netMode" class="custom-select" aria-label="Route"><option value="sprint">Sprint · 780 m</option><option value="race">Circuit · 3 laps</option></select>
+    <button id="create" class="action">Create ${icon('arrow')}</button></div>
    </div>
-   <div class="net-option"><span class="tiny">Есть приглашение</span><h2>Войти по коду</h2>
+   <div class="net-option"><span class="tiny">Invitation</span><h2>Join with code</h2>
     <div class="controls-row">
-     <input class="field" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" aria-label="Код комнаты" placeholder="XXXXX">
-     <button class="join" id="join">Войти ${icon('arrow')}</button>
+     <input class="field" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" aria-label="Room code" placeholder="XXXXX">
+     <button class="join" id="join">Join ${icon('arrow')}</button>
     </div>
    </div>
  </div>
  <div id="lobby" hidden>
-   <div class="roster-top"><h2>Участники</h2><span id="seats" class="digits"></span></div>
+   <div class="roster-top"><h2>Drivers</h2><span id="seats" class="digits"></span></div>
    <div id="roster" aria-live="polite"></div>
-   <div class="ready-row"><button class="action" id="ready" disabled>Готов</button>
-   <button id="leave" class="quiet">Выйти</button></div>
+   <div class="ready-row"><button class="action" id="ready" disabled>Ready</button>
+   <button id="leave" class="quiet">Leave</button></div>
  </div>
  </div>`)
 const name = byId<HTMLInputElement>('nickname')
@@ -64,7 +65,7 @@ const info = byId('connectionInfo')
 const shell = byId('onlineShell')
 const params = new URLSearchParams(location.search)
 car.value = initial.car
-name.value = nickname() || 'Пилот'
+name.value = nickname() || 'Driver'
 address.value = serverAddress(import.meta.env.VITE_LIVEN_SERVER || '/ws')
 if (params.has('room')) code.value = (params.get('room') || '').toUpperCase().slice(0, 5)
 const say = (text: string) => {
@@ -78,7 +79,7 @@ function busy(value: boolean) {
 function showLobby(visible: boolean) {
   for (const section of ['invite', 'lobby']) byId(section).hidden = !visible
   for (const section of ['onboard', 'connectPanel']) byId(section).hidden = visible
-  byId('onlineTitle').textContent = visible ? 'Комната' : 'По сети'
+  byId('onlineTitle').textContent = visible ? 'Room' : 'Multiplayer'
   if (visible) document.body.dataset.inRoom = 'yes'
   else delete document.body.dataset.inRoom
 }
@@ -108,25 +109,25 @@ const client: Client = new Client(
         const tag = document.createElement('i')
         tag.style.backgroundColor = '#' + p.entry.look.color.toString(16).padStart(6, '0')
         const label = document.createElement('span')
-        label.textContent = p.entry.name + (i === seat ? ' · вы' : '')
+        label.textContent = p.entry.name + (i === seat ? ' · you' : '')
         const detail = document.createElement('small')
         detail.textContent = cars[p.entry.setup.car].name
         label.append(detail)
         const ping = document.createElement('span')
         ping.className = 'digits'
-        ping.textContent = p.connected && p.rtt !== null ? p.rtt + ' мс' : '—'
+        ping.textContent = p.connected && p.rtt !== null ? p.rtt + ' ms' : '—'
         const flag = document.createElement('b')
-        flag.textContent = p.connected ? (p.ready ? 'Готов' : 'Ждём') : p.departed ? 'Вышел' : 'Нет связи'
+        flag.textContent = p.connected ? (p.ready ? 'Ready' : 'Waiting') : p.departed ? 'Left' : 'Offline'
         row.append(tag, label, ping, flag)
         roster.append(row)
       })
       ready.disabled = !client.ready
-      ready.textContent = client.ready ? (want ? 'Отменить готовность' : 'Готов') : 'Загрузка трассы…'
+      ready.textContent = client.ready ? (want ? 'Not ready' : 'Ready') : 'Loading circuit…'
       const rematch = document.querySelector<HTMLButtonElement>('#finish [data-act=restart]')
       const grid=entries.filter(p=>!p.departed)
       if (rematch && room.stage === 'finish') {
         rematch.disabled=grid.length<2
-        rematch.textContent = grid.length<2?'Соперник вышел':want ? 'Отменить реванш' : 'Реванш'
+        rematch.textContent = grid.length<2?'Opponent left':want ? 'Cancel rematch' : 'Rematch'
       }
       if (client.playing) {
         const lost = grid.filter((p) => !p.connected).length
@@ -134,8 +135,8 @@ const client: Client = new Client(
         info.textContent =
           room.code +
           ' · ' +
-          (room.stage === 'finish' ? (grid.length<2?'Комната закрыта':'Реванш ' + count + ' / ' + grid.length) : (own.rtt ?? '—') + ' мс') +
-          (lost ? ' · Нет связи у соперника' : '')
+          (room.stage === 'finish' ? (grid.length<2?'Room closed':'Rematch ' + count + ' / ' + grid.length) : (own.rtt ?? '—') + ' ms') +
+          (lost ? ' · Opponent disconnected' : '')
       }
     },
     drive() {
@@ -162,17 +163,17 @@ function open(create: boolean) {
   try {
     server = serverAddress(address.value)
   } catch {
-    say('Укажите адрес вида ws://192.168.1.10:8788/ws')
+    say('Use an address like ws://192.168.1.10:8788/ws')
     return
   }
   const tag = name.value.trim()
   if (!validName(tag)) {
-    say('Имя до 18 знаков. Используйте буквы, цифры, пробел, точку или дефис.')
+    say('Use up to 18 letters, numbers, spaces, periods or hyphens.')
     return
   }
   const key = code.value.trim().toUpperCase()
   if (!create && !ROOM_CODE.test(key)) {
-    say('Введите пять символов из приглашения')
+    say('Enter the five characters from the invitation')
     return
   }
   const style = mode.value as OnlineMode

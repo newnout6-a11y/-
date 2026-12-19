@@ -1,11 +1,15 @@
-<section id="menu" aria-label="Главное меню">
+<section id="menu" aria-label="Main menu">
   <header id="mast">
     <div class="location">
-      <svg class="brand" viewBox="0 0 65 34" fill="currentColor" aria-hidden="true">
-        <path d="M0 33 20 1h12L12 33zm17 0L37 1h12L29 33zm17 0L54 1h11L45 33z" />
+      <svg class="brand" viewBox="0 0 40 36" fill="currentColor" aria-hidden="true">
+        <path d="M9 2H21L11 34H0ZM24 2H40L23 17L32 34H18L11.5 18Z" />
       </svg>
-      <span>Северный порт</span>
-      <i></i><span data-icon="rain"></span><time>04:17</time>
+      <i></i><nav id="modes" aria-label="Sections">
+      <a href="/garage/">Garage</a>
+      <a href="/events/">Events</a>
+      <a href="/profile/">Profile</a>
+      <a href="/online/">Multiplayer</a>
+    </nav>
     </div>
     <div class="tools">
       <button
@@ -13,69 +17,68 @@
         id="audio"
         data-act="audio"
         data-icon="sound"
-        aria-label="Выключить звук"
-        title="Звук · M"
+        aria-label="Mute"
+        title="Sound · M"
       ></button>
       <button
         class="round"
         data-act="settings"
         data-icon="settings"
-        aria-label="Настройки"
-        title="Настройки"
+        aria-label="Settings"
+        title="Settings"
       ></button>
       <button
         class="round fullscreen"
         data-act="fullscreen"
         data-icon="fullscreen"
-        aria-label="Во весь экран"
-        title="Во весь экран · F"
+        aria-label="Fullscreen"
+        title="Fullscreen · F"
       ></button>
     </div>
   </header>
   <div class="cover">
-    <h1><img id="wordmark" alt="ЛИВЕНЬ" draggable="false" /></h1>
+    <h1><img id="wordmark" alt="KERBLINE" draggable="false" /></h1>
+    <div class="venue-row">
+      <span id="venue">North Quay</span>
+      <span class="weather"><span data-icon="rain"></span> <time>04:17</time></span>
+    </div>
     <div class="event">
       <span data-icon="flag" id="eventIcon"></span>
-      <span id="eventType">Кольцевая гонка</span>
-      <b></b><span id="eventCount">3 круга</span><b></b><span id="length">2,73 км</span>
+      <span id="eventType">Circuit race</span>
+      <b></b><span id="eventCount">3 laps</span><b></b><span id="length">2.73 km</span>
     </div>
-    <button id="ignite" aria-label="Быстрый старт" title="Нажмите или сдвиньте вправо">
+    <button id="ignite" aria-label="Start race" title="Click or slide right to start">
       <span class="fill"></span>
       <span id="tach"></span>
-      <span class="launch-text">Быстрый старт</span>
+      <span class="launch-text" id="launchText">Start race</span>
       <span class="key-enter" data-icon="enter"></span>
       <span id="thumb" data-icon="slide"></span>
     </button>
     <button id="resumeLast" data-act="last" hidden></button>
-    <a id="noSession" href="/" hidden>Заезд не запущен · Вернуться на главную</a>
+    <a id="noSession" href="/" hidden>No active event · Return home</a>
   </div>
   <footer>
-    <nav id="modes" aria-label="Разделы">
-      <a href="/garage/"><span data-icon="garage"></span>Гараж</a>
-      <a href="/events/"><span data-icon="flag"></span>Заезды</a>
-      <a href="/profile/"><span data-icon="profile"></span>Профиль</a>
-      <a href="/online/"><span data-icon="online"></span>По сети</a>
-    </nav>
-    <div id="record" hidden><span data-icon="cup"></span><span>Лучший круг</span><b id="best"></b></div>
-    <button class="help" data-act="help"><span data-icon="keyboard"></span>Управление</button>
+    <button class="help" data-act="help"><span data-icon="keyboard"></span>Controls</button>
+    <div id="record" hidden><span data-icon="cup"></span><span>Best lap</span><b id="best"></b></div>
+    <a class="current-model" href="/garage/"><span id="coverCar"></span><span data-icon="arrow"></span></a>
   </footer>
 </section>
-<section id="race" hidden aria-label="Заезд">
+<section id="race" hidden aria-label="Race">
   <div class="place">
     <div id="placebox">
-      <div class="tag">Место</div>
+      <div class="tag">Position</div>
       <div><strong id="rank">4</strong><small id="gridSize"> / 4</small></div>
     </div>
     <div>
-      <div class="tag" id="lapTag">Круг</div>
+      <div class="tag" id="lapTag">Lap</div>
       <div><strong id="lap">1</strong><small id="lapLimit"> / 3</small></div>
     </div>
   </div>
   <div class="timing">
     <div>
-      <div id="timer" class="digits">0:00,000</div>
+      <div id="timer" class="digits">0:00.000</div>
       <div class="current">
-        <span id="currentLabel">Круг</span> <b id="lapClock" class="digits">0:00,000</b>
+        <span id="currentLabel">Lap</span> <b id="lapClock" class="digits">0:00.000</b>
       </div>
       <div id="split" class="digits"></div>
     </div>
@@ -84,75 +87,76 @@
       id="pause"
       data-act="pause"
       data-icon="pause"
-      aria-label="Пауза"
-      title="Пауза · Esc"
+      aria-label="Pause"
+      title="Pause · Esc"
     ></button>
   </div>
   <div class="map">
-    <canvas id="map" width="440" height="340" aria-label="Схема трассы"></canvas>
+    <canvas id="map" width="440" height="340" aria-label="Track map"></canvas>
     <div id="sector"></div>
   </div>
   <div id="speedometer">
-    <svg class="arc" viewBox="0 0 242 200" aria-hidden="true">
-      <g id="dial"></g>
-      <path id="revbg" class="ring" d="M34 175 A101 101 0 1 1 208 175" pathLength="100" />
-      <path id="rev" class="ring" d="M34 175 A101 101 0 1 1 208 175" pathLength="100" />
+    <svg class="arc" viewBox="0 0 242 21" aria-hidden="true">
+      
+      <path id="revbg" class="ring" d="M4 8 L237 8" pathLength="100" />
+      <path id="rev" class="ring" d="M4 8 L237 8" pathLength="100" />
+    <g id="dial"></g>
     </svg>
     <span id="gear">1</span>
     <span id="revTouch" aria-hidden="true"></span>
-    <div class="velocity"><b id="speed">0</b><span>км/ч</span></div>
+    <div class="velocity"><b id="speed">0</b><span>km/h</span></div>
   </div>
   <div id="count" aria-live="polite"></div>
   <div id="notice" hidden></div>
-  <div id="start-hint"><kbd>W</kbd> Газ <kbd>S</kbd> Тормоз <kbd>A</kbd><kbd>D</kbd> Руль</div>
+  <div id="start-hint"><kbd>W</kbd> Throttle <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steering</div>
   <div id="touch">
     <div class="touch-tools">
-      <button class="round" data-control="KeyB" aria-label="Смотреть назад">↶</button>
-      <button class="round" data-act="camera" data-icon="camera" aria-label="Сменить камеру"></button>
-      <button class="round" data-act="reset" data-icon="restart" aria-label="Вернуть на трассу"></button>
+      <button class="round" data-control="KeyB" aria-label="Rear view">↶</button>
+      <button class="round" data-act="camera" data-icon="camera" aria-label="Switch camera"></button>
+      <button class="round" data-act="reset" data-icon="restart" aria-label="Reset car"></button>
     </div>
     <div class="steering">
-      <button data-control="wheel" id="wheel" aria-label="Руль, ведите пальцем влево и вправо">
+      <button data-control="wheel" id="wheel" aria-label="Drag left or right to steer">
         <span data-icon="left"></span><i></i><span data-icon="right"></span>
       </button>
     </div>
     <div class="pedals">
-      <button data-control="Space" id="hand">Ручник</button>
-      <button data-control="KeyS" id="brake">Тормоз</button>
-      <button data-control="KeyW" id="gas">Газ</button>
+      <button data-control="Space" id="hand">Handbrake</button>
+      <button data-control="KeyS" id="brake">Brake</button>
+      <button data-control="KeyW" id="gas">Throttle</button>
     </div>
   </div>
 </section>
-<section id="pauseScreen" class="shade" hidden aria-label="Пауза">
+<section id="pauseScreen" class="shade" hidden aria-label="Pause">
   <div class="sheet">
-    <div class="eyebrow"><span></span>Северный порт</div>
-    <h2>Пауза</h2>
+    <div class="eyebrow"><span></span><b id="heldVenue">North Quay</b></div>
+    <h2>Paused</h2>
     <div class="options">
-      <button class="primary" data-act="resume"><span data-icon="play"></span>Продолжить</button>
-      <button data-act="restart"><span data-icon="restart"></span>Заново</button>
-      <button data-act="settings"><span data-icon="settings"></span>Настройки</button>
-      <button data-act="help"><span data-icon="keyboard"></span>Управление</button>
-      <a href="/garage/" class="to-garage"><span data-icon="garage"></span>В гараж</a>
-      <button data-act="menu"><span data-icon="home"></span>Главное меню</button>
+      <button class="primary" data-act="resume"><span data-icon="play"></span>Resume</button>
+      <button data-act="restart"><span data-icon="restart"></span>Restart</button>
+      <button data-act="settings"><span data-icon="settings"></span>Settings</button>
+      <button data-act="help"><span data-icon="keyboard"></span>Controls</button>
+      <a href="/garage/" class="to-garage"><span data-icon="garage"></span>Garage</a>
+      <button data-act="menu"><span data-icon="home"></span>Main menu</button>
     </div>
   </div>
 </section>
-<section id="finish" class="shade" hidden aria-label="Результаты">
+<section id="finish" class="shade" hidden aria-label="Results">
   <div class="sheet">
     <div class="eyebrow"><span></span><span id="resultMode"></span></div>
-    <h2 id="finishTitle">Финиш</h2>
+    <h2 id="finishTitle">Finish</h2>
     <div id="summary"></div>
     <div class="results">
-      <div><small>Время заезда</small><b class="digits" id="total"></b></div>
-      <div><small id="bestTitle">Лучший круг</small><b class="digits" id="fastest"></b></div>
+      <div><small>Total time</small><b class="digits" id="total"></b></div>
+      <div><small id="bestTitle">Best lap</small><b class="digits" id="fastest"></b></div>
     </div>
     <div class="finish-buttons">
-      <button class="primary" data-act="restart"><span data-icon="restart"></span>Ещё раз</button>
-      <button data-act="next" id="nextRace">Дальше</button>
+      <button class="primary" data-act="restart"><span data-icon="restart"></span>Race again</button>
+      <button data-act="next" id="nextRace">Next</button>
     </div>
     <div class="finish-links">
-      <a href="/garage/" class="to-garage"><span data-icon="garage"></span>В гараж</a>
-      <button data-act="menu">В меню</button>
+      <a href="/garage/" class="to-garage"><span data-icon="garage"></span>Garage</a>
+      <button data-act="menu">Menu</button>
     </div>
   </div>
   <div class="board">
@@ -161,11 +165,11 @@
     <table id="splits">
       <thead>
         <tr>
-          <th>Круг</th>
-          <th>С1</th>
-          <th>С2</th>
-          <th>С3</th>
-          <th>Итог</th>
+          <th>Lap</th>
+          <th>S1</th>
+          <th>S2</th>
+          <th>S3</th>
+          <th>Total</th>
         </tr>
       </thead>
       <tbody id="lapRows"></tbody>
@@ -175,87 +179,87 @@
 </section>
 <dialog id="panel" aria-labelledby="dialogTitle">
   <div class="panel-top">
-    <h2 id="dialogTitle">Настройки</h2>
-    <button class="round" data-act="close" data-icon="close" aria-label="Закрыть"></button>
+    <h2 id="dialogTitle">Settings</h2>
+    <button class="round" data-act="close" data-icon="close" aria-label="Close"></button>
   </div>
   <div id="settings">
     <label
-      >Профиль руля<select id="steerProfile">
-        <option value="standard">Стандарт</option>
-        <option value="sport">Спорт</option>
+      >Steering profile<select id="steerProfile">
+        <option value="standard">Standard</option>
+        <option value="sport">Sport</option>
       </select></label
     >
     <label
-      >Чувствительность <output id="sensitivityValue"></output
+      >Sensitivity <output id="sensitivityValue"></output
       ><input type="range" id="sensitivity" min="60" max="150"
     /></label>
     <label
-      >Стабилизация <output id="stabilityValue"></output><input type="range" id="stability" min="0" max="100"
+      >Stability assist <output id="stabilityValue"></output><input type="range" id="stability" min="0" max="100"
     /></label>
-    <button id="steerReset" class="subtle">Сбросить настройки руля</button>
-    <label>Звук<input type="checkbox" id="soundEnabled" /></label>
-    <label>Громкость<input type="range" id="volume" min="0" max="100" step="1" /></label>
-    <label>Капли на стекле<input type="range" id="density" min="0" max="100" step="1" /></label>
-    <label>Меньше тряски<input type="checkbox" id="reduced" /></label>
+    <button id="steerReset" class="subtle">Reset steering</button>
+    <label>Sound<input type="checkbox" id="soundEnabled" /></label>
+    <label>Volume<input type="range" id="volume" min="0" max="100" step="1" /></label>
+    <label>Raindrops<input type="range" id="density" min="0" max="100" step="1" /></label>
+    <label>Reduce camera motion<input type="checkbox" id="reduced" /></label>
     <label
-      >Камера<select id="camSelect">
-        <option value="behind">Сзади</option>
-        <option value="hood">Капот</option>
-        <option value="cabin">Салон</option>
+      >Camera<select id="camSelect">
+        <option value="behind">Rear</option>
+        <option value="hood">Hood</option>
+        <option value="cabin">Cockpit</option>
       </select></label
     >
     <details id="cameraOptions">
-      <summary>Положение камеры</summary>
-      <label>Дистанция сзади<input type="range" id="distance" min="580" max="900" step="2" /></label>
-      <label>Тряска<input type="range" id="shake" min="0" max="100" /></label>
-      <label>Высота сиденья<input type="range" id="seatHeight" min="0" max="100" /></label>
-      <label>Сиденье назад<input type="range" id="seatDepth" min="0" max="100" /></label>
-      <label>Угол обзора в салоне<input type="range" id="fov" min="5400" max="8200" step="100" /></label>
+      <summary>Camera setup</summary>
+      <label>Chase distance<input type="range" id="distance" min="580" max="900" step="2" /></label>
+      <label>Shake<input type="range" id="shake" min="0" max="100" /></label>
+      <label>Seat height<input type="range" id="seatHeight" min="0" max="100" /></label>
+      <label>Seat depth<input type="range" id="seatDepth" min="0" max="100" /></label>
+      <label>Cockpit field of view<input type="range" id="fov" min="5400" max="8200" step="100" /></label>
     </details>
     <label
-      >Темп соперников<select id="difficulty">
-        <option value="0">Спокойный</option>
-        <option value="1">Обычный</option>
-        <option value="2">Быстрый</option>
+      >Rival pace<select id="difficulty">
+        <option value="0">Relaxed</option>
+        <option value="1">Standard</option>
+        <option value="2">Fast</option>
       </select></label
     >
     <label
-      >Графика<select id="quality">
-        <option value="auto">Авто</option>
-        <option value="high">Высокая</option>
-        <option value="low">Экономная</option>
+      >Graphics<select id="quality">
+        <option value="auto">Auto</option>
+        <option value="high">High</option>
+        <option value="low">Performance</option>
       </select></label
     >
-    <label>Показывать FPS<input type="checkbox" id="fps" /></label>
-    <button class="primary" data-act="close">Готово</button>
+    <label>Show FPS<input type="checkbox" id="fps" /></label>
+    <button class="primary" data-act="close">Done</button>
   </div>
   <div id="controls" hidden>
     <div class="binding">
-      <span>Газ</span><span><kbd>W</kbd> <kbd>↑</kbd></span>
+      <span>Throttle</span><span><kbd>W</kbd> <kbd>↑</kbd></span>
     </div>
     <div class="binding">
-      <span>Тормоз · повторно для заднего хода</span><span><kbd>S</kbd> <kbd>↓</kbd></span>
+      <span>Brake · press again to reverse</span><span><kbd>S</kbd> <kbd>↓</kbd></span>
     </div>
     <div class="binding">
-      <span>Руль</span><span><kbd>A</kbd> <kbd>D</kbd>  <kbd>←</kbd> <kbd>→</kbd></span>
+      <span>Steering</span><span><kbd>A</kbd> <kbd>D</kbd>  <kbd>←</kbd> <kbd>→</kbd></span>
     </div>
-    <div class="binding"><span>Ручник</span><kbd>Пробел</kbd></div>
-    <div class="binding"><span>Сменить камеру</span><kbd>C</kbd></div>
-    <div class="binding"><span>Смотреть назад</span><kbd>Удерживать B</kbd></div>
-    <div class="binding"><span>Вернуться на трассу</span><kbd>R</kbd></div>
-    <div class="binding"><span>Пауза</span><kbd>Esc</kbd></div>
+    <div class="binding"><span>Handbrake</span><kbd>Space</kbd></div>
+    <div class="binding"><span>Switch camera</span><kbd>C</kbd></div>
+    <div class="binding"><span>Rear view</span><kbd>Hold B</kbd></div>
+    <div class="binding"><span>Reset car</span><kbd>R</kbd></div>
+    <div class="binding"><span>Paused</span><kbd>Esc</kbd></div>
     <div class="binding">
-      <span>Звук / во весь экран</span><span><kbd>M</kbd> <kbd>F</kbd></span>
+      <span>Sound / fullscreen</span><span><kbd>M</kbd> <kbd>F</kbd></span>
     </div>
     <p>
-      После остановки отпустите тормоз и нажмите снова для заднего хода. На геймпаде используйте левый стик,
-      RT / LT и A для ручника.
+      To reverse, stop, release the brake and press it again. On a controller use the left stick to steer,
+      RT and LT for throttle and brake, and A for the handbrake.
     </p>
-    <p>Тормозите по щитам перед поворотом. В шпильке после тоннеля лужа справа удлиняет тормозной путь.</p>
+    <p>Use the braking boards. Standing water on the right after the tunnel increases braking distance into the hairpin.</p>
     <p class="touch-info">
-      Поверните телефон горизонтально. Ведите пальцем по рулю. Нижний край педали даёт малое усилие.
+      Rotate your phone to landscape. Drag to steer and press near the bottom of a pedal for lighter input.
     </p>
-    <button class="primary" data-act="close">Понятно</button>
+    <button class="primary" data-act="close">Got it</button>
   </div>
 </dialog>
 <div id="performance" hidden></div>

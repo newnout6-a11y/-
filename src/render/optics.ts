@@ -40,14 +40,34 @@ uniform vec4 blade, lens, leftEdge,rightEdge;
 uniform float driver;
 uniform float cabin, wake, afterglow, press, wiping, amount;
 
+// Geometry-edge anti-aliasing in presentation space; the instrument cluster
+// and HUD are rendered later and stay pixel-sharp. Skip the pass on low.
+float lumaK(vec3 rgb) {return dot(rgb,vec3(.256,.671,.073));}
+vec3 edgeResolve(vec2 at,vec3 center) {
+  vec3 up=texture2D(image,at+vec2(0.,pixel.y)).rgb;
+  vec3 down=texture2D(image,at-vec2(0.,pixel.y)).rgb;
+  vec3 left=texture2D(image,at-vec2(pixel.x,0.)).rgb;
+  vec3 right=texture2D(image,at+vec2(pixel.x,0.)).rgb;
+  float Y0=lumaK(center),Y1=lumaK(up),Y2=lumaK(down),Y3=lumaK(left),Y4=lumaK(right);
+  float hi=max(Y0,max(max(Y1,Y2),max(Y3,Y4)));
+  float lo=min(Y0,min(min(Y1,Y2),min(Y3,Y4)));
+  if(hi-lo<max(.055,hi*.11)) return center;
+  vec2 tangent=vec2(Y2-Y1,Y4-Y3);
+  tangent/=max(max(abs(tangent.x),abs(tangent.y)),.042);
+  vec3 adjacent=(up+down+left+right)*.25;
+  vec3 along=.5*(texture2D(image,at+.69*pixel*tangent).rgb+texture2D(image,at-.69*pixel*tangent).rgb);
+  float sparkle=smoothstep(.12,.48,abs(Y0-lumaK(adjacent)));
+  return mix(center,mix(along,adjacent,.23+.17*sparkle),.45+.24*sparkle);
+}
 vec3 focus(vec2 at){
   vec3 c=texture2D(image,at).rgb;
+  if(uQuality>.4) c=edgeResolve(at,c);
   if(uHero>.02){
     float z=texture2D(depth,at).x;
     float dist=45.75/(610.-z*609.925);
-    float unfocused=smoothstep(9.82,46.,dist)*uHero;
+    float unfocused=smoothstep(9.3,42.,dist)*uHero;
     if(unfocused>.01) {
-      vec2 radius=vec2(pixel.x,pixel.y)*unfocused*3.3;
+      vec2 radius=vec2(pixel.x,pixel.y)*unfocused*3.85;
       vec3 defocus=vec3(0.);
       for(int j=0;j<11;j++){
         float a=float(j)*2.3999;
@@ -85,7 +105,7 @@ void main(){
   float h=heightAt(uv)*windshield;
   vec3 color=focus(uv);
   vec3 bloom=texture2D(bloomTex,uv).rgb;
-  color+=bloom*(.245+.11*uHero);
+  color+=bloom*(.145+.053*uHero);
   if(h>.009 && amount>.0 && glass<.97){
     vec2 dx=vec2(panePixel.x,0.),dy=vec2(0.,panePixel.y);
     vec2 slope=vec2(heightAt(uv-dx)-heightAt(uv+dx),heightAt(uv-dy)-heightAt(uv+dy));
@@ -98,7 +118,7 @@ void main(){
     float edge=1.-smoothstep(.09,.43,h);
     vec3 bead=refracted*(.79+.32*h)-edge*.09+glint*vec3(.38,.42,.46)+highlight;
     bead+=vec3(.038,.044,.057)*smoothstep(.52,.95,h);
-    float a=smoothstep(.009,.235,h)*(.65+.22*uHero);
+    float a=smoothstep(.009,.235,h)*mix(.66,.32,uHero);
     color=mix(color,bead,a*amount*(1.-glass));
   }
   if (cabin>.5 && windshield>.5) {
@@ -125,21 +145,25 @@ void main(){
     color+=vec3(.145,.162,.17)*(1.-smoothstep(.2,1.,abs(w-2.9)))*.42;
     color+=vec3(.074,.092,.114)*(1.-smoothstep(.1,2.,abs(w-7.)))*wiping;
   }
-  // The cover and game share a film curve. Only the left side of the cover
-  // is exposed down to leave space for the wordmark.
+  // Thin veiling from the lens, not a global blue multiply. A narrow
+  // warm shoulder retains the colour of illuminated windows and brake lamps.
   vec2 center=tc-.5;
-  float shade=1.-.56*dot(center,center);
-  float plate=smoothstep(.18,.67,tc.x);
+  color+=vec3(.62,.69,.71)*rim*.23+gleam*.27;
+  color+=vec3(.33,.379,.396)*wake*.165;
+  color+=vec3(1.,.49,.135)*afterglow*.091;
+  float y=lumaK(color);
+  float warm=smoothstep(.28,1.02,y);
+  color*=mix(vec3(.969,1.012,1.012),vec3(1.042,1.01,.956),warm);
+  color=mix(vec3(lumaK(color)),color,.958);
+  color=(color-.386)*1.064+.395;
+  color=mix(color,vec3(.832)+.178*(1.-exp(-max(vec3(0.),color-.832)*6.6)),smoothstep(vec3(.799),vec3(.95),color));
+  color=max(color,vec3(.019,.028,.038));
+  color*=1.-(.235+.104*uHero)*dot(center,center);
+  float plate=smoothstep(.045,.582,tc.x);
   float narrow=1.-smoothstep(.8,1.24,frame.x/frame.y);
   plate=mix(plate,1.-smoothstep(.34,.76,tc.y),narrow);
-  vec3 tint=mix(vec3(.40,.486,.596),vec3(1.),plate);
-  color*=mix(vec3(1.),tint,uHero);
-  color*=shade;
-  color=vec3(.012,.018,.034)+max(vec3(0.),color-.037)*vec3(1.041,1.082,1.076);
-  color+=vec3(.61,.71,.79)*rim*.33+gleam*.34;
-  color+=hash(gl_FragCoord.xy+fract(uTime))*.015-.007;
-  color+=vec3(.262,.344,.41)*wake*.19;
-  color+=vec3(1.,.308,.046)*afterglow*.095;
+  color*=mix(1.,.58+.42*plate,uHero);
+  color+=(hash(gl_FragCoord.xy+fract(uTime))-.5)*.011;
   gl_FragColor=vec4(color,1.);
 }`
 
@@ -292,7 +316,7 @@ export class Optics {
       edge.value.set(a.x, a.y, b.x, b.y)
     }
   }
-  render(r: T.WebGLRenderer, race: Race, view: PaneView, spray: number, dt: number) {
+  render(r: T.WebGLRenderer, race: Race, view: PaneView, spray: number, dt: number, dry = false) {
     const u = this.post.uniforms,
       pane = this.pane
     const inside = inTunnel(race.me.s)
@@ -309,11 +333,11 @@ export class Optics {
     pane.update(dt, inside ? 0 : 1, race.me.speed, race.me.yawRate, inside ? 0 : spray)
     u.press.value = damp(u.press.value, this.pressed, 12, dt)
     u.wake.value = spray
-    u.amount.value = pane.density === 0 ? 0 : Math.min(1, pane.density + 0.22)
+    u.amount.value = dry || pane.density === 0 ? 0 : Math.min(1, pane.density + 0.22)
     u.blade.value.set(pane.wiper.x, pane.wiper.y, pane.wiper.a, 0)
     u.wiping.value = pane.cycle > 0 && pane.cycle < 0.81 ? 1 : 0
     u.cabin.value = view === 'glass' ? 1 : 0
-    this.field.draw(pane)
+    if (!dry) this.field.draw(pane)
     this.quad.material = this.blur
     this.blur.uniforms.image.value = this.main.texture
     this.blur.uniforms.axis.value.set(4 / w, 0)

@@ -58,9 +58,9 @@ test('ghost gap uses precise first crossing times including a spin and a second 
   assert.equal(replay(lap, 1.15)?.spin, replay(lap, 1.84)?.spin)
 })
 test('time formatting handles millisecond carry, ghost takes shortest angular path', () => {
-  assert.equal(clock(59.9999), '1:00,000')
-  assert.equal(clock(0), '0:00,000')
-  assert.equal(clock(433.2912), '7:13,291')
+  assert.equal(clock(59.9999), '1:00.000')
+  assert.equal(clock(0), '0:00.000')
+  assert.equal(clock(433.2912), '7:13.291')
   const p = replay(personal, 0.5)!
   assert.equal(p.x, 1)
   assert.ok(Math.abs(p.h - Math.PI) < 1e-6)

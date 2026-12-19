@@ -17,7 +17,7 @@ export const GRID = [
   [-3, 2.2],
   [1, -2.2],
 ]
-export const DRIVERS = ['Вы', 'Вега', 'Норд', 'Иней']
+export const DRIVERS = ['You', 'Vega', 'Reed', 'Porcelain']
 
 export class Race {
   world: R.World

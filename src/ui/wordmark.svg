@@ -1,21 +1,14 @@
-<svg viewBox="0 0 641 127" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ливень">
-  <defs>
-    <linearGradient id="ice" x1="0" x2=".15" y1=".25" y2="1">
-      <stop stop-color="#fff"/><stop offset="1" stop-color="#dbe8ef"/>
-    </linearGradient>
-    <mask id="cut">
-      <rect width="100%" height="100%" fill="white"/>
-      <path fill="#000" d="M0 95l132-3L0 98zM0 108l85-1-85 4zM641 23l-119 2 119-6zM641 34l-66 1 66-5zM138 74l112-3-76 3zM378 102l-62 3h49zm108-65 91-3-43 3z"/>
-    </mask>
-  </defs>
-  <g mask="url(#cut)" fill="url(#ice)">
-    <g transform="translate(49 3) skewX(-14)">
-      <path d="M-20 120 21 0h65v120H53V28h-9l-29 92Z"/>
-      <path d="M94 0h32v65l35-65h33v120h-32V55l-35 65H94Z"/>
-      <path fill-rule="evenodd" d="M202 0h75q20 0 20 19v21q0 13-14 18 16 3 16 19v20q0 23-22 23h-75Zm32 26v21h24q7 0 7-6v-9q0-6-7-6Zm0 46v22h25q7 0 7-7v-8q0-7-7-7Z"/>
-      <path d="M306 0h89v28h-56v18h49v26h-49v20h57v28h-90Z"/>
-      <path d="M403 0h33v45h31V0h33v120h-33V74h-31v46h-33Z"/>
-      <path fill-rule="evenodd" d="M508 0h33v39h38q25 0 25 23v34q0 24-23 24h-73Zm33 66v26h24q7 0 7-7V73q0-7-7-7Z"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 604 80" fill="#f9f8ee">
+  <title>KERBLINE</title>
+  <!-- A common 14-degree rake echoes the cut in the separate K badge. -->
+  <g transform="translate(20 0) skewX(-14)" fill-rule="evenodd">
+    <path d="M0 0H23V30L53 0H82L43 38L79 80H49L23 47V80H0Z"/>
+    <path id="E" d="M81 0H151V18H104V31H145V48H104V62H151V80H81Z"/>
+    <path d="M158 0H210Q234 0 234 19V32Q234 47 220 51L238 80H212L196 53H181V80H158ZM181 18V36H204Q211 36 211 30V24Q211 18 204 18Z"/>
+    <path d="M242 0H296Q317 0 317 17V24Q317 35 307 39Q319 42 319 55V61Q319 80 298 80H242ZM265 17V31H288Q295 31 295 26V22Q295 17 288 17ZM265 47V63H289Q296 63 296 57V53Q296 47 289 47Z"/>
+    <path d="M326 0H349V61H391V80H326Z"/>
+    <path d="M398 0H421V80H398Z"/>
+    <path d="M429 0H454L486 44V0H507V80H484L450 35V80H429Z"/>
+    <path d="M514 0H584V18H537V31H578V48H537V62H584V80H514Z"/>
   </g>
 </svg>

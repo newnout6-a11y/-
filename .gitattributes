@@ -1,3 +1,7 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
-licenses/*.txt -text
+licenses/*.txt -text whitespace=cr-at-eol
+# Unity serializes empty YAML values with a trailing blank on every save.
+src/tokyo-unity/**/*.asset whitespace=-blank-at-eol
+src/tokyo-unity/**/*.meta whitespace=-blank-at-eol
+src/tokyo-unity/**/*.unity whitespace=-blank-at-eol
