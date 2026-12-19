@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#181917">
 <title>TOUGE — За рулём в Японии</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23ff4c21' d='M14 6h14L14 42H0zm20 0h14L34 42H20z'/%3E%3C/svg%3E">
-<link rel="preload" as="image" fetchpriority="high" href="./media/scene/hakone.webp">
+<link rel="preload" as="image" fetchpriority="high" media="(orientation: landscape)" href="./media/scene/hakone.webp">
+<link rel="preload" as="image" fetchpriority="high" media="(orientation: portrait)" href="./media/scene/hakone-tall.webp">
 <style>
 html,body{margin:0;background:#181917;color:white;overflow:hidden}#game{display:block;width:100vw;height:100dvh}
 #arrival{background:#161918;position:fixed;inset:0;color:#fffbee;z-index:12;pointer-events:none;transition:opacity .32s}
@@ -24,7 +25,7 @@ html,body{margin:0;background:#181917;color:white;overflow:hidden}#game{display:
 @media (max-aspect-ratio:1/1){
   #arrival .mark{width:61vw;left:19.5vw;top:10dvh}
   #arrival::after{background:linear-gradient(#10182088,transparent 38%,transparent 73%,#0a0f13be)}
-  #arrival img{object-position:42% 65%}
+  #arrival img{object-position:36% 55%}
 }
 @media (prefers-reduced-motion:reduce){#arrival{transition:none}}
 </style>
@@ -33,7 +34,10 @@ html,body{margin:0;background:#181917;color:white;overflow:hidden}#game{display:
 <canvas id="game"></canvas>
 <main id="ui"></main>
 <div id="arrival">
-  <img src="./media/scene/hakone.webp" alt="" fetchpriority="high">
+  <picture>
+    <source media="(orientation: portrait)" srcset="./media/scene/hakone-tall.webp">
+    <img src="./media/scene/hakone.webp" alt="" fetchpriority="high">
+  </picture>
   <!--touge-mark-->
   <footer role="status"><span>Загрузка</span><progress aria-label="TOUGE"></progress><output></output></footer>
 </div>

@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import {playtest} from './tokyo-preview.mjs'
 
-await playtest('startup-check',async({page,screen,url,snap})=>{
+async function startup({page,screen,url,snap}){
+  const {width,height}=page.viewportSize()
+  const portrait=height>=width
+  const covers=[]
+  page.on('request',request=>{
+    if(/\/hakone-(tall-)?[\w-]+\.webp$/.test(request.url()))covers.push(request.url())
+  })
   await page.addInitScript(()=>{
     localStorage.setItem('tokyo.lang','en')
     window.stages=[]
@@ -23,10 +29,15 @@ await playtest('startup-check',async({page,screen,url,snap})=>{
     await page.waitForFunction(()=>window.stages.some(([count])=>count>5))
     assert.equal(await splash.locator('span').innerText(),'Loading')
     assert.equal(await splash.locator('.mark').count(),1)
-    assert.ok(await splash.locator('img').evaluate(el=>el.complete&&el.naturalWidth>=1366))
+    const image=await splash.locator('img').evaluate(async el=>{
+      await el.decode()
+      return [el.naturalWidth,el.naturalHeight,el.currentSrc]
+    })
+    assert.deepEqual(image.slice(0,2),portrait?[1080,1920]:[1920,1080])
+    assert.deepEqual(covers,[image[2]],'load only the cover for this viewport')
     assert.equal(await page.locator('body').getAttribute('data-view'),'loading')
     assert.ok(await splash.evaluate(el=>el.scrollWidth===el.clientWidth))
-    await snap('preparing')
+    await snap(portrait?'preparing':'landscape')
   }finally{release()}
   await screen('menu')
   await page.waitForSelector('#arrival',{state:'detached'})
@@ -36,4 +47,7 @@ await playtest('startup-check',async({page,screen,url,snap})=>{
   assert.deepEqual(steps.at(-1),[total,total])
   assert.equal(await page.locator('html').getAttribute('lang'),'en')
   console.log('Cold start, blocked terrain, progress, first frame and saved language passed',total)
-},{width:390,height:844,touch:true})
+}
+
+await playtest('startup-check',startup,{width:390,height:844,touch:true})
+await playtest('startup-check',startup)
