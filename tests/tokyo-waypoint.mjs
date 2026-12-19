@@ -30,6 +30,8 @@ function parkAtFalls(){
       const braking=s>921
       press('KeyD',turn>.23&&!braking);press('KeyA',turn<-.23&&!braking)
       press('KeyW',v<target&&!braking);press('KeyS',braking||v>target+1.75)
+      // Hold the car in the bay. S alone now continues into reverse.
+      press('Space',braking&&v<2)
       log.impact=max(log.impact,q.impact)
       if(braking&&v<.05){
         for(const code of held)press(code,false)

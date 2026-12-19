@@ -36,6 +36,18 @@ test('last steering direction wins through overlaps, repeats and mixed sources',
   assert.ok(k.down('gas'))
 })
 
+test('a steering tap between frames is applied once, unless another direction is held',()=>{
+  const k=new DrivingKeys()
+  k.press('KeyA');k.release('KeyA')
+  assert.equal(k.steering(),-1)
+  k.consumed()
+  assert.equal(k.steering(),0)
+  k.press('ArrowRight');k.press('pointer2','left');k.release('pointer2')
+  assert.equal(k.steering(),1)
+  k.clear()
+  assert.equal(k.steering(),0)
+})
+
 test('brief taps survive a frame boundary but never persist across a pause',()=>{
   const k=new DrivingKeys()
   for(const code of ['Space','KeyJ','ShiftRight']){

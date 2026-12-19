@@ -21,11 +21,13 @@ export class DrivingKeys {
   private held=new Map<string,string>()
   private tap=false
   private shiftTap=false
+  private steerTap=0
   press(source:string,action=bindings[source]??source){
     if(this.held.has(source))return false
     this.held.set(source,action)
     if(action==='slide')this.tap=true
     if(action==='boost')this.shiftTap=true
+    if(action==='left'||action==='right')this.steerTap=action==='left'?-1:1
     return true
   }
   release(source:string){
@@ -46,10 +48,12 @@ export class DrivingKeys {
     return steer
   }
   // A tap entirely between two animation frames still reaches the car.
+  // A direction that is still held always wins over a released tap.
+  steering(){return this.steer||this.steerTap}
   handbrake(touring:boolean){
     return this.tap||this.down('slide')||touring&&(this.shiftTap||this.down('boost'))
   }
-  consumed(){this.tap=this.shiftTap=false}
+  consumed(){this.tap=this.shiftTap=false;this.steerTap=0}
   clear(){this.held.clear();this.consumed()}
 }
 
@@ -161,7 +165,7 @@ export class Input {
       if(x||y)this.spin(-x*delta*3.6,y*delta*1.12,0)
     }else this.gamepadButtons.clear()
     const axis=thumbstick(pad?.axes[0]??0)
-    const steer=clamp(this.keys.steer+axis+button(15)-button(14),-1,1)
+    const steer=clamp(this.keys.steering()+axis+button(15)-button(14),-1,1)
     const brake=Math.max(+this.keys.down('brake'),trigger(button(6)))
     this.rear=this.keys.down('rear')||button(10)>.5
     return {steer,brake,gas:Math.max(+this.keys.down('gas'),trigger(button(7))),

@@ -10,11 +10,12 @@ function entry(d:Drive){
 
 function unwind(d:Drive){
   if(d.distance<85)return false
-  if(d.distance>=112)return true
+  if(d.distance>=120)return true
   // Look about 65 m ahead along the velocity vector, not the bonnet.
   // Release earlier if the line is already cutting across the inside.
   const line=d.motion.travelYaw+d.offset/65
-  const target=.0035*(98-d.distance)+.005*Math.max(0,d.speed-28)
+  // With the quicker rack the car turns less after releasing the key.
+  const target=.0035*(112-d.distance)+.009*Math.max(0,d.speed-28)
   return line>=target
 }
 

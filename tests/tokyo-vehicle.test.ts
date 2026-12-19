@@ -33,6 +33,30 @@ test('A parked car can steer and signal without ever starting the outing',()=>{
   assert.equal(d.odometer,0)
 })
 
+test('one continuous pedal press changes direction from the grid and while rolling in every event',()=>{
+  for(const road of [pass,new Course('night'),new Course('bay')])for(const id of fleet){
+    const d=new Drive(road,id,45)
+    const label=road.id+' '+id
+    run(d,.2,{brake:.1})
+    assert.ok(d.waiting&&!d.pose.reversing,label+' pedal noise')
+    run(d,1.6,{brake:1})
+    assert.ok(!d.waiting&&d.pose.reversing&&d.distance< -2&&d.motion.forward< -4,label+' reverse start')
+    run(d,.1,{gas:1})
+    assert.ok(d.pose.reversing&&d.motion.forward<0,label+' must brake before forward')
+    run(d,1.9,{gas:1})
+    assert.ok(!d.pose.reversing&&d.motion.forward>5,label+' forward')
+    run(d,.1,{brake:1})
+    assert.ok(!d.pose.reversing&&d.motion.forward>0,label+' must brake before reverse')
+    run(d,1.4,{brake:1})
+    const from=d.distance
+    run(d,.9,{brake:1})
+    assert.ok(d.pose.reversing&&d.distance<from-2&&d.motion.forward< -4,label+' rolling reverse')
+    run(d,2,{brake:1,handbrake:true})
+    assert.equal(d.speed,0,label+' brake hold')
+    d.dispose()
+  }
+})
+
 test('timed drift shows the same whole metres for the HUD, the objective and the record',()=>{
   for(const value of [349.999,350,373.6]){
     const d=new Drive(pass,'r34')
@@ -96,23 +120,23 @@ for(const id of fleet){
       assert.equal(d.crashes,crashes)
       assert.ok(d.speed>v*.79&&d.speed<v)
       const from=d.distance
-      run(d,2.6,{brake:1})
+      run(d,2.6,{brake:1,handbrake:true})
       assert.ok(d.distance-from>2&&d.distance-from<18)
       assert.equal(d.speed,0)
       const stoppedAt=d.distance
-      run(d,4,{brake:1})
+      run(d,4,{handbrake:true})
       assert.equal(d.distance,stoppedAt)
       assert.equal(d.gear,1)
       assert.ok(d.pose.brake>.95)
       run(d,3)
       assert.equal(d.distance,stoppedAt)
       run(d,.15,{brake:1})
-      assert.equal(d.gear,1)
+      assert.equal(d.gear,-1)
       run(d,1.3,{brake:1})
       assert.equal(d.gear,-1)
       assert.ok(d.pose.reversing)
-      assert.ok(d.distance<stoppedAt-.4)
-      assert.ok(d.motion!.forward<0)
+      assert.ok(d.distance<stoppedAt-1.6)
+      assert.ok(d.motion!.forward< -2)
       run(d,1.4,{gas:1})
       assert.equal(d.gear,1)
       assert.equal(d.pose.reversing,false)

@@ -91,6 +91,51 @@ await playtest('controls-check',async context=>{
   console.log('Four keys, orbit, zoom, auto return, J, simultaneous mouse buttons and HUD passed')
 })
 
+await playtest('street-controls',async({page,boot,screen,press})=>{
+  await boot()
+  await press('sound')
+  const keys=page.keyboard
+  for(const route of ['night','bay']){
+    await press('routes')
+    if(route==='night')await press('guide-events')
+    await press('map-'+route)
+    await screen('menu')
+    await press('play')
+    await screen('drive')
+    await page.waitForFunction(()=>window.__touge.snapshot.showroom===0)
+    assert.equal(await page.evaluate(()=>window.__touge.world.course.id),route)
+    await keys.down('KeyW')
+    await page.waitForFunction(()=>window.__touge.snapshot.speed>14)
+    await keys.up('KeyW')
+    await keys.down('KeyS')
+    await page.waitForFunction(()=>window.__touge.snapshot.pose.reversing)
+    const stop=await page.evaluate(()=>window.__touge.snapshot.distance)
+    await page.waitForFunction(s=>window.__touge.snapshot.distance<s-2,stop)
+    await keys.up('KeyS')
+    await keys.down('KeyW')
+    await page.waitForFunction(()=>{
+      const q=window.__touge.snapshot
+      return !q.pose.reversing&&q.speed>20
+    })
+    await keys.down('KeyD')
+    await keys.down('Space')
+    await page.waitForFunction(()=>{
+      const q=window.__touge.snapshot
+      return q.pose.steer>.07&&q.pose.brake>.9
+    })
+    const result=await page.evaluate(()=>{
+      const q=window.__touge.snapshot
+      return {yaw:q.yaw,slip:q.yaw-q.follow,rear:q.pose.wheels.slice(2).map(w=>w.speed),impact:q.impact}
+    })
+    for(const key of ['Space','KeyD','KeyW'])await keys.up(key)
+    console.log(route,'W to S to W, steering with Space',result)
+    assert.ok(result.rear.every(speed=>speed>10)&&Math.abs(result.slip)<.1&&!result.impact)
+    await press('pause')
+    await press('home')
+    await screen('menu')
+  }
+})
+
 await playtest('multitouch-check',async context=>{
   const {page,snap}=context
   await launch(context)

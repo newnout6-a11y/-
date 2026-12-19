@@ -79,7 +79,7 @@ export function patch(w:Wheel,h:number,vx:number,vy:number,drive:number,brake:nu
   // Rolling deformation below the peak should not sound or smoke like
   // a burnout. Fade out an unloaded inner wheel below 1.4 kN as well.
   const loss=((w.speed-vx)*w.fx-vy*w.fy)/max(w.load,1400)
-  w.heat=clamp((loss-1.05)/8,0,1)*clamp((x*x+yy-.75)/1.25,0,1)
+  w.heat=clamp((loss-1.05)/8,0,1)*clamp((x*x+yy-1)/1.5,0,1)
 }
 
 /** Transfer a limited amount of the available torque from the faster half

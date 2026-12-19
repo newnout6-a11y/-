@@ -156,6 +156,7 @@ export class Drive {
   private blink=0
   get remaining(){return max(0,this.course.spec.duration-this.time)}
   get sliding(){
+    if(!this.motion.driftMode)return false
     // Body sideslip and a saturated rear axle, not a button or a turn timer.
     // Don't score reverse, stationary donuts, spins, wrecks or wall riding.
     const car=this.motion,angle=abs(this.slip)
@@ -340,7 +341,7 @@ export class Drive {
       return
     }
     if(this.waiting){
-      if(input.gas>=.02||this.free&&input.brake>.05)this.waiting=false
+      if(input.gas>=.02||input.brake>.12&&!input.handbrake)this.waiting=false
       else input={...input,gas:0,brake:0}
     }
     if(!this.waiting){
@@ -372,7 +373,7 @@ export class Drive {
     this.impactResponse()
     const metres=car.speed*step
     this.odometer+=metres
-    this.driftScore(metres,step)
+    if(car.driftMode)this.driftScore(metres,step)
     if(this.free)this.wander(step)
     else if(!this.waiting){
       this.standings(step)

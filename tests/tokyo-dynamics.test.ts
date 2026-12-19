@@ -8,23 +8,27 @@ import {Wheel,differential,patch} from '../src/tokyo/physics/tyres'
 import {TyreMarks} from '../src/tokyo/graphics/tyreMarks'
 
 const {abs,hypot,max}=Math
-const flat=new Course('night')
+class TestStrip extends Course {
+  override at(s:number,x=0){return {x,y:0,z:-s,heading:0,pitch:0,bend:0}}
+  override edge(){return 1e5}
+}
+const flat=new TestStrip('pass')
 const mountain=new Course('pass')
 
-// Use the straight and level approach as an open test pad without walls.
-function pad(id:CarId,speed:number,assisted=true){
-  const car=new VehicleDynamics(flat,id)
+// Use a level test pad without walls, retaining the selected route's handling.
+function pad(id:CarId,speed:number,assisted=true,road:Course=flat){
+  const car=new VehicleDynamics(road,id)
   car.set(-215,0)
   car.assisted=assisted
   const u=neutral()
   const step=()=>{
     car.accelerate(u,dt)
-    car.advance(flat,dt)
+    car.advance(road,dt)
     car.finish(dt)
   }
   u.gas=1
   let ticks=0
-  while(car.speed<speed&&ticks<1800){step();ticks++}
+  while(car.speed<speed&&ticks<24/dt){step();ticks++}
   assert.ok(car.speed>=speed,id+' could not reach '+speed)
   return {car,u,step,time:ticks*dt}
 }
@@ -52,13 +56,54 @@ test('Skyline responds to a steering tap at 80 km/h and quickly takes opposite l
   u.gas=.24
   u.steer=1
   for(let i=0;i<12;i++)step()
-  assert.ok(car.steer>.066&&car.steer<.11)
-  assert.ok(car.omega>.135)
+  assert.ok(car.steer>.1&&car.steer<.15)
+  assert.ok(car.omega>.42)
   for(let i=0;i<60;i++)step()
-  assert.ok(car.x>.95)
+  assert.ok(car.x>2.5)
   u.steer=-1
   for(let i=0;i<10;i++)step()
   assert.ok(car.steer<0)
+})
+
+test('traffic and racing cars can change a lane at 150 km/h and straighten under power',()=>{
+  for(const road of [new TestStrip('night'),new TestStrip('bay')]){
+    for(const id of fleet)for(const assist of [true,false]){
+      const {car:c,u,step}=pad(id,150/3.6,assist,road)
+      const label=road.id+' '+id+' assist='+assist
+      let peak=0
+      // 400 ms right, 400 ms left, then let go for 200 ms.
+      for(let i=0;i<120;i++){
+        u.steer=i<48?1:i<96?-1:0
+        step()
+        peak=max(peak,abs(c.slide))
+        if(i===11)assert.ok(c.omega>.4,label+' slow turn-in')
+        if(i===59)assert.ok(c.omega<-.2,label+' slow reversal')
+      }
+      assert.ok(c.x>3.25&&c.x<4.6,label+' lateral travel '+c.x)
+      assert.ok(peak<.04&&abs(c.travelYaw)<.035&&abs(c.omega)<.1,label+' exit')
+      assert.ok(c.forward>145/3.6,label+' lost speed')
+    }
+  }
+})
+
+test('Space brakes all four wheels in a street corner without locking the rear or starting a drift',()=>{
+  for(const road of [new TestStrip('night'),new TestStrip('bay')]){
+    for(const id of fleet)for(const assist of [true,false]){
+      const {car:c,u,step}=pad(id,90/3.6,assist,road)
+      const speed=c.forward
+      u.handbrake=true
+      u.steer=1
+      for(let i=0;i<36;i++){
+        step()
+        assert.ok(c.wheels.every(w=>w.speed>speed*.6)&&abs(c.slide)<.09,road.id+' '+id)
+      }
+      assert.ok(c.forward<speed-1&&c.omega>.45)
+      u.steer=u.gas=0
+      for(let i=0;i<420;i++)step()
+      assert.equal(c.speed,0)
+      assert.equal(c.gear,1)
+    }
+  }
 })
 
 test('a fast change of line bites early and settles on the gas without a handbrake',()=>{
@@ -130,6 +175,22 @@ test('a short keyboard flick initiates a drift and releasing the wheel settles i
     }
     assert.ok(drift>5&&peak<.61,id+' '+kmh+' drift '+drift)
     assert.ok(c.forward>9&&abs(c.slide)<.03&&abs(c.omega)<.08,id+' '+kmh+' exit')
+  }
+})
+
+test('repeated handbrake taps under power hold a drift without spinning or snapping back',()=>{
+  for(const id of fleet)for(const kmh of [60,80]){
+    const {car:c,u,step}=pad(id,kmh/3.6)
+    let peak=0
+    for(let i=0;i<312;i++){
+      u.steer=+(i<180)
+      u.handbrake=i<180&&i%60<16
+      step()
+      peak=max(peak,c.slide)
+      assert.ok(c.slide>-.04&&c.forward>10,id+' lost control')
+    }
+    assert.ok(peak>.4&&peak<.6,id+' peak '+peak)
+    assert.ok(abs(c.slide)<.04&&abs(c.omega)<.08,id+' recovery')
   }
 })
 
@@ -309,12 +370,12 @@ test('all six powertrains reach 100 km/h and stop on ABS without a wheel lock at
     times[id]=time
     const start=car.s
     u.gas=0;u.brake=1
-    for(let i=0;i<540&&car.speed;i++){
+    for(let i=0;i<540&&car.forward>0;i++){
       step()
       if(car.speed>5)assert.ok(car.wheels.every(w=>w.speed>1),id+' locked a wheel')
       if(i===48)assert.ok(car.wheels[0].load*2>car.mass*9.80665*car.tune.front)
     }
-    assert.equal(car.speed,0)
+    assert.ok(car.forward<=0&&car.speed<.15)
     assert.ok(car.s-start>28&&car.s-start<46,id+' braking distance '+(car.s-start))
     assert.ok(time>3.3&&time<9)
   }
@@ -412,6 +473,21 @@ for(const direction of [-1,1]){
     assert.ok(c.speed>16&&abs(c.slide)<.025&&abs(c.omega)<.05)
   })
 }
+
+test('the same rear slide counts only on Hakone, never in traffic or a race',()=>{
+  for(const route of ['pass','night','bay'] as const){
+    const d=new Drive(new Course(route),'supra')
+    d.waiting=false
+    d.motion.forward=16
+    d.motion.right=-6
+    for(const w of d.motion.wheels)w.reset(16)
+    for(let i=0;i<8;i++)d.tick(neutral())
+    assert.ok(d.slip>.14&&d.motion.wheels[2].heat>.08,route+' did not slide')
+    assert.equal(d.sliding,route==='pass')
+    assert.equal(d.drift>0,route==='pass')
+    d.dispose()
+  }
+})
 
 test('handbrake on a straight, a spin, wall contact and reverse do not award a drift',()=>{
   const d=new Drive(mountain,'r34',45,true)
