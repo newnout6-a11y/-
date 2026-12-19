@@ -9,7 +9,7 @@ import { Automobile } from './automobile'
 import { still,type Pose } from '../vehicle'
 import { surfaceMaterials } from './materials'
 import { Sun } from './sun'
-import { blocksDriver,eyePoint,type Photo } from '../lens'
+import { blocksDriver,eyePoint,portraitBoom,type Photo } from '../lens'
 import { bayPose,service } from './locations/workshop'
 import { lights,passLight } from './light'
 import { Expressway } from './expressway'
@@ -179,7 +179,7 @@ export abstract class Presentation {
     const hood=q.view===2
     const far=q.view===1
     const rear=q.view===3
-    const widthAllowance=manual*Math.max(0,3.16/aspect-2.85)
+    const widthAllowance=portraitBoom(aspect,manual,far)
     const boom=(far?8.55:5.49+.62*speed)+(q.zoom??0)+widthAllowance
     const trailing=hood?-1.21:rear?-6.6:boom*Math.cos(tilt)
     position.copy(centre).addScaledVector(front,-trailing)
@@ -208,7 +208,7 @@ export abstract class Presentation {
     if(!rear){
       const ahead=this.world.course.at(q.distance+direction*(16+speed*7))
       const curve=wrapAngle(ahead.heading-p.heading)
-      look.addScaledVector(axis,clamp(curve*(hood?2.7:3.67),-2.28,2.28)*(1-manual))
+      look.addScaledVector(axis,clamp(curve*(hood?2.7:3.67),-2.28,2.28)*(1-manual)*Math.min(1,aspect))
     }
     if(q.impact>0){
       position.x+=Math.sin(t*127)*q.impact*.071

@@ -1,3 +1,43 @@
+.saving span{display:inline-flex;align-items:center;gap:.28em;color:#f7deac;font-weight:580;font-size:.82em;border-left:1px solid #ffffff52;padding-left:.68rem}
+.saving i{position:absolute;bottom:0;left:14%;right:14%;height:2px;background:var(--ice);transform-origin:left;transform:scaleX(var(--portion))}
+.home .quick{gap:.82rem}
+.home .quick .link{padding:0 .48rem;white-space:nowrap}
+.home .enter strong{font-size:1.38rem}
+.tour-book{display:grid;gap:.47em;margin-bottom:.67em}
+.tour-book span{display:flex;justify-content:center;align-items:center;gap:.45em}
+.tour-book b,.tour-book .ic{color:var(--ice)}
+.tour-book p{margin-top:.38em;font-size:max(12px,.9rem);font-weight:480}
+@media (max-width:1020px),(max-aspect-ratio:3/2){
+ .home .quick .link{display:grid;gap:.35em;justify-items:center;padding-inline:.27rem;font-size:max(.97rem,11px)}
+ .home .quick{gap:.57rem}
+ .home .enter strong{font-size:1.21rem}
+}
+@media (orientation:landscape) and (max-width:799px){
+ .home .quick{gap:.19rem}
+ .home .quick .link{white-space:normal;max-width:7.2em}
+ .home .quick .link:last-child{max-width:6.2em}
+ .home .enter{padding-inline:.96rem;min-width:0}
+ .home .enter strong{font-size:1.12rem}
+ .home .enter small{font-size:9px}
+ .home .enter .ic{width:1.12em}
+}
+@media (max-aspect-ratio:1/1){
+ .home .quick .link{font-size:max(11px,1rem)}
+ .home .saving span,.home .saving i{display:none}
+ .home .enter strong{font-size:1.35rem}
+}
+@media (max-aspect-ratio:1/1) and (min-aspect-ratio:2/3){
+ .home .menu-bar{grid-template-columns:1fr 1fr}
+ .home .enter strong{font-size:1.12rem}
+ .home .enter{padding-inline:.96rem}
+ .home .quick .link{white-space:normal}
+}
+@media (max-height:500px){
+ .dialog .tour-book{font-size:max(11px,.9rem);row-gap:.12em;margin:0}
+ .dialog .tour-book p{font-size:max(10px,.86rem);margin:0}
+ .dialog h2{font-size:1.55rem;margin:0}
+ .dialog{gap:min(.82rem,2.2dvh)}
+}
 .touring{
   color:#fffdf4;
   background:linear-gradient(to top,#13131155,transparent 16%);
@@ -15,6 +55,7 @@
 .touring.minimal .location,.touring.minimal .driver,.touring.minimal #earned,.touring.minimal #lesson{display:none}
 .touring.minimal:not(:has(.pedals)) .corner{opacity:0;transition:opacity .22s}
 .touring.minimal .corner:hover,.touring.minimal .corner:focus-within{opacity:1}
+.hud.minimal:not(:has(.pedals)) .corner:is(:hover,:focus-within){opacity:1}
 .driver{display:flex;align-items:baseline;gap:.43rem;position:absolute;bottom:5.4dvh;right:3.45vw}
 .pace{align-self:center;display:flex;align-items:center;gap:.34rem;margin-right:.55rem}
 .pace button{min-width:32px;min-height:32px;font-size:1.2rem;color:#fffdf4;padding:.47rem .63rem;border:1px solid #f6edd96b;border-radius:4rem;background:#18171273}
@@ -26,18 +67,39 @@
 .driver #speed{font:520 max(29px,2.8rem)/1 Golos,sans-serif;letter-spacing:-.055em}
 .driver small{font-weight:550;font-size:max(10px,.82rem)}
 #lesson,#earned{position:absolute;font-weight:550;left:3.45vw;bottom:5.91dvh;white-space:pre;line-height:1.3;font-size:max(.92rem,12px)}
-#earned{opacity:0}
+#earned{opacity:0;bottom:10.45dvh;color:#ffdc9c}
+#arc{position:absolute;display:flex;left:3.45vw;bottom:10.6dvh;gap:.82rem;align-items:baseline;
+ font:740 max(1.53rem,19px)/1.12 Wide,sans-serif;letter-spacing:-.055em;opacity:0;
+ transform:translateY(.5rem) skewX(-8deg);transition:opacity .17s,transform .24s}
+#arc.visible{opacity:1;transform:skewX(-8deg)}
+#drift-angle{font:680 max(1.18rem,14px)/1 Golos,sans-serif;letter-spacing:0;color:#ffdc9c}
+.touring:has(#arc.visible) #earned,.touring.minimal #arc{display:none}
+.timed.minimal{background:none}
+.timed.minimal>:not(.wheels,.pedals,.corner){display:none}
+.timed.minimal:not(:has(.pedals)) .corner{opacity:0}
+.timed.minimal .corner:is(:hover,:focus-within){opacity:1}
 .touring:has(.pedals) .driver{right:50%;bottom:5.5dvh;transform:translateX(50%);white-space:nowrap;gap:.36rem}
 .touring:has(.pedals) #lesson,.touring:has(.pedals) #earned{left:0;width:100%;text-align:center;bottom:18dvh}
+.touring:has(.pedals) #arc,.touring:has(.pedals) #earned{left:0;width:100%;justify-content:center;bottom:23dvh}
 @media(max-aspect-ratio:1/1){
  .touring:has(.pedals) .driver{flex-wrap:wrap;justify-content:center}
  .touring:has(.pedals) .pace{margin:0}
  .touring:has(.pedals) .driver{bottom:calc(7dvh + 16vw)}
  .touring:has(.pedals) #lesson,.touring:has(.pedals) #earned{bottom:calc(12dvh + 16vw)}
+ .touring:has(.pedals) #arc,.touring:has(.pedals) #earned{bottom:calc(16dvh + 16vw)}
  .touring .tap.hand{width:45%;height:73%}
  .touring .location{max-width:50%}
 }
 @media (orientation:landscape) and (max-height:480px){
+ .touring:has(.pedals) #arc,.touring:has(.pedals) #earned{bottom:auto;top:25dvh}
+ .touring:has(.pedals) #lesson{bottom:auto;top:18dvh;left:20%;width:60%;white-space:normal}
+ .timed:has(.pedals) .turbo{position:absolute;bottom:calc(100% + .9rem);right:0;height:73%}
+ .timed:has(.pedals) .turbo+.tap{position:absolute;bottom:calc(100% + .9rem);left:0;height:73%}
+ .timed:has(.pedals) .gauge{width:8rem;bottom:3.75dvh}
+ .timed:has(.pedals) .speed strong{font-size:2.45rem}
+ .timed #hint{top:19%}
+ .timed #points{top:26.5%}
+ .timed #chain{top:33%}
  .mixer .channel{padding:.08rem .3rem}
  .options .option-body{max-height:75dvh}
  .setting-links .text-btn{padding:.6rem .3rem}

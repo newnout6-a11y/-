@@ -9,6 +9,7 @@ import { icon, type Icon, credit, mark } from './icons'
 import type { Drive, Result, Incident } from './drive'
 import sources from '../../art/tokyo/sources.json'
 import recordings from './media/sound/recordings.json'
+import {firstBend} from './coaching'
 import type { Channel } from './acoustics'
 
 export type Screen='menu'|'garage'|'routes'|'options'|'controls'|'credits'|'drive'|'pause'|'result'|'loading'|'trial'|'error'
@@ -54,7 +55,14 @@ export function markup(state:Stats) {
   const text=(route:Route,idx:number)=>labels[route][idx+(ru?0:3)]
   const route=p.route, prefs=p.prefs
   const back=key('back',t('Назад','Back'),'back')
-  const wallet=`<div class="wallet">${credit}<b>${num(p.cash)}</b></div>`
+  const goal=cars[p.goal]
+  const saving=p.owned.length<fleet.length
+  const amount=`${credit}<b>${num(p.cash)}</b>`
+  const wallet=screen==='menu'&&saving?
+    `<button data-act="target" class="wallet saving" title="${t('В гараж','Go to garage')}">
+      ${amount}<span>${goal.model} ${p.cash>=goal.price?icon('check'):' / '+num(goal.price)}</span>
+      <i style="--portion:${clamp(p.cash/goal.price,0,1)}"></i>
+    </button>`:`<div class="wallet">${amount}</div>`
   const top=`<nav class="corner">${wallet}
     ${key('sound',t('Звук','Sound'),prefs.sound?'sound':'mute')}
     ${key('settings',t('Настройки','Settings'),'settings')}</nav>`
@@ -88,12 +96,14 @@ export function markup(state:Stats) {
           ${selector}
           <div class="quick">
             ${bid('garage',t('Гараж','Garage'),'link',icon('garage'))}
-            ${bid('routes',t('Маршруты','Routes'),'link',icon('map'))}
+            ${bid('routes',t('Все заезды','All events'),'link',icon('map'))}
+            ${p.tour?bid('drift',t('Дрифт на время','Timed drift'),'link',icon('flag')):
+              bid('free',t('Без таймера','Free drive'),'link',icon('path'))}
           </div>
           <div class="launch">
             <button data-act="play" class="primary enter">
-              <span><strong>${owned?t('Поехать','Drive'):t('Тест-драйв','Test drive')}</strong>
-              <small>${p.tour?t('Свободная езда','Free drive'):text(route,0)} <i>·</i> ${text(route,1)}</small></span>
+              <span><strong>${!owned?t('Тест-драйв','Test drive'):p.tour?t('Свободный дрифт','Free drift'):text(route,0)}</strong>
+              <small>${!owned?t('850 м без наград','850 m without rewards'):p.tour?t('Хаконе · 9,3 км без таймера','Hakone · 9.3 km without a timer'):text(route,1)+' · '+km(courses[route].length,ru)}</small></span>
               ${icon('arrow')}
             </button>
           </div>
@@ -166,6 +176,7 @@ export function markup(state:Stats) {
         <div class="switches">
           ${row(t('Камера','Camera'),'camera',[t('Близкая','Chase'),t('Дальняя','Far'),t('Капот','Hood')][prefs.view])}
           ${row(t('Помощь в вождении','Driving assist'),'assist',on(prefs.assist))}
+          ${row(t('Приборы и подсказки','Instruments and tips'),'minimal',on(!prefs.minimal))}
           ${row(t('Фары','Headlights'),'lights',on(prefs.lights))}
           ${row(t('Свет на перевале','Pass lighting'),'dawn',prefs.dawn?t('Рассвет','Sunrise'):t('Закат','Sunset'))}
           ${row(t('Графика','Graphics'),'quality',[t('Экономно','Low'),t('Баланс','Balanced'),t('Максимум','High')][prefs.quality])}
@@ -187,12 +198,12 @@ export function markup(state:Stats) {
           [t('Газ и тормоз','Gas and brake'),'W S / ↑ ↓'],[t('Руль','Steer'),'A D / ← →'],[t('Ручник','Handbrake'),t('Пробел / J / ПКМ','Space / J / RMB')],
           [t('Камера / вид назад','Camera / look back'),'C / B'],[t('Поворотники','Indicators'),'Q E'],
           [t('Фары / гудок','Lights / horn'),'L / H'],[t('Нитро в соревнованиях','Event boost'),'Shift'],
-          [t('Вернуть на дорогу','Return to road'),'X'],[t('Звук / пауза','Audio / pause'),'M / Esc']])}
+          [t('Вернуть на дорогу','Return to road'),'X'],[t('Звук / пауза','Audio / pause'),'M / Esc'],[t('Скрыть интерфейс','Hide HUD'),'T']])}
         <div>${list(t('Прогулка','Free drive'),[
             [t('Оглядеться','Look around'),t('Тяни по экрану','Drag')],[t('Дистанция камеры','Zoom'),t('Колесо мыши','Mouse wheel')],
             [t('Ручник в свободной езде','Free drive handbrake'),'Shift'],
           [t('Круиз-контроль','Cruise control'),'F'],[t('Изменить скорость','Adjust cruise'),'− / +'],
-          [t('Карта','Map'),'N'],[t('Скрыть интерфейс','Hide HUD'),'T']])}
+          [t('Карта','Map'),'N'],[t('Сначала','Restart'),'R']])}
         <p>${t('Вход в занос — на 60–80 км/ч поверни и на миг зажми ручник. Отпусти его, лови машину рулём в обратную сторону и дозируй газ.','At 60–80 km/h turn in, briefly pull the handbrake, then release it. Countersteer and modulate the throttle.')}</p>
         <p>${t('Для заднего хода остановись, отпусти тормоз и нажми его снова.','For reverse, stop and release the brake, then hold it again.')}</p>
         <p>${t('Круиз удерживает текущую скорость. Повторное нажатие газа или тормоз отключит его.','Cruise holds your current speed. Press the accelerator again or brake to cancel.')}</p>
@@ -208,14 +219,21 @@ export function markup(state:Stats) {
         ${recordings.credits.map(credit=>`<p>${credit}</p>`).join('')}
         <p>Three.js · Rapier 3D · Physika · meshoptimizer · Unbounded · Golos Text · Roboto Condensed · Noto Sans JP</p>
         <p>${t('Технические характеристики и трассы адаптированы для игры.','Vehicle performance and roads are tuned for gameplay.')}</p></article></section>`
-    case 'pause':
+    case 'pause':{
+      const ledger=saving?goal.model+' · '+(p.cash>=goal.price?t('Можно купить','Ready to buy'):t('ещё ','need ')+num(goal.price-p.cash)+' ¢'):t('Гараж собран','Garage complete')
       return `<section class="overlay"><div class="dialog"><h2>${t('Пауза','Paused')}</h2>
+        ${p.tour&&!trial?`<div class="tour-book">
+          <span>${icon('path')}${t('Лучший занос','Best drift')} <b>${num(p.longestDrift)}${t(' м',' m')}</b></span>
+          <span>${credit}${ledger}</span>
+          <p>${t('Выход без удара от 13 м даёт 1 ¢ за метр.','Drift 13 m or more and exit cleanly for 1 ¢ per metre.')}</p>
+        </div>`:''}
         ${start('resume',t('Продолжить','Resume'))}
         ${p.tour&&!trial?bid('routes',t('Карта Хаконе','Hakone map'),'secondary',icon('map')):''}
         ${bid('recover',t('Вернуть на дорогу','Return to road'),'secondary',icon('retry'))}
         ${p.tour?'':bid('retry',t('Заново','Restart'),'secondary',icon('retry'))}
-        ${bid('settings',t('Настройки','Settings'),'secondary',icon('settings'))}${menu}
+        <div class="pair">${bid('settings',t('Настройки','Settings'),'secondary',icon('settings'))}${menu}</div>
       </div>${temp}</section>`
+    }
     case 'trial':
       return `<section class="overlay"><div class="dialog">
         <small>${t('Тест-драйв завершён','Test drive complete')}</small><h2>${c.make} ${c.model}</h2>
@@ -235,9 +253,10 @@ export function markup(state:Stats) {
         <h2>${r.route==='bay'&&r.completed?r.place+t(' место',['','st','nd','rd'][r.place]+' place'):end}</h2>
         <div class="prize">+ ${cash(prize.total)}</div>
         <div class="summary">
-          ${line(t('Время','Time'),chrono(r.time)+(prize.record?' ★':''))}
-          ${line(t('Очки','Score'),num(r.score))}
-          ${line(route==='pass'?t('Дрифт','Drift'):t('Близкие обгоны','Close passes'),route==='pass'?num(r.drift)+t(' м',' m'):num(r.close))}
+          ${line(t('Время','Time'),chrono(r.time)+(route==='bay'&&prize.record?' ★':''))}
+          ${line(t('Очки','Score'),num(r.score)+(route==='night'&&prize.record?' ★':''))}
+          ${line(route==='pass'?t('Дрифт','Drift'):t('Близкие обгоны','Close passes'),route==='pass'?num(r.drift)+t(' м',' m')+(prize.record?' ★':''):num(r.close))}
+          ${route==='pass'?line(t('Лучший занос','Best drift'),num(r.bestDrift)+t(' м',' m')):''}
           ${line(t('Макс. скорость','Top speed'),num(r.maxSpeed)+t(' км/ч',' km/h'))}
           ${prize.bonus?line(t('Бонус дня','Daily bonus'),'+ '+num(prize.bonus)):''}
           ${prize.extra?line(t('Бонус за видео','Video bonus'),'+ '+num(prize.earned)):''}
@@ -247,7 +266,7 @@ export function markup(state:Stats) {
         ${progress?`<button class="goal" data-act="target"><small>${t('Твоя цель','Your goal')} ${icon('next')}</small>
           <h3>${target.make} ${target.model}</h3><div class="progress"><i style="width:${clamp(p.cash/target.price,0,1)*100}%"></i></div>
           <div>${cash(p.cash)} / ${num(target.price)} ${p.cash>=target.price?icon('check'):''}</div></button>`:''}
-        ${state.canWatch&&r.completed&&!prize.extra?bid('video',ad,'reward-btn',icon('ad'),cash(prize.earned)):''}
+        ${state.canWatch&&r.completed&&prize.earned>0&&!prize.extra?bid('video',ad,'reward-btn',icon('ad'),cash(prize.earned)):''}
         ${start('retry',t('Ещё заезд','Race again'))}
         <div class="pair">${bid('garage',t('Гараж','Garage'),'secondary',icon('garage'))}${menu}</div>
         </div>${persist}${temp}
@@ -264,12 +283,13 @@ export function markup(state:Stats) {
           <button class="adjust" data-act="faster" aria-label="${t('Быстрее','Faster')}">+</button></div>
           <span id="gear"></span><strong id="speed">0</strong><small>${t('км/ч','km/h')}</small></div>
         <div id="lesson"></div><div id="earned"></div>
+        <div id="arc"><b id="drift-metres"></b><span id="drift-angle"></span></div>
         ${held?`<div class="wheels">${press('left',t('Влево','Left'),'prev')+press('right',t('Вправо','Right'),'next')}</div>
           <div class="pedals">${press('slide',t('Ручник','Handbrake'),'slide','hand')}
           ${press('brake',t('Тормоз','Brake'),'brake')}
           ${press('gas',t('Газ','Throttle'),'gas','accelerate')}</div>`:''}
       </section>`
-      return `<section class="hud">
+      return `<section class="hud timed ${prefs.minimal?'minimal':''}">
         <div class="course"><small>${trial?t('Тест-драйв','Test drive'):text(route,0)}</small>
           <strong id="stat"></strong><div id="mission"></div></div>
         <div class="race-line"><div><b id="dist"></b><b id="time"></b></div>
@@ -295,7 +315,7 @@ export function markup(state:Stats) {
 export class HUD {
   private nodes:Record<string,HTMLElement>={}
   private shown=''
-  constructor(root:HTMLElement,private lang:Language){
+  constructor(root:HTMLElement,private lang:Language,private beginner=true){
     root.querySelectorAll<HTMLElement>('[id]').forEach(n=>this.nodes[n.id]=n)
     const sound=root.querySelector<HTMLElement>('[data-act="sound"]')
     if(sound)this.nodes.sound=sound
@@ -303,10 +323,12 @@ export class HUD {
   sound(on:boolean){
     if(this.nodes.sound)this.nodes.sound.innerHTML=icon(on?'sound':'mute')
   }
-  income(amount:number,point?:Sight){
+  income(amount:number,point?:Sight,drift=0,record=false){
     const n=this.nodes.earned
     if(!n)return
-    n.textContent=(point?point.name[this.lang==='ru'?0:1]+'  ·  ':'')+'+ '+num(amount)+' ¢'
+    const ru=this.lang==='ru'
+    const arc=drift?(record?(ru?'Рекорд':'Best'):(ru?'Дрифт':'Drift'))+' '+num(drift)+(ru?' м':' m')+'  ·  ':''
+    n.textContent=arc+(point?point.name[ru?0:1]+'  ·  ':'')+'+ '+num(amount)+' ¢'
     n.getAnimations().forEach(a=>a.cancel())
     n.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,offset:.09,transform:'none'},{opacity:1,offset:.78},{opacity:0}],{duration:2600})
   }
@@ -324,6 +346,7 @@ export class HUD {
     set('gear',d.gear<0?'R':String(d.gear))
     const drifting=d.sliding&&d.driftRun>0
     const drift=t('Дрифт ','Drift ')+num(d.driftRun)+t(' м',' m')+'   ·   '+Math.round(Math.abs(d.slip)*180/Math.PI)+'°'
+    const lesson=this.beginner&&warmup<=0?firstBend(d,touch,ru):''
     if(d.free){
       const target=d.destination
       const point=d.sightseeing??target
@@ -345,8 +368,15 @@ export class HUD {
       this.nodes.hold.classList.toggle('active',cruising>0)
       this.nodes.hold.setAttribute('aria-pressed',String(cruising>0))
       ;(this.nodes.hold as HTMLButtonElement).disabled=!cruising&&d.motion.forward<3
-      set('lesson',warmup>.1?'':drifting?drift:d.waiting?t(touch?'Нажми на газ':'W   Газ      S   Тормоз      A D   Руль',touch?'Press the accelerator':'W   Gas      S   Brake      A D   Steer'):
-        d.time<5&&!touch?t('Пробел   Ручник      F   Круиз      X   Вернуть машину','Space   Handbrake      F   Cruise      X   Recover'):'')
+      const run=d.driftRun>=1
+      this.nodes.arc.classList.toggle('visible',run)
+      if(run){
+        set('drift-metres',num(d.driftRun)+t(' м',' m'))
+        set('drift-angle',Math.round(Math.abs(d.slip)*180/Math.PI)+'°')
+      }
+      set('lesson',warmup>.1?'':d.waiting?t(touch?'Нажми на газ':'W   Газ      A D   Руль      S   Тормоз      T   Скрыть интерфейс',touch?'Press the accelerator':'W   Gas      A D   Steer      S   Brake      T   Hide HUD'):
+        !touch&&d.atRail&&d.speed<4?t('X   Вернуть на дорогу','X   Recover'):
+        lesson||(!touch&&d.odometer<22?t('Тяни мышью для обзора     Пробел   Ручник','Drag to look around     Space   Handbrake'):''))
       return
     }
     set('dist',num(Math.max(0,limit-d.distance))+t(' м',' m'))
@@ -371,12 +401,7 @@ export class HUD {
       !touch&&d.time>2&&(Math.cos(d.yaw)<0||d.atRail&&d.speed<3)?t('X  ·  Вернуть машину','X  ·  Recover'):
       d.speed<3?t(touch?'Нажми на газ':'W  ·  Газ',touch?'Press gas':'W  ·  Gas'):
       trial&&d.time<1.3?t('850 м без наград','850 m · no rewards'):
-      id==='pass'&&drifting&&d.drift<50?(d.slip>0?t('Лови влево','Countersteer left'):t('Лови вправо','Countersteer right')):
-      id==='pass'&&d.distance>43&&d.distance<=73&&d.drift<4?
-        t('Правый поворот · 70–85 км/ч','Right bend · 70–85 km/h'):
-      id==='pass'&&d.distance>73&&d.distance<109&&d.drift<4?
-        t(touch?'Вправо · коротко ручник':'D + пробел на миг',touch?'Right · tap handbrake':'D + tap Space'):
-      id==='pass'&&d.distance>146&&d.distance<186?t('Следующий поворот налево','Next turn left'):
+      lesson?lesson:
       id==='bay'&&d.time<2.6?t('Между конусами — запас нитро','Drive between cones for nitro'):
       id==='night'&&d.time<2.6?t('Обгоняй рядом с машинами','Pass close to traffic'):
       !trial&&spec.length-d.distance<175?t('Финиш','Finish'):'')

@@ -41,6 +41,13 @@ export class LookAround {
   }
 }
 
+/** Allow room for the rear corner of a sideways car at the short edge
+ * of a portrait display. Keep the normal chase distance on a desktop. */
+export function portraitBoom(aspect:number,manual:number,far:boolean){
+  const extra=Math.max(0,3.11/aspect-3.32)
+  return extra*(far?.59:1)+manual*Math.max(0,1.74/aspect-1.57)
+}
+
 /** Angles are relative to the road, so a parked car can be photographed in
  * either direction. FOV always describes the short side in landscape. */
 export type Photo={angle:number;height:number;radius:number;focus:number;fov:number}

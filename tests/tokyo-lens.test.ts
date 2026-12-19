@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Quaternion,Vector3} from 'three'
-import {blocksDriver,eyePoint,firstPhoto} from '../src/tokyo/lens'
+import {blocksDriver,eyePoint,firstPhoto,portraitBoom} from '../src/tokyo/lens'
 import {Course} from '../src/tokyo/course'
 import {sights} from '../src/tokyo/tour'
 import {stopPosition} from '../src/tokyo/navigation'
@@ -10,6 +10,21 @@ const bounds=new Box3(new Vector3(-1,0,-2.4),new Vector3(1,2.31,2.4))
 const front=new Quaternion()
 const eye=new Vector3(0,1.97,6.1),window=new Vector3(0,.83,0)
 const occludes=(x:number,z:number)=>blocksDriver(eye,window,new Vector3(x,0,z),front,bounds)
+
+test('portrait launch leaves horizontal room for the whole rear quarter and landscape keeps the close view',()=>{
+  for(const aspect of [9/21,390/844,9/16,3/4]){
+    const boom=5.49+portraitBoom(aspect,.15,false)
+    const yaw=.32
+    for(const x of [-1.11,1.11])for(const z of [-2.42,2.42]){
+      const lateral=x*Math.cos(yaw)+z*Math.sin(yaw)
+      const distance=boom+x*Math.sin(yaw)-z*Math.cos(yaw)
+      assert.ok(Math.abs(lateral)<distance*Math.tan(63*Math.PI/360)*aspect)
+    }
+    assert.ok(portraitBoom(aspect,1,false)>portraitBoom(aspect,0,false))
+  }
+  assert.equal(portraitBoom(16/9,0,false),0)
+  assert.equal(portraitBoom(16/9,1,true),0)
+})
 
 test('a passing van cannot cover the player or swallow the camera',()=>{
   assert.equal(occludes(0,6.2),true)

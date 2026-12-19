@@ -36,7 +36,6 @@ export class Game {
   private shot!:Shot
   private state:Stats
   private drive?:Drive
-  private banked=0
   private mapFromDrive=false
   private elapsed=0
   private acc=0
@@ -152,7 +151,7 @@ export class Game {
     this.hud=undefined
     document.body.dataset.view=screen
     ui.innerHTML=markup(this.state)
-    if(screen==='drive')this.hud=new HUD(ui,this.state.lang)
+    if(screen==='drive')this.hud=new HUD(ui,this.state.lang,this.p.longestDrift<25&&this.p.records.pass.drift<50)
     this.sound()
     this.platform.gameplay(screen==='drive'&&this.entry<=0)
   }
@@ -185,16 +184,9 @@ export class Game {
     this.show('error')
   }
   private deposit(flush=false){
-    const d=this.drive
-    if(!d?.free||this.state.trial)return
-    const point=d.discovered
-    const meters=Math.floor(d.odometer-this.banked)
-    if(!flush&&!point&&meters<50)return
-    const isNew=!!point&&!this.p.visited.includes(point.id)
-    const income=this.garage.travel(meters,point)
-    this.banked+=meters
-    d.discovered=undefined
-    if(income)this.hud?.income(income,isNew?point:undefined)
+    if(!this.drive)return
+    const earned=this.garage.deposit(this.drive,this.state.trial,flush)
+    if(earned)this.hud?.income(earned.amount,earned.stop,earned.drift,earned.record)
   }
   private async park(screen:'garage'|'menu',car=this.p.selected){
     this.switching=true
@@ -238,7 +230,6 @@ export class Game {
     this.state.trial=trial
     if(!trial)this.garage.select(id)
     this.state.prize=undefined;this.state.result=undefined
-    this.banked=0
     const track=course(this.p.route)
     const drive=new Drive(track,id,45+this.p.records[track.id].starts%29,this.p.tour)
     drive.motion.assisted=this.p.prefs.assist
@@ -246,9 +237,14 @@ export class Game {
       if(start)drive.moveTo(start.s,start.x,start.yaw)
       if(!trial)drive.destination=destination
     }
-    if(this.stage.world.hero.id!==id||this.stage.world.course!==track)await this.load(track.id,id)
     const delay=window.setTimeout(()=>{if(this.switching)this.show('loading')},220)
-    try{await this.action.prepare(drive.vehicles)}finally{window.clearTimeout(delay)}
+    try{
+      if(this.stage.world.hero.id!==id||this.stage.world.course!==track)await this.load(track.id,id)
+      await this.action.prepare(drive.vehicles)
+    }catch(error){
+      drive.dispose()
+      throw error
+    }finally{window.clearTimeout(delay)}
     this.drive?.dispose()
     this.drive=drive
     this.acc=0
@@ -276,11 +272,11 @@ export class Game {
     this.input.clear()
     this.show('drive')
   }
-  private guide(){
+  private guide(events=false){
     if(this.drive&&(!this.drive.free||this.state.trial))return
     this.mapFromDrive=this.state.screen==='drive'
     if(this.mapFromDrive)this.pause()
-    this.state.guide=openGuide(this.drive,!this.p.tour)
+    this.state.guide=openGuide(this.drive,events||!this.p.tour)
     this.show('routes')
   }
   private leaveGuide(){
@@ -352,7 +348,7 @@ export class Game {
       if(key==='Enter')this.handle('waypoint')
       if(key==='KeyN')this.handle('back')
     }else if(screen==='menu'||screen==='garage'){
-      if(screen==='menu'&&key==='KeyN')this.handle('routes')
+      if(screen==='menu'&&key==='KeyN')this.handle('atlas')
       if(key==='ArrowRight'||key==='KeyD')this.handle('next')
       if(key==='ArrowLeft'||key==='KeyA')this.handle('prev')
       if(key==='Enter')this.handle(screen==='garage'&&this.p.owned.includes(this.state.car)?'select':'play')
@@ -381,7 +377,8 @@ export class Game {
       return this.park('garage',action==='target'?p.goal:id)
     }
     if(action==='prev'||action==='next')return this.cycle(action==='prev'?-1:1)
-    if(action==='routes')return this.guide()
+    if(action==='routes')return this.guide(mode==='menu')
+    if(action==='atlas'&&mode==='menu')return this.guide()
     if(mode==='routes'){
       const g=s.guide
       if(action==='back')return this.leaveGuide()
@@ -406,6 +403,12 @@ export class Game {
       }
     }
     if(action==='select'){this.garage.select(id);return this.park('menu',id)}
+    if(mode==='menu'&&(action==='free'||action==='drift')){
+      p.route='pass'
+      p.tour=action==='free'
+      this.garage.save()
+      return this.race()
+    }
     if(action.startsWith('map-')){
       const selected=action.slice(4) as Route
       if(!this.drive&&Object.hasOwn(courses,selected)){
@@ -502,7 +505,7 @@ export class Game {
     }
     if(action==='minimal'){
       prefs.minimal=!prefs.minimal
-      if(mode==='drive')this.show('drive')
+      if(mode==='drive')ui.querySelector('.hud')?.classList.toggle('minimal',prefs.minimal)
     }
     if(action==='camera'){
       this.look.reset()

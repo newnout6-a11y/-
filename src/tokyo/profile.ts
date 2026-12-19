@@ -1,7 +1,7 @@
 import { cars, fleet, stock, wheels, type Livery, type CarId } from './cars'
 import { courses,type Route,clamp } from './course'
 import {sights,type Sight} from './tour'
-import type { Result } from './drive'
+import type { Drive,Result } from './drive'
 import {mixer,type Mixer} from './acoustics'
 
 export const saveKey='tokyo.driving.v1'
@@ -19,6 +19,7 @@ export interface Profile {
   day:string; stamps:Route[]; prefs:Prefs; sequence:number; rewarded:number; pending:number;
   trials:number; ads:number; distance:number
   tour:boolean;driven:number;visited:string[];outings:number;photos:number
+  cleanDrift:number;longestDrift:number
 }
 type Store=Pick<Storage,'getItem'|'setItem'>
 const routes=Object.keys(courses) as Route[]
@@ -46,6 +47,7 @@ export function restore(s:Partial<Profile>={},day=dayKey()):Profile{
     tour:s.tour!==false,
     route:s.tour===false&&s.route&&routes.includes(s.route)?s.route:'pass',
     driven:integer(s.driven),outings:integer(s.outings),photos:integer(s.photos),
+    cleanDrift:integer(s.cleanDrift),longestDrift:integer(s.longestDrift,integer(s.cleanDrift)),
     visited:sights.filter(v=>Array.isArray(s.visited)&&s.visited.includes(v.id)).map(v=>v.id),
     livery:choices(fleet,id=>livery(id,s.livery?.[id])),
     records:choices(routes,k=>{
@@ -66,6 +68,7 @@ export function restore(s:Partial<Profile>={},day=dayKey()):Profile{
 export class Garage {
   data:Profile
   persisted=false
+  private credited=new WeakMap<Drive,{distance:number;drift:number}>()
   constructor(private store?:Store,today=dayKey()){
     let raw:Partial<Profile>={}
     try{
@@ -114,12 +117,15 @@ export class Garage {
   }
   // Distance belongs to the whole collection. The last part of a kilometre
   // carries across car changes and sessions. No reward for loading a landmark.
-  travel(metres:number,stop?:Sight){
+  travel(metres:number,stop?:Sight,drift=0,longest=0){
     const s=this.data
     const before=Math.floor(s.driven/interval)
     const amount=integer(metres)
     s.driven+=amount;s.distance+=amount
-    let earned=(Math.floor(s.driven/interval)-before)*perSection
+    const clean=integer(drift)
+    s.cleanDrift+=clean
+    s.longestDrift=Math.max(s.longestDrift,integer(longest,clean))
+    let earned=(Math.floor(s.driven/interval)-before)*perSection+clean
     if(stop&&sights.includes(stop)&&!s.visited.includes(stop.id)){
       s.visited.push(stop.id)
       earned+=perStop
@@ -127,6 +133,26 @@ export class Garage {
     s.cash+=earned
     if(amount||earned)this.save()
     return earned
+  }
+  // Only bank a slide after a controlled exit. Repeated pauses, a photo
+  // stop or returning to the map cannot collect the same distance twice.
+  deposit(d:Drive,trial:boolean,flush=false){
+    if(!d.free||trial)return
+    let paid=this.credited.get(d)
+    if(!paid){
+      paid={distance:0,drift:0}
+      this.credited.set(d,paid)
+    }
+    const metres=Math.floor(d.odometer-paid.distance)
+    const drift=d.cleanDrift-paid.drift
+    const point=d.discovered
+    if(!flush&&!point&&!drift&&metres<50)return
+    const stop=point&&!this.data.visited.includes(point.id)?point:undefined
+    const record=d.bestClean>this.data.longestDrift
+    const amount=this.travel(metres,stop,drift,d.bestClean)
+    paid.distance+=metres;paid.drift+=drift
+    d.discovered=undefined
+    if(amount)return {amount,stop,drift,record}
   }
   settle(r:Result,today=dayKey()):Prize{
     const s=this.data,record=s.records[r.route]

@@ -79,6 +79,8 @@ export class Drive {
   drift=0
   driftRun=0
   bestDrift=0
+  cleanDrift=0
+  bestClean=0
   crashes=0
   maxSpeed=0
   collected=0
@@ -258,6 +260,13 @@ export class Drive {
     if(this.time>=this.course.spec.duration||this.distance>=this.course.spec.length)this.end()
   }
   private driftScore(metres:number,step:number){
+    // Link a brief transition to the opposite lock, but discard the open
+    // run immediately on a spin, a scrape or a direction change.
+    if(this.atRail||this.grace>0||this.motion.trafficHit||this.motion.forward<=0||
+      abs(this.slip)>=1.13||abs(this.motion.omega)>=2.25){
+      this.driftRun=this.settle=0
+      return
+    }
     if(this.sliding){
       this.drift+=metres
       this.driftRun+=metres
@@ -267,9 +276,14 @@ export class Drive {
         this.charge(step*.086)
         this.score+=metres*(3.1+abs(this.slip)*6.3)
       }
-    }else if(this.driftRun>0&&(this.settle<=0||this.grace>0||this.atRail)){
-      if(!this.free&&this.driftRun>=13&&this.grace<=0&&!this.atRail)
-        this.add('drift',Math.round(this.driftRun*1.7),.026)
+    }else if(this.driftRun>0&&this.settle<=0){
+      if(this.driftRun>=13&&this.speed>5&&abs(this.slip)<.19){
+        if(this.free){
+          const run=Math.round(this.driftRun)
+          this.cleanDrift+=run
+          this.bestClean=max(this.bestClean,run)
+        }else this.add('drift',Math.round(this.driftRun*1.7),.026)
+      }
       this.driftRun=0
     }
   }

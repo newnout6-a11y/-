@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import {playtest} from './tokyo-preview.mjs'
+
+async function launch({boot,screen,press,page}){
+  await boot()
+  await press('sound')
+  await press('play')
+  await screen('drive')
+  await page.waitForFunction(()=>window.__touge.snapshot.showroom===0)
+}
+await playtest('controls-check',async context=>{
+  const {page,snap}=context
+  await launch(context)
+  const k=page.keyboard
+  // All four DOM key presses originate in the browser driver. The rear
+  // camera, steering, throttle and independent rear axle must coexist.
+  await k.down('KeyW')
+  await page.waitForFunction(()=>window.__touge.snapshot.speed>16)
+  await k.down('KeyD')
+  await k.down('Space')
+  await k.down('KeyB')
+  await page.waitForFunction(()=>{
+    const q=window.__touge.snapshot,w=q.pose.wheels
+    return q.view===3&&q.pose.steer>0&&w[0].speed>10&&w.slice(2).every(v=>Math.abs(v.speed)<.1)
+  },undefined,{timeout:1600})
+  for(const key of ['KeyB','Space','KeyD','KeyW'])await k.up(key)
+  await k.press('KeyX')
+  await page.waitForFunction(()=>!window.__touge.snapshot.speed)
+  await page.mouse.move(345,356)
+  await page.mouse.down()
+  await page.mouse.move(730,327,{steps:12})
+  await page.mouse.up()
+  await page.mouse.wheel(0,150)
+  await page.waitForFunction(()=>{
+    const q=window.__touge.snapshot
+    return q.zoom>.72&&q.orbit>1.4&&q.tilt<-.025
+  })
+  await snap('orbit')
+  await k.down('KeyW')
+  await page.waitForFunction(()=>Math.abs(window.__touge.snapshot.orbit)<.04)
+  await k.down('KeyJ')
+  await page.waitForFunction(()=>window.__touge.snapshot.pose.brake>.9)
+  await k.up('KeyJ')
+  await page.waitForFunction(()=>window.__touge.snapshot.pose.brake<.1)
+  await page.mouse.down({button:'right'})
+  await page.waitForFunction(()=>window.__touge.snapshot.pose.brake>.9)
+  await page.mouse.up({button:'right'})
+  await k.up('KeyW')
+  await k.press('KeyT')
+  assert.equal(await page.locator('#speed').isVisible(),false)
+  await k.press('KeyT')
+  assert.equal(await page.locator('#speed').isVisible(),true)
+  console.log('Four keys, orbit, wheel zoom, auto return, J, right click and HUD passed')
+})
+
+await playtest('multitouch-check',async context=>{
+  const {page,snap}=context
+  await launch(context)
+  await snap('phone')
+  await page.setViewportSize({width:844,height:390})
+  const cdp=await page.context().newCDPSession(page)
+  const touch=async(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const button=async(id,action)=>{
+    const box=await page.locator('[data-hold="'+action+'"]').boundingBox()
+    assert.ok(box&&box.width>=42&&box.height>=34)
+    return {id,x:box.x+box.width*.5,y:box.y+box.height*.5}
+  }
+  const gas=await button(1,'gas'),right=await button(2,'right'),brake=await button(3,'slide')
+  await touch('touchStart',gas)
+  await page.waitForFunction(()=>window.__touge.snapshot.speed>14)
+  await touch('touchStart',gas,right)
+  await touch('touchStart',gas,right,brake)
+  await page.waitForFunction(()=>{
+    const q=window.__touge.snapshot
+    return document.querySelectorAll('.tap.on').length===3&&q.pose.steer>0&&
+      q.pose.wheels.slice(2).every(w=>Math.abs(w.speed)<.1)
+  },undefined,{timeout:1700})
+  // CDP takes the changed contact for touchEnd.
+  await touch('touchEnd',brake)
+  await page.waitForFunction(()=>document.querySelectorAll('.tap.on').length===2&&
+    document.querySelector('[data-hold="gas"].on')&&document.querySelector('[data-hold="right"].on'))
+  await touch('touchCancel')
+  await page.waitForFunction(()=>document.querySelectorAll('.tap.on').length===0)
+  await page.keyboard.press('KeyX')
+  await page.waitForFunction(()=>window.__touge.snapshot.speed===0)
+  await touch('touchStart',{x:265,y:195,id:4})
+  await touch('touchMove',{x:494,y:197,id:4})
+  await touch('touchEnd')
+  await page.waitForFunction(()=>window.__touge.snapshot.orbit>1.3)
+  await snap('swipe')
+  console.log('Three held fingers, single release, cancel and touch camera passed')
+},{touch:true,width:390,height:844})

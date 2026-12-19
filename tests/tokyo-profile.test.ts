@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {Garage,dayKey,interval,perSection,perStop,restore} from '../src/tokyo/profile'
 import {cars,stock} from '../src/tokyo/cars'
 import {sights} from '../src/tokyo/tour'
-import type {Result} from '../src/tokyo/drive'
+import {Drive,neutral,type Result} from '../src/tokyo/drive'
+import {Course} from '../src/tokyo/course'
 
 function memory(){
   let value:string|null=null
@@ -66,6 +67,62 @@ test('Cruise rewards carry fractional sections across cars, stops and reloads',(
   assert.equal(p.driven,interval*5+2)
   assert.deepEqual(p.visited,[sights[3].id])
   assert.equal(p.cash,perSection*5+perStop)
+})
+
+const pass=new Course('pass')
+function corner(d:Drive,until:number){
+  const input={...neutral(),gas:1}
+  for(let i=0;i<1200&&d.distance<until;i++){
+    input.steer=+(d.distance>=75&&d.distance<105)
+    input.handbrake=d.distance>=77&&d.distance<83
+    d.tick(input)
+  }
+  assert.ok(d.distance>=until)
+}
+test('A clean drift banks once on exit, carries through X and a reload, and leaves the timed book alone',()=>{
+  const store=memory(),g=new Garage(store),d=new Drive(pass,'r34',45,true)
+  corner(d,114)
+  assert.ok(d.driftRun>20)
+  assert.equal(g.deposit(d,false,true),undefined)
+  assert.equal(g.data.cash,0)
+  corner(d,165)
+  const metres=Math.round(d.bestDrift)
+  assert.ok(metres>=38)
+  assert.deepEqual(g.deposit(d,false),{drift:metres,amount:metres,record:true,stop:undefined})
+  assert.equal(g.deposit(d,false,true),undefined)
+  d.recover()
+  assert.equal(g.deposit(d,false,true),undefined)
+  d.moveTo(0,1.81)
+  corner(d,165)
+  assert.equal(g.deposit(d,false)?.record,false)
+  const saved=new Garage(store).data
+  assert.equal(saved.cash,metres*2)
+  assert.equal(saved.cleanDrift,saved.cash)
+  assert.equal(saved.longestDrift,metres)
+  assert.equal(saved.records.pass.drift,0)
+  assert.equal(saved.driven,Math.floor(d.odometer))
+  assert.equal(d.score,0)
+  d.dispose()
+})
+
+test('Trials, a barrier hit, a recovery mid-slide and an event cannot grant cruise rewards',()=>{
+  for(const cause of ['trial','wall','recover','event']){
+    const g=new Garage(memory()),d=new Drive(pass,'r34',45,cause!=='event')
+    corner(d,114)
+    assert.ok(d.driftRun>13)
+    if(cause==='recover')d.recover()
+    if(cause==='wall'){
+      d.motion.contact=.52
+      d.tick(neutral())
+      assert.equal(d.driftRun,0)
+    }
+    if(cause==='trial'||cause==='event')corner(d,165)
+    assert.equal(g.deposit(d,cause==='trial',true),undefined)
+    assert.equal(g.data.cash,0)
+    assert.equal(g.data.longestDrift,0)
+    d.dispose()
+  }
+  assert.equal(restore({cleanDrift:10,longestDrift:999}).longestDrift,10)
 })
 
 test('Previewing a locked vehicle cannot spend or select it, and paint is saved per vehicle',()=>{
