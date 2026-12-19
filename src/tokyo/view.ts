@@ -199,12 +199,16 @@ export function markup(state:Stats) {
           [t('Камера / вид назад','Camera / look back'),'C / B'],[t('Поворотники','Indicators'),'Q E'],
           [t('Фары / гудок','Lights / horn'),'L / H'],[t('Нитро в соревнованиях','Event boost'),'Shift'],
           [t('Вернуть на дорогу','Return to road'),'X'],[t('Звук / пауза','Audio / pause'),'M / Esc'],[t('Скрыть интерфейс','Hide HUD'),'T']])}
-        <div>${list(t('Прогулка','Free drive'),[
+        <div>${list(t('Свободный дрифт','Free drift'),[
             [t('Оглядеться','Look around'),t('Тяни по экрану','Drag')],[t('Дистанция камеры','Zoom'),t('Колесо мыши','Mouse wheel')],
             [t('Ручник в свободной езде','Free drive handbrake'),'Shift'],
           [t('Круиз-контроль','Cruise control'),'F'],[t('Изменить скорость','Adjust cruise'),'− / +'],
           [t('Карта','Map'),'N'],[t('Фоторежим','Photo mode'),'Z'],[t('Сначала','Restart'),'R']])}
-        <p>${t('Вход в занос — на 60–80 км/ч поверни и на миг зажми ручник. Отпусти его, лови машину рулём в обратную сторону и дозируй газ.','At 60–80 km/h turn in, briefly pull the handbrake, then release it. Countersteer and modulate the throttle.')}</p>
+        <p>${prefs.assist?
+          t('Держи газ, на входе в поворот поверни руль и коротко нажми ручник. Чтобы выйти из заноса, отпусти руль и оставь газ. Помощь в вождении подхватит контрруль.',
+            'Stay on the gas, steer into the bend and tap the handbrake. Release steering to exit and keep the throttle on. Driving assist applies opposite lock.'):
+          t('На 60–80 км/ч поверни и коротко нажми ручник. Когда задняя ось заскользит, поверни руль в сторону заноса и дозируй газ. Выпрями руль на выходе.',
+            'At 60–80 km/h, turn in and tap the handbrake. As the rear slides, countersteer and balance the throttle. Unwind the steering on exit.')}</p>
         <p>${t('V открывает видео с устройства. Потяни за кадр, чтобы сдвинуть его. Ещё раз V ставит видео на паузу.','V opens a video from your device. Drag the picture to move it. Press V again to pause the video.')}</p>
         <p>${t('Для заднего хода остановись, отпусти тормоз и нажми его снова.','For reverse, stop and release the brake, then hold it again.')}</p>
         <p>${t('Круиз удерживает текущую скорость. Повторное нажатие газа или тормоз отключит его.','Cruise holds your current speed. Press the accelerator again or brake to cancel.')}</p>
@@ -387,7 +391,7 @@ export class HUD {
         set('drift-metres',num(d.driftRun)+t(' м',' m'))
         set('drift-angle',Math.round(Math.abs(d.slip)*180/Math.PI)+'°')
       }
-      set('lesson',warmup>.1?'':d.waiting?t(touch?'Нажми на газ':'W   Газ      A D   Руль      S   Тормоз      T   Скрыть интерфейс',touch?'Press the accelerator':'W   Gas      A D   Steer      S   Brake      T   Hide HUD'):
+      set('lesson',warmup>.1?'':d.waiting?t(touch?'Нажми на газ':'W S   Газ и тормоз     A D   Руль     V   Видео     T   Скрыть интерфейс',touch?'Press the accelerator':'W S   Gas and brake     A D   Steer     V   Video     T   Hide HUD'):
         !touch&&d.atRail&&d.speed<4?t('X   Вернуть на дорогу','X   Recover'):
         lesson||(!touch&&d.odometer<22?t('Тяни мышью для обзора     Пробел   Ручник','Drag to look around     Space   Handbrake'):''))
       return

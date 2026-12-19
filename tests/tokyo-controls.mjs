@@ -9,8 +9,22 @@ async function launch({boot,screen,press,page}){
   await page.waitForFunction(()=>window.__touge.snapshot.showroom===0)
 }
 await playtest('controls-check',async context=>{
-  const {page,snap}=context
+  const {page,snap,press,screen}=context
   await launch(context)
+  assert.match(await page.locator('#lesson').textContent(),/V\s+(Видео|Video)/)
+  await press('pause')
+  await press('settings')
+  for(const manual of [false,true]){
+    await press('controls')
+    await screen('controls')
+    const help=await page.locator('.controls p').first().textContent()
+    assert.match(help,manual?/дозируй газ|balance the throttle/:/отпусти руль|Release steering/)
+    await press('back')
+    await press('assist')
+  }
+  await press('back')
+  await press('resume')
+  await screen('drive')
   const k=page.keyboard
   // All four DOM key presses originate in the browser driver. The rear
   // camera, steering, throttle and independent rear axle must coexist.
