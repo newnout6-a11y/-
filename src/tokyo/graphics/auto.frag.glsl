@@ -191,6 +191,21 @@ void main(){
     c=model.z>0.?vec3(.59,.014,.006):vec3(.68,.75,.82);
     c*=.13+.75*tex+1.06*brakes;
     if(blink>0.)c=vec3(1.83,.43,.027);
+  }else if(type>=20){
+    // The driver's fabric, enamel and visor carry their own swatches in
+    // the otherwise unused UV and blue channels. No additional texture.
+    vec3 dye=linearize(vec3(texCoord,tags.z));
+    c=dye*env*(.68+.16*n.y)+.003*env;
+    if(type==20)c+=vec3(.015,.019,.026)*(.18+edge);
+    else{
+      bool visor=type==22;
+      vec3 reflected=reflection(r,visor?.081:.214);
+      c+=reflected*(visor?vec3(.256,.208,.151):vec3(.052))*(1.+2.7*edge);
+      c+=uDirect*sun*pow(highlight,visor?510.:194.)*.84;
+    }
+    // The open two-seater sees the full sky. A roof cuts most of that
+    // hemisphere off even if direct sunlight reaches the windshield.
+    if(car!=5)c*=.45+.17*sun;
   }else{
     if(type==3)c=tags.w>.3?tex*.68:vec3(.042,.049,.058);
     if(type==16)c=tex*vec3(.031,.032,.033);

@@ -292,7 +292,7 @@ export abstract class Presentation {
     l.uLamps.value.set(q.headlights?1:.045,q.pose.brake,q.pose.signal,0)
     l.uTime.value=t;l.uRoadS.value=q.distance;l.uSpeed.value=q.speed
     l.uPixels.value=this.height
-    world.hero.pose(q.place,q.yaw,q.pose)
+    world.hero.pose(q.place,q.yaw,q.pose,q.follow,q.garage)
     this.lens(t,q)
     world.hero.root.visible=!!q.photo||q.showroom>.03||q.view!==2
     if(world.traffic.length){

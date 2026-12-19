@@ -1,7 +1,7 @@
-import { Mesh, Group, ShaderMaterial, DoubleSide, FrontSide, BoxGeometry, TorusGeometry, Vector2, Vector4, PlaneGeometry,
+import { Mesh, Group, ShaderMaterial, DoubleSide, FrontSide, Vector2, Vector4, PlaneGeometry,
   CanvasTexture, MeshBasicMaterial, SRGBColorSpace, BufferGeometry, BufferAttribute,
   Float32BufferAttribute, Points, NormalBlending, AdditiveBlending } from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { Driver } from './driver'
 import { cars, fleet, wheels, type CarId, type Livery, type Vehicle } from '../cars'
 import type { Frame } from '../course'
 import type { Pose } from '../vehicle'
@@ -176,37 +176,6 @@ function glassOnly(id:CarId,body:BufferGeometry){
   return panes.get(id)!
 }
 
-function buildCabin(){
-  const parts:BufferGeometry[]=[]
-  const box=(x:number,z:number,y:number,w:number,d:number,h:number,theta=0)=>{
-    parts.push(new BoxGeometry(w,h,d).rotateX(theta).translate(x,y,z))
-  }
-  box(0,.31,.627,1.32,1.85,.34)
-  for(const x of [-.352,.352]){
-    box(x,.18,.813,.435,.149,.51,.22)
-    box(x,.247,1.121,.249,.145,.161,.12)
-    for(const dx of [-.093,.093]){
-      box(x+dx,.233,1.055,.018,.018,.079)
-      box(x+dx*2.253,.137,.86,.057,.176,.351,.24)
-    }
-  }
-  box(0,-.625,.802,1.26,.357,.152)
-  box(0,-.293,1.18,.229,.038,.065)
-  box(0,-.293,1.24,.027,.03,.064)
-  parts.push(new TorusGeometry(.168,.019,6,48).rotateX(.36).translate(.349,.844,-.359))
-  box(.349,-.36,.843,.151,.074,.129)
-  box(.349,-.351,.857,.307,.029,.034)
-  const cabin=mergeGeometries(parts)
-  const n=cabin.attributes.position.count, a=new Float32Array(n*4)
-  for(let i=0;i<n;i++){
-    a[i*4]=16/31.875
-    a[i*4+2]=.59
-  }
-  cabin.setAttribute('color',new BufferAttribute(a,4))
-  return cabin
-}
-const cabin=buildCabin()
-
 export class Automobile {
   readonly root=new Group()
   readonly motion=new Vector4()
@@ -215,6 +184,8 @@ export class Automobile {
   private readonly lean=new Vector4()
   readonly material: ShaderMaterial
   readonly model: Mesh
+  private driver?:Driver
+  private suit?:ShaderMaterial
   private glass?:ShaderMaterial
   private accessory?:Mesh
   private lighting?:ReturnType<typeof flares>
@@ -241,11 +212,14 @@ export class Automobile {
       const window=new Mesh(glassOnly(key,asset.g),this.glass)
       window.renderOrder=3
       this.root.add(window)
-      if(key==='r34'||key==='supra'||key==='bmw'){
-        const interior=new Mesh(cabin,this.material)
-        if(key==='supra')interior.scale.set(.96,.934,.97)
-        this.root.add(interior)
-      }
+      // The GLBs already contain seats and steering wheels. The suspension
+      // acts on the entire skeleton at once, so disable per-mesh roll.
+      this.suit=new ShaderMaterial({
+        uniforms:{...this.material.uniforms,lean:{value:new Vector4()}},
+        vertexShader,fragmentShader:air+fragment,side:DoubleSide
+      })
+      this.driver=new Driver(key,this.suit)
+      this.root.add(this.driver.root)
       this.lighting=flares(key,light,this.motion)
       this.root.add(this.lighting)
       const [h,z,height]=plates[key]
@@ -279,7 +253,11 @@ export class Automobile {
       this.root.add(this.accessory)
     }
   }
-  pose(p:Frame,yaw:number,m:Pose){
+  pose(p:Frame,yaw:number,m:Pose,follow=yaw,garage=false){
+    if(this.driver){
+      this.driver.root.visible=!garage
+      if(!garage)this.driver.pose(m,Math.atan2(Math.sin(yaw-follow),Math.cos(yaw-follow)))
+    }
     this.root.position.set(p.x,p.y+.006,p.z)
     // Pitch is along the road. Project the same ground plane under the
     // tyres when the body is side-on or facing back down a gradient.
@@ -309,6 +287,7 @@ export class Automobile {
     this.request++
     this.material.dispose()
     this.glass?.dispose()
+    this.suit?.dispose()
     this.plate?.material.dispose()
     this.lighting?.geometry.dispose()
     this.lighting?.material.dispose()
