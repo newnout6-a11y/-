@@ -1,0 +1,20 @@
+.clip{position:absolute;z-index:4;background:#12120f;border-radius:.44rem;overflow:hidden;
+ box-shadow:0 1px 0 #fff2 inset,0 5px 20px #0a090738;touch-action:none}
+.clip video{display:block;width:100%;height:100%;object-fit:contain;cursor:grab;touch-action:none}
+.clip video:active{cursor:grabbing}
+.clip>div{position:absolute;inset:auto 0 0;display:flex;align-items:center;min-height:36px;
+ padding:13px 4px 2px;opacity:0;transition:opacity .21s;pointer-events:none;
+ background:linear-gradient(transparent,rgba(0,0,0,.9))}
+.clip.reveal>div,.clip:focus-within>div{opacity:1;pointer-events:auto}
+.clip button{height:34px;width:32px;font-size:13px;flex:none}
+.clip button:hover{color:var(--ice)}
+.clip button:focus-visible{outline-offset:-4px}
+.clip input{width:0;flex:1;min-width:0;accent-color:var(--fire);height:26px;cursor:pointer}
+.clip input:focus-visible{outline:2px solid var(--ice)}
+.clip-name{font-size:max(11px,.82rem);display:flex;align-items:center;justify-content:center;gap:.39rem}
+.clip-name kbd{font-size:inherit}
+@media(max-height:414px) and (orientation:landscape){
+ .dialog{gap:1.3dvh}
+ .dialog .secondary{min-height:9dvh}
+ .dialog .tour-book{gap:.16rem}
+}

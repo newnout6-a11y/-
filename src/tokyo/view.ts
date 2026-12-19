@@ -30,7 +30,7 @@ const tip:Record<Incident,[string,string]>={
   drift:['Дрифт','Drift'],gate:['Между конусами','Gate'],draft:['Воздушный мешок','Slipstream'],boost:['Нитро','Nitro'],
   launch:['Старт','Go'],finish:['Финиш','Finish'],lost:['Время вышло','Time up']
 }
-export type Stats={car:CarId;profile:Profile;lang:Language;screen:Screen;touch:boolean;trial:boolean;
+export type Stats={car:CarId;profile:Profile;lang:Language;screen:Screen;touch:boolean;trial:boolean;clip?:boolean;
   persisted:boolean;canWatch:boolean;adBusy:boolean;message:string;result?:Result;prize?:Prize;confirm?:boolean;guide:Guide}
 const bid=(action:string,title:string,cls='',start='',end='')=>
   `<button data-act="${action}" class="${cls}">${start}<span>${title}</span>${end}</button>`
@@ -205,6 +205,7 @@ export function markup(state:Stats) {
           [t('Круиз-контроль','Cruise control'),'F'],[t('Изменить скорость','Adjust cruise'),'− / +'],
           [t('Карта','Map'),'N'],[t('Сначала','Restart'),'R']])}
         <p>${t('Вход в занос — на 60–80 км/ч поверни и на миг зажми ручник. Отпусти его, лови машину рулём в обратную сторону и дозируй газ.','At 60–80 km/h turn in, briefly pull the handbrake, then release it. Countersteer and modulate the throttle.')}</p>
+        <p>${t('V открывает видео с устройства. Потяни за кадр, чтобы сдвинуть его. Ещё раз V ставит видео на паузу.','V opens a video from your device. Drag the picture to move it. Press V again to pause the video.')}</p>
         <p>${t('Для заднего хода остановись, отпусти тормоз и нажми его снова.','For reverse, stop and release the brake, then hold it again.')}</p>
         <p>${t('Круиз удерживает текущую скорость. Повторное нажатие газа или тормоз отключит его.','Cruise holds your current speed. Press the accelerator again or brake to cancel.')}</p>
         </div></div></section>`
@@ -231,6 +232,7 @@ export function markup(state:Stats) {
         ${p.tour&&!trial?bid('routes',t('Карта Хаконе','Hakone map'),'secondary',icon('map')):''}
         ${bid('recover',t('Вернуть на дорогу','Return to road'),'secondary',icon('retry'))}
         ${p.tour?'':bid('retry',t('Заново','Restart'),'secondary',icon('retry'))}
+        ${bid('clip',state.clip?t('Сменить видео','Change video'):t('Видео с устройства','Video from device'),'secondary clip-name',icon('ad'),state.touch?'':'<kbd>V</kbd>')}
         <div class="pair">${bid('settings',t('Настройки','Settings'),'secondary',icon('settings'))}${menu}</div>
       </div>${temp}</section>`
     }

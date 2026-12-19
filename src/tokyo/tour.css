@@ -82,6 +82,8 @@
 .touring:has(.pedals) #lesson,.touring:has(.pedals) #earned{left:0;width:100%;text-align:center;bottom:18dvh}
 .touring:has(.pedals) #arc,.touring:has(.pedals) #earned{left:0;width:100%;justify-content:center;bottom:23dvh}
 @media(max-aspect-ratio:1/1){
+ .touring:not(:has(.pedals)) #lesson{bottom:12dvh;right:3.45vw;white-space:normal}
+ .touring:not(:has(.pedals)) :is(#arc,#earned){bottom:18dvh}
  .touring:has(.pedals) .driver{flex-wrap:wrap;justify-content:center}
  .touring:has(.pedals) .pace{margin:0}
  .touring:has(.pedals) .driver{bottom:calc(7dvh + 16vw)}

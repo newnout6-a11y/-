@@ -1,4 +1,7 @@
 const strokes={
+ play:'<path d="M6 4v16l13-8Z" fill="currentColor"/>',
+ expand:'<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+ shrink:'<path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/>',
  settings:'<circle cx="12" cy="12" r="3.4"/><path d="m10 2-.6 2.5-2 .9L5 4.3 2.7 8l1.8 2v3.7l-1.8 2 2.3 4 2.7-1.1 1.8 1 .5 2.4h4l.6-2.5 2-.9 2.4 1.1 2.3-4-1.8-2V10l1.8-2L19 4.3l-2.6 1.1-1.8-.9L14 2Z"/>',
  sound:'<path d="M3 9h4l5-5v16l-5-5H3zM16 8c2 2 2 6 0 8M19 5c4 4 4 10 0 14"/>',
  mute:'<path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6M22 9l-6 6"/>',

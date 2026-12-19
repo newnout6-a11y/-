@@ -6,7 +6,7 @@ const bindings:Record<string,string>={
   KeyD:'right',ArrowRight:'right',Space:'slide',KeyJ:'slide',KeyB:'rear',
   ShiftLeft:'boost',ShiftRight:'boost'
 }
-const hot=new Set([...Object.keys(bindings),'KeyF','KeyT','KeyX','KeyQ','KeyE','KeyC','KeyL',
+const hot=new Set([...Object.keys(bindings),'KeyF','KeyT','KeyX','KeyQ','KeyE','KeyC','KeyL','KeyV',
   'KeyH','KeyR','KeyM','Enter','Escape','KeyP','KeyN','Equal','Minus','NumpadAdd','NumpadSubtract'])
 export function trigger(value:number){
   return clamp((value-.06)/.94,0,1)

@@ -8,6 +8,7 @@ import { initialize,Platform } from './platform'
 import { Input } from './input'
 import { LookAround } from './lens'
 import { Sound } from './sound'
+import { ClipPlayer } from './clip'
 import { allowOtherAudio,channels,type Channel } from './acoustics'
 import { HUD,markup,type Screen,type Stats } from './view'
 import { Stage,parked,type Shot,type Presentation } from './graphics/stage'
@@ -30,6 +31,7 @@ export class Game {
   private p=this.garage.data
   private audio=new Sound()
   private input:Input
+  private clip:ClipPlayer
   private platform:Platform
   private stage!:Presentation
   private action!:Action
@@ -54,6 +56,10 @@ export class Game {
   private clockStarted=false
   private requested=''
   constructor(){
+    this.clip=new ClipPlayer(()=>this.resume(),()=>{
+      this.pause()
+      this.message(this.state.lang==='ru'?'Не удалось открыть видео. Попробуй MP4 или WebM.':'Unable to play video. Try MP4 or WebM.')
+    })
     this.input=new Input(key=>this.key(key),(dx,dy,zoom)=>{
       if(this.state.screen==='garage'||this.state.screen==='menu')this.orbit+=dx
       if(this.state.screen==='drive'&&!this.switching){
@@ -145,6 +151,9 @@ export class Game {
     this.sound()
   }
   private show(screen:Screen){
+    if(screen==='menu'||screen==='garage'||screen==='error')this.clip.release()
+    this.clip.visible(screen==='drive'&&!document.hidden&&!this.platform.blocked&&!this.lost,this.state.lang)
+    this.state.clip=this.clip.loaded
     this.state.screen=screen
     this.state.touch=this.input.touch
     this.state.persisted=this.garage.persisted
@@ -332,6 +341,7 @@ export class Game {
       return
     }
     if(screen==='drive'){
+      if(key==='KeyV')this.handle(this.clip.loaded?'clip-pause':'clip')
       if(key==='KeyN')this.handle('routes')
       if(key==='KeyF')this.handle('cruise')
       if(key==='Equal'||key==='NumpadAdd')this.handle('faster')
@@ -342,7 +352,8 @@ export class Game {
       if(key==='KeyL')this.handle('lights')
       if(key==='KeyR')this.handle('retry')
       if(key==='KeyH')this.audio.ui('horn')
-    }else if(screen==='routes'&&!this.state.guide.events){
+    }else if(screen==='pause'&&key==='KeyV')this.handle('clip')
+    else if(screen==='routes'&&!this.state.guide.events){
       if(key==='ArrowRight'||key==='KeyD')this.handle('guide-next')
       if(key==='ArrowLeft'||key==='KeyA')this.handle('guide-prev')
       if(key==='Enter')this.handle('waypoint')
@@ -438,6 +449,12 @@ export class Game {
     }
     if(action==='pause')return this.pause()
     if(action==='resume')return this.resume()
+    if(action==='clip'&&(mode==='drive'||mode==='pause')){
+      this.pause()
+      this.clip.choose(p.tour)
+      return
+    }
+    if(action==='clip-pause'&&mode==='drive')return this.clip.toggle()
     if(action==='settings'){
       this.previous=mode
       this.show('options');return
