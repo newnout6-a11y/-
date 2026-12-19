@@ -1,3 +1,41 @@
+# TOUGE
+
+Double-click `Play Tokyo.cmd` on Windows to open the local game. Keep the server
+window open. The default address is [127.0.0.1:5317](http://127.0.0.1:5317/).
+Use the same browser and address to keep your garage and personal bests.
+
+Choose **Free drift** for the 9.3 km Hakone loop. Hold W, steer right with D
+at the first bend and tap Space as you turn in. With driving assist on, release
+D and stay on the gas to straighten out. If your keyboard drops the third
+key, use the right mouse button or J for the handbrake.
+
+| In the car | Controls |
+| --- | --- |
+| Accelerate, brake and steer | W, S, A and D or the arrow keys |
+| Look around and zoom | Drag with the left mouse button and use the wheel |
+| Change camera or look back | C or hold B |
+| Hide the HUD or open the map | T or N |
+| Play a local video | V to choose a file, then V to pause or resume |
+| Take a photo | Z in free drift, drag to frame, Enter to save a JPEG |
+| Return to the road or pause | X or Esc |
+
+**From source** use Node.js 22.13 or newer and Unity 6000.3.6f1 with Web
+Build Support. Set `UNITY_EDITOR` to the editor executable if installed in
+a custom location. The launcher reuses an existing build, so rebuild after
+source changes.
+
+```sh
+npm ci
+npm run check
+npm run build:tokyo
+npm run play
+```
+
+The release lives in `output/reboot/yandex`. Use `npm run dev` for the
+reference renderer. To test the built game in Chrome, run
+`node tests/tokyo-controls.mjs` and `node tests/tokyo-journey.mjs`.
+Both use temporary browser profiles.
+
 # KERBLINE
 
 A browser racing game set on the North Quay street circuit. Drive the Kestrel S or Mica R through the bridge, tunnel and hairpin, or race the shorter Pier 07 section.
@@ -18,15 +56,16 @@ Use Node.js 22.13 or later and npm. In the extracted KERBLINE-Source folder:
 
 ```sh
 npm ci
-npm run build
+npm run check
+npm run build:classic
 npm start
 ```
 
-The first command downloads the dependencies pinned in `package-lock.json`. The build runs TypeScript checks, bundles six web pages and writes the HTTP/WebSocket service to `dist/server/main.mjs`. Start that service for multiplayer. Vite's development server alone is not a multiplayer server.
+The first command downloads the dependencies pinned in `package-lock.json`. After the TypeScript check, the classic build bundles six web pages and writes the HTTP/WebSocket service to `dist/server/main.mjs`. Start that service for multiplayer. Vite's development server alone is not a multiplayer server.
 
-- `npm run play` starts the production service and opens a browser locally.
+- `npm run play:classic` starts the production service and opens a browser locally.
 - `npm run play:lan` explicitly hosts the production service on your local network.
-- `npm run dev` runs the Vite front end for development.
+- `npm run dev:classic` runs the Vite front end for development.
 
 The routes are `/`, `/garage/`, `/events/`, `/race/`, `/profile/` and `/online/`. The game supports a three-lap circuit, time trial, practice and a 780 m sprint on part of the same circuit. Online rooms support circuit and sprint for two to four players.
 
