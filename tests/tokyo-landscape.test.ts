@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {gunzipSync} from 'node:zlib'
 import {Course} from '../src/tokyo/course'
 import {standLevels} from '../src/tokyo/graphics/standLevels'
+import {decodeLandscape} from '../src/tokyo/graphics/landscape'
 import {lights,passLight,sunPosition} from '../src/tokyo/graphics/light'
 import type {Scenery} from '../src/tokyo/graphics/assets'
 import {angle,lap,lapLength,ribbon} from '../src/tokyo/hakone'
@@ -97,8 +98,28 @@ test('Each destination has a full-width centre and a tapered apron on the intend
   }
 })
 
+test('the export restores negative heights, IEEE positions, wrapping colours and index deltas in place',()=>{
+  // art/tokyo/landscape_codec.py, two height rows and one indexed triangle pair.
+  const sample=Buffer.from('54473033f9fffffff8ffffff020000000200000001000000000000000104080b000000000300000006000000'+
+    '0000000000000090083e3f40000000000000808080c0c0c00000000000001000e0414140'+
+    'fa0b0bfa0b0bfa0b0bfa0b0bfa0b0bfa0b0bfa0b0bfa0b0b040302010401000000000000','hex')
+  const raw=Uint8Array.from(sample).buffer
+  assert.equal(decodeLandscape(raw),raw)
+  assert.deepEqual([...new Int16Array(raw,28,4)],[-1,2,3,-4])
+  for(let i=0;i<3;i++){
+    assert.deepEqual([...new Float32Array(raw,44+i*20,3)],[i+.125,-4,9-i])
+    assert.deepEqual([...new Uint8Array(raw,56+i*20,8)],Array(8).fill((250+11*i)%256))
+  }
+  assert.deepEqual([...new Uint16Array(raw,104)],[2,0,1,0,2,1])
+  assert.throws(()=>decodeLandscape(raw),/encoding/)
+  assert.throws(()=>decodeLandscape(Uint8Array.from(sample.subarray(0,101)).buffer),/Truncated/)
+  sample[104]=10
+  assert.throws(()=>decodeLandscape(Uint8Array.from(sample).buffer),/index/)
+})
+
 test('Triangulated valley clears the road and viaduct and covers the tunnel',async()=>{
-  const bytes=await binary('caldera')
+  const packed=await binary('caldera')
+  const bytes=Buffer.from(decodeLandscape(Uint8Array.from(packed).buffer))
   assert.equal(bytes.toString('ascii',0,4),'TG02')
   const ox=bytes.readInt32LE(4),oz=bytes.readInt32LE(8),step=bytes.readUInt32LE(12),size=bytes.readUInt32LE(16)
   const n=bytes.readUInt32LE(20)+bytes.readUInt32LE(24)

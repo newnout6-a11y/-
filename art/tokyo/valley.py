@@ -6,6 +6,7 @@ cuttings, bridge ravines and a tunnel around the exported tyre path. Sun,
 sky exposure and land cover are baked per sample, without perspective.
 """
 import gzip
+import io
 import json
 import math
 from pathlib import Path
@@ -17,6 +18,7 @@ import numpy as np
 from scipy.spatial import cKDTree, Delaunay
 from scipy.interpolate import CubicSpline
 from PIL import Image
+from landscape_codec import encode
 
 ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'src/tokyo/media/world'
@@ -467,12 +469,12 @@ def generate():
     c,d=outside(y)
     target=OUT/'caldera.bin'
     status('Writing',len(b),len(d),sum(len(x) for x in b+d),'triangles')
-    with target.open('wb') as output:
-        with gzip.GzipFile(filename='',mode='wb',fileobj=output,compresslevel=6,mtime=0) as data:
-            data.write(struct.pack('<4siiIIII',b'TG02',OX,OZ,STEP,N,len(b),len(d)))
-            data.write(delta.tobytes())
-            for attributes,groups in [(a,b),(c,d)]:
-                for index in groups:pack(data,attributes,index)
+    data=io.BytesIO()
+    data.write(struct.pack('<4siiIIII',b'TG02',OX,OZ,STEP,N,len(b),len(d)))
+    data.write(delta.tobytes())
+    for attributes,groups in [(a,b),(c,d)]:
+        for index in groups:pack(data,attributes,index)
+    target.write_bytes(gzip.compress(encode(data.getvalue()),compresslevel=9,mtime=0))
     status('Done',target.stat().st_size)
 
 if __name__=='__main__':

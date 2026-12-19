@@ -153,7 +153,7 @@ function foliage(b:Batch,course:Course,ground:Hillside,s:number,side:number,rand
   }
   for(let i=0;i<(overlook?1:5);i++){
     const w=6.32+rand()*3.54
-    const id=rand()>.63?13:6
+    const id=rand()>.63?5:0
     const h=overlook?.29:meadow?.31:.61+rand()*.71
     brush(b,land(w,-.117),id,h,rand()*PI,0x95b16b,rand)
   }
@@ -258,7 +258,7 @@ function ridge(b:Batch,course:Course,start:number,ground:Hillside){
       for(let i=0;i<4;i++){
         const x=roadEdge(s,side)+shoulder(s,side)+.1+rand()*.71
         const p=point(course.at(s+rand()*2,x*side),-.058)
-        brush(b,p,8+Math.floor(rand()*4),.107+.269*rand(),rand()*PI,rand()<.5?0xd4c997:0xc7cd9e,rand)
+        brush(b,p,1+Math.floor(rand()*4),.107+.269*rand(),rand()*PI,rand()<.5?0xd4c997:0xc7cd9e,rand)
       }
     }
     posts(b,course,s)

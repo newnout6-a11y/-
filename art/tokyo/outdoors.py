@@ -42,21 +42,14 @@ def hdr(source,key,sun,bearing,power):
     else:save(packed,key,97)
 
 def plants():
-    dest=Image.new('RGBA',(4096,2048))
+    # The eight tree species have their own grove sheets. Only these
+    # six original understorey sprites are drawn by forest.brush.
+    dest=Image.new('RGBA',(1536,1024))
     meta=[]
-    for i in range(16):
+    for cell,i in enumerate([6,8,9,10,11,13]):
         im=Image.open(WORK/'plants'/(str(i)+'.png')).convert('RGBA')
-        if i<5:
-            x,y,w,h=i*512,0,512,1536
-        elif i<11:
-            x,y,w,h=(i-5)*512,1536,512,512
-        elif i<14:
-            x,y,w,h=2560,(i-11)*512,512,512
-        else:
-            x,y,w,h=3072,(i-14)*1024,1024,1024
+        x,y,w,h=(cell%3)*512,(cell//3)*512,512,512
         l,t,r,b=im.getbbox()
-        if i in (5,12): # one selection of small bushes from the planted row
-            l,r=(3,119) if i==5 else (204,340)
         crop=im.crop((l,t,r,b))
         box=(x+6,y+6,x+w-6,y+h-6)
         res=(w-12,h-12)
@@ -69,7 +62,7 @@ def plants():
         pix[:,:,:3]=col
         pix[:,:,3]=(255*(pix[:,:,3]/255.)**.82).astype('u1')
         dest.paste(Image.fromarray(pix),box)
-        meta.append([round(a,6) for a in [box[0]/4096,box[1]/2048,box[2]/4096,box[3]/2048,(r-l)/(b-t)]])
+        meta.append([round(a,6) for a in [box[0]/dest.width,box[1]/dest.height,box[2]/dest.width,box[3]/dest.height,(r-l)/(b-t)]])
     save(dest,'canopy',88)
     (OUT/'canopy.json').write_text(json.dumps(meta,indent=2)+'\n')
 

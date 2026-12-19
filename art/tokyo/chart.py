@@ -17,8 +17,11 @@ W = 1400
 
 with gzip.open(WORLD / 'caldera.bin') as src:
     tag, x, z, step, n, _, _ = struct.unpack('<IiiIIII', src.read(28))
-    assert tag == 0x32304754
-    h = np.frombuffer(src.read(n*n*2), dtype='<i2').reshape((n, n)).cumsum(axis=1)*.02
+    assert tag == 0x33304754
+    planes = np.frombuffer(src.read(n*n*2), dtype='u1').reshape(2, n, n)
+    code = planes[0].astype('i4') + 256*planes[1].astype('i4')
+    rows = ((code >> 1) ^ -(code & 1)).cumsum(axis=0, dtype='<i2')
+    h = rows.cumsum(axis=1)*.02
 
 u, v = np.meshgrid(np.arange(W, dtype='f') * EXTENT / W + LEFT,
                    np.arange(W, dtype='f') * EXTENT / W + TOP)

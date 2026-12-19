@@ -2,6 +2,7 @@ import {BufferAttribute,BufferGeometry,Group,Mesh,type ShaderMaterial} from 'thr
 import {Batch,type Materials} from './batch'
 import {binary,Nursery} from './grove'
 import {sampleHeight,type Elevation} from './elevation'
+import {decodeLandscape} from './landscape'
 import {PropLibrary} from './props'
 import irradiance from '../media/world/workshop.bin?url'
 import decorations from '../media/world/props.bin?url'
@@ -93,7 +94,7 @@ let ongoing:Promise<Caldera>|undefined
 export async function highlands(){
   if(!ongoing)ongoing=(async()=>{
     const [data,trees,props,lit]=await Promise.all([binary(source),Nursery.load(),binary(decorations),binary(irradiance)])
-    return new Caldera(data,trees,new PropLibrary(props),new Uint8Array(lit))
+    return new Caldera(decodeLandscape(data),trees,new PropLibrary(props),new Uint8Array(lit))
   })().catch(reason=>{ongoing=undefined;throw reason})
   return ongoing
 }

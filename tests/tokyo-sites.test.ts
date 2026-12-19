@@ -7,6 +7,7 @@ import {Course} from '../src/tokyo/course'
 import {roadEdge,sights} from '../src/tokyo/tour'
 import {firstPhoto,eyePoint} from '../src/tokyo/lens'
 import {Batch,type Materials} from '../src/tokyo/graphics/batch'
+import {decodeLandscape} from '../src/tokyo/graphics/landscape'
 import {lanterns,lanternRows} from '../src/tokyo/graphics/lanterns'
 import type {Seed,Specimen} from '../src/tokyo/graphics/grove'
 import {PropLibrary} from '../src/tokyo/graphics/props'
@@ -19,7 +20,7 @@ const read=(id:string)=>gunzipSync(readFileSync(new URL('../src/tokyo/media/worl
 const data=Uint8Array.from(read('props')).buffer
 const props=new PropLibrary(data)
 const baked=read('workshop')
-const dem=read('caldera')
+const dem=Buffer.from(decodeLandscape(Uint8Array.from(read('caldera')).buffer))
 const grid=new Int16Array(1665*1665)
 for(let j=0;j<grid.length;j++)grid[j]=dem.readInt16LE(28+2*j)+(j%1665?grid[j-1]:0)
 function height(x:number,z:number){
