@@ -17,7 +17,7 @@ function portable(file){
     .replaceAll('uniform highp sampler2DShadow','sampler2D')
     .replaceAll('uniform int ','float ').replaceAll('uniform ','')
     .replaceAll('texture2D(','tex2D(').replaceAll('textureGrad(','tex2Dgrad(')
-    .replaceAll('textureLod(uSky,polar(d),mip)','tex2Dlod(uSky,float4(polar(d),0,mip))')
+    .replace(/textureLod\(uSky,([^,]+),mip\)/g,'tex2Dlod(uSky,float4($1,0,mip))')
     .replaceAll('textureLod(uProbe,ray,rough*6.45)','texCUBElod(uProbe,float4(ray,rough*6.45))')
     .replaceAll('texture(u','sampleShadow(u')
     .replaceAll('vec3(dot(c,vec3(.21,.72,.07)))','(float3)dot(c,vec3(.21,.72,.07))')

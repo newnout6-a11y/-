@@ -1,7 +1,7 @@
 import {clamp,damp,type Course,type Frame} from './course'
 import {angle} from './hakone'
 import {along, closestSight} from './tour'
-import {Box3,Quaternion,Ray,Vector3} from 'three'
+import {Box3,Matrix4,Quaternion,Ray,Vector3} from 'three'
 
 /** Keep the orbit while parked. At speed ease back along the shorter arc
  * once the driver lets go. Only the lens changes, never the steering. */
@@ -46,6 +46,20 @@ export class LookAround {
 export function portraitBoom(aspect:number,manual:number,far:boolean){
   const extra=Math.max(0,3.11/aspect-3.32)
   return extra*(far?.59:1)+manual*Math.max(0,1.74/aspect-1.57)
+}
+
+const extent=new Vector3(),pose=new Matrix4()
+// The camera follows a chord across the start orbit. In portrait the wide
+// side of a coupe can cross the short edge halfway through the move.
+export function launchFov(ideal:number,aspect:number,view:Matrix4,car:Matrix4,bounds:Box3){
+  pose.multiplyMatrices(view,car)
+  let tangent=Math.tan(ideal*Math.PI/360)
+  const {min,max}=bounds
+  for(let i=0;i<8;i++){
+    extent.set(i&1?min.x:max.x,i&2?min.y:max.y,i&4?min.z:max.z).applyMatrix4(pose)
+    tangent=Math.max(tangent,Math.abs(extent.x)/(.913*aspect*Math.max(.01,-extent.z)))
+  }
+  return Math.max(ideal,Math.atan(tangent)*360/Math.PI)
 }
 
 /** Angles are relative to the road, so a parked car can be photographed in

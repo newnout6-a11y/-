@@ -1,6 +1,6 @@
 import { Vector2, Vector3, Vector4, Matrix4, Texture } from 'three'
 import type { Scenery } from './assets'
-import type { Route } from '../course'
+import {smooth,type Route} from '../course'
 
 export function rgb(c:number,level=1){
   return new Vector3((c>>16)&255,(c>>8)&255,c&255).multiplyScalar(level/255)
@@ -20,7 +20,7 @@ export function lights(id:Route, assets:Scenery) {
     uRelief:{value:assets.relief},uCanopy:{value:assets.canopy},uPanel:{value:assets.prefecture},uGrove:{value:assets.grove},
     uTopo:{value:assets.exposure},uWild:{value:assets.wild},uBuilding:{value:assets.buildings},uProps:{value:assets.props},
     uHaze:{value:pass?new Vector3(.256,.305,.382):city?new Vector3(.46,.512,.594):new Vector3(.58,.694,.796)},
-    uSun:{value:sunPosition(id)},
+    uSun:{value:sunPosition(id)},uDawn:{value:0},
     uDirect:{value:pass?new Vector3(1.88,1.18,.674):city?new Vector3(1.56,1.23,.97):new Vector3(1.74,1.62,1.42)},
     uAmbient:{value:pass?new Vector3(.412,.484,.616):city?new Vector3(.466,.548,.68):new Vector3(.51,.607,.735)},
     uHero:{value:new Vector4()}, uLamps:{value:new Vector4(1,0,0,0)},
@@ -36,15 +36,21 @@ export type Light=ReturnType<typeof lights>
 // Matched to the two terrain horizons baked in art/tokyo/valley.py.
 const morning=new Vector3().setFromSphericalCoords(1,77.4*Math.PI/180,161*Math.PI/180)
 const evening=sunPosition('pass')
-export function passLight(light:Light,dawn:boolean){
-  if(light.uPhase.value!==1||(light.uSun.value.z<0)===dawn)return false
-  light.uSun.value.copy(dawn?morning:evening)
-  if(dawn){
-    light.uDirect.value.set(3.44,2.157,1.118)
-    light.uAmbient.value.set(.324,.401,.542)
-  }else{
-    light.uDirect.value.set(1.88,1.18,.674)
-    light.uAmbient.value.set(.412,.484,.616)
-  }
-  return true
+const am=new Vector3(3.44,2.157,1.118),pm=new Vector3(1.88,1.18,.674)
+const amSky=new Vector3(.324,.401,.542),pmSky=new Vector3(.412,.484,.616)
+const skylight=new Vector3(.15,.093,.046)
+export function passLight(light:Light,dawn:boolean,showroom=0){
+  if(light.uPhase.value!==1)return false
+  // Let diffuse light take over while the camera faces across the valley.
+  // Change shadow maps only once, at the minimum of the directional light.
+  const blend=dawn?smooth((.91-showroom)/.55):0
+  if(light.uDawn.value===blend)return false
+  light.uDawn.value=blend
+  const sunrise=blend>=.5
+  const changed=(light.uSun.value.z<0)!==sunrise
+  if(changed)light.uSun.value.copy(sunrise?morning:evening)
+  const direct=smooth(Math.abs(blend*2-1))
+  light.uDirect.value.copy(sunrise?am:pm).multiplyScalar(direct)
+  light.uAmbient.value.lerpVectors(pmSky,amSky,blend).addScaledVector(skylight,1-direct)
+  return changed
 }

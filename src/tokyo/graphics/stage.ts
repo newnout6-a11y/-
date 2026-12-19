@@ -9,7 +9,7 @@ import { Automobile } from './automobile'
 import { still,type Pose } from '../vehicle'
 import { surfaceMaterials } from './materials'
 import { Sun } from './sun'
-import { blocksDriver,eyePoint,portraitBoom,type Photo } from '../lens'
+import { blocksDriver,eyePoint,portraitBoom,launchFov,type Photo } from '../lens'
 import { bayPose,service } from './locations/workshop'
 import { lights,passLight } from './light'
 import { Expressway } from './expressway'
@@ -251,7 +251,10 @@ export abstract class Presentation {
     if(menu>0.&&menu<1.){
       c.position.y+=1.14*Math.sin(menu*Math.PI)
     }
-    look.lerp(aim,menu)
+    // Keep the car under the lens until it swings past the broadside.
+    // Aiming along the road here would crop the rear quarter mid-orbit.
+    aim.y+=.24*Math.sin(menu*Math.PI)
+    look.lerp(aim,smooth(q.showroom/.5))
     const sideView=smooth((Math.abs(lateral)-.69)/.31)
     const menuWidth=(small?4.65:6.05)+sideView*1.56
     const menuFov=2*Math.atan(menuWidth*.5/(radius*Math.min(1.94,aspect)))*180/Math.PI
@@ -263,15 +266,21 @@ export abstract class Presentation {
     c.rotateZ((1-menu)*(-q.pose.roll*.16+q.impact*Math.sin(t*54)*.009))
     const x=small?0:.017
     const y=small?-.044:-.026
+    c.updateMatrixWorld()
+    if(menu>0&&aspect<1.22&&!hood&&!rear){
+      const {root,model}=this.world.hero
+      root.updateMatrix()
+      if(!model.geometry.boundingBox)model.geometry.computeBoundingBox()
+      c.fov=launchFov(c.fov,aspect,c.matrixWorldInverse,root.matrix,model.geometry.boundingBox!)
+    }
     c.setViewOffset(w,h,-w*x*menu,-h*y*menu,w,h)
     c.updateProjectionMatrix()
-    c.updateMatrixWorld()
   }
   protected compose(t:number,q:Shot){
     const {world}=this
     world.light.uQuality.value=this.quality
     const free=!!q.free
-    if(passLight(world.light,q.dawn!==false&&q.showroom<.51&&!q.garage))this.dirty=true
+    if(passLight(world.light,q.dawn!==false&&!q.garage,q.showroom))this.dirty=true
     world.sides.update(q.distance,q.showroom>.05,free)
     world.road.material.uniforms.uFinish.value=free?-200:world.course.spec.length
     const l=world.light

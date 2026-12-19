@@ -32,6 +32,31 @@ test('two sun directions match the baked horizons and only invalidate the pass o
   }
 })
 
+test('the launch blends sky exposure and swaps the horizons only under diffuse light',()=>{
+  const l=lights('pass',{} as Scenery)
+  for(const start of [true,false]){
+    let swaps=0,last=l.uDawn.value
+    for(let i=0;i<=64;i++){
+      const fraction=start?1-i/64:i/64
+      if(passLight(l,true,fraction)){
+        swaps++
+        assert.ok(l.uDirect.value.length()<.12)
+      }
+      assert.ok(Math.abs(last-l.uDawn.value)<.045)
+      assert.ok((l.uDawn.value-last)*(start?1:-1)>=0)
+      assert.ok(l.uAmbient.value.length()>.7)
+      last=l.uDawn.value
+    }
+    assert.equal(swaps,1)
+    assert.equal(last,start?1:0)
+  }
+  for(const x of [1,.58,.42,0]){
+    assert.equal(passLight(l,false,x),false)
+    assert.equal(l.uDawn.value,0)
+    assert.equal(l.uDirect.value.x,1.88)
+  }
+})
+
 test('both tree meshes stay resident throughout each fade, even in reverse or off the centre line',()=>{
   for(const direction of [-1,1])for(const radius of [8,19,34,56]){
     let active=0

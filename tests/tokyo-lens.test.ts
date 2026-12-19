@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Quaternion,Vector3} from 'three'
-import {adjustPhoto,blocksDriver,driftPhoto,eyePoint,firstPhoto,portraitBoom} from '../src/tokyo/lens'
+import {Box3,Matrix4,PerspectiveCamera,Quaternion,Vector3} from 'three'
+import {adjustPhoto,blocksDriver,driftPhoto,eyePoint,firstPhoto,launchFov,portraitBoom} from '../src/tokyo/lens'
 import {Course} from '../src/tokyo/course'
 import {sights} from '../src/tokyo/tour'
 import {stopPosition} from '../src/tokyo/navigation'
@@ -24,6 +24,25 @@ test('portrait launch leaves horizontal room for the whole rear quarter and land
   }
   assert.equal(portraitBoom(16/9,0,false),0)
   assert.equal(portraitBoom(16/9,1,true),0)
+})
+
+test('all eight corners of a long car remain in the frame on the portrait launch arc',()=>{
+  for(const ratio of [9/21,390/844,9/16,1,1.2]){
+    const camera=new PerspectiveCamera(55,ratio,.3,82000)
+    for(let i=0;i<66;i++){
+      const theta=.67+i*.037
+      camera.position.set(-5.6*Math.sin(theta),2.1,-5.6*Math.cos(theta))
+      camera.lookAt(.31,1,-.7)
+      camera.updateMatrixWorld()
+      camera.fov=launchFov(55,ratio,camera.matrixWorldInverse,new Matrix4(),bounds)
+      camera.updateProjectionMatrix()
+      assert.ok(camera.fov>=55&&camera.fov<126)
+      for(let j=0;j<8;j++){
+        const point=new Vector3(j&1?1:-1,j&2?2.31:0,j&4?2.4:-2.4)
+        assert.ok(Math.abs(point.project(camera).x)<.915)
+      }
+    }
+  }
 })
 
 test('a passing van cannot cover the player or swallow the camera',()=>{

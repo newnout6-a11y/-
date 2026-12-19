@@ -129,6 +129,7 @@ export class UnityStage extends Presentation {
     dst.set([lane,half,lanes,q.free?-200:finish],h+76)
     dst[h+80]=camera.projectionMatrix.elements[5]
     dst[h+81]=this.shutter?1:0
+    dst[h+82]=l.uDawn.value
     dst[h+84]=this.image(l.uWild.value)
     dst[h+85]=this.image(l.uBuilding.value)
     dst[h+86]=this.image(l.uProps.value)

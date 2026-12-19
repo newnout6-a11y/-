@@ -92,6 +92,7 @@ namespace Touge
             cmd.SetGlobalFloat("uPhase",frame[1]);
             cmd.SetGlobalFloat("uTime",frame[2]);
             cmd.SetGlobalFloat("uQuality",frame[3]);
+            cmd.SetGlobalFloat("uDawn",frame[82]);
             cmd.SetGlobalFloat("_Focal",frame[80]);
             cmd.SetGlobalFloat("uRoadS",frame[6]);
             cmd.SetGlobalVector("_Window",V(8));
