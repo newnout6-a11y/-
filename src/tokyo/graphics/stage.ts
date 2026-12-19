@@ -99,6 +99,7 @@ export abstract class Presentation {
   protected width=1
   protected quality=1
   protected dirty=true
+  private photographing=false
   world!:World
   abstract resize():void
   abstract setQuality(level:number):void
@@ -278,6 +279,8 @@ export abstract class Presentation {
   }
   protected compose(t:number,q:Shot){
     const {world}=this
+    if(q.photo&&!this.photographing)this.dirty=true
+    this.photographing=!!q.photo
     world.light.uQuality.value=this.quality
     const free=!!q.free
     if(passLight(world.light,q.dawn!==false&&!q.garage,q.showroom))this.dirty=true

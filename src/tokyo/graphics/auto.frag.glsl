@@ -1,5 +1,7 @@
 uniform sampler2D baseMap;
 uniform samplerCube uProbe;
+uniform samplerCube uPreviousProbe;
+uniform float uProbeHistory;
 uniform float uProbeWeight,satin,glassPass;
 uniform vec3 paint,alloy;
 uniform vec4 motion;
@@ -13,6 +15,10 @@ vec3 reflection(vec3 ray,float rough){
   vec3 base=mix(vec3(.068,.069,.07),skyCol,h);
   if(uProbeWeight>.01){
     vec3 local=readLight(textureLod(uProbe,ray,rough*6.45).rgb);
+    if(uProbeHistory>.001){
+      vec3 previous=readLight(textureLod(uPreviousProbe,ray,rough*6.45).rgb);
+      local=mix(local,previous,uProbeHistory);
+    }
     base=mix(base,local,uProbeWeight);
   }
   return base;

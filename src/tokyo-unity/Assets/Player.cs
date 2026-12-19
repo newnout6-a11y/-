@@ -26,7 +26,7 @@ namespace Touge
         const float LakeLevel=-81.85f;
         Vector3 shadowOrigin;
         Matrix4x4 terrainMatrix;
-        float probeTime=-10,previousQuality=-1;
+        float probeTime=-10,probeSwap=-10,previousQuality=-1;
         bool readyToPresent,hasImage,reported;
         Mesh quad;
         Camera lens;
@@ -180,7 +180,11 @@ namespace Touge
         void Environment(bool refresh){
             float t=frame[2];
             bool parked=frame[7]>.98f;
-            if(refresh||(nextFace==6&&(t<probeTime||t-probeTime>(parked?3.25f:frame[3]<.75f?.61f:.225f)))){
+            float period=parked?3.25f:frame[3]<.75f?.61f:.225f;
+            float fade=frame[3]<.75f?.18f:.122f;
+            // The old cube is only free to render into once its contribution
+            // has faded. On a slow frame wait for the blend before reusing it.
+            if(refresh||t<probeTime||(nextFace==6&&t-probeTime>period&&t-probeSwap>=fade)){
                 probeTime=t;
                 probeCentre=V(36);
                 probeCentre.y+=1.25f;
@@ -203,9 +207,13 @@ namespace Touge
                     var previous=probe;
                     probe=probeNext;
                     probeNext=previous;
+                    probeSwap=refresh?t-fade-1f:t;
                 }
             }
+            float history=nextFace==6?Mathf.Clamp01(1f-(t-probeSwap)/fade):0;
             cmd.SetGlobalTexture("uProbe",probe);
+            cmd.SetGlobalTexture("uPreviousProbe",history>0?probeNext:probe);
+            cmd.SetGlobalFloat("uProbeHistory",history);
             cmd.SetGlobalFloat("uProbeWeight",.94f);
         }
         // Reflect the view across Ashi. Project the saved texture with its own

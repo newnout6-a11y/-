@@ -25,6 +25,7 @@ export function lights(id:Route, assets:Scenery) {
     uAmbient:{value:pass?new Vector3(.412,.484,.616):city?new Vector3(.466,.548,.68):new Vector3(.51,.607,.735)},
     uHero:{value:new Vector4()}, uLamps:{value:new Vector4(1,0,0,0)},
     uPixels:{value:720},uProbe:{value:null as Texture|null},uProbeWeight:{value:0},uSpeed:{value:0},
+    uPreviousProbe:{value:null as Texture|null},uProbeHistory:{value:0},
     uSunMap:{value:null as Texture|null},uCarMap:{value:null as Texture|null},
     uMirror:{value:0},uLake:{value:null as Texture|null},uWaterMatrix:{value:new Matrix4()},
     uSunMatrix:{value:new Matrix4()},uCarMatrix:{value:new Matrix4()},
