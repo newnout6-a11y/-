@@ -6,14 +6,15 @@ Coordinates are specified in the final texture, drawn at 2x for coverage.
 """
 from pathlib import Path
 import math
+import os
 import random
 import cv2
 from PIL import Image
 import numpy as np
 
 ROOT=Path(__file__).resolve().parents[2]
-WORK=ROOT/'output/reboot/temp'
-NATURE=WORK/'nature'
+WORK=Path(os.environ.get('TOUGE_GROVE',ROOT/'output/reboot/temp'))
+NATURE=ROOT/'output/reboot/temp/nature'
 OUT=ROOT/'src/tokyo/media/world'
 rng=random.Random(74933)
 rnd=rng.uniform
@@ -74,9 +75,45 @@ def blade(pic,x,y,a,l,w,k,maple):
     if l>26:
         cv2.line(pic,(int(x),int(y)),tuple(np.rint(origin+u*.76).astype('i4')),tint((174,180,101),k),1)
 
+def evergreen(pic,variant):
+    # A single drooping lateral branch with alternating, uneven side shoots.
+    # Leave gaps between the sprays. Dense overlapping needles make distant
+    # limbs look like one flat blade as soon as the first mip is sampled.
+    bend=rnd(-.62,.62)
+    def advance(p,a,length,width,k):
+        q=(p[0]+length*cos(a),p[1]+length*sin(a))
+        cv2.line(pic,tuple(map(round,p)),tuple(map(round,q)),tint((98,76,52),k),max(2,round(width)))
+        return q
+    p=(1040.,1508.)
+    shoots=[]
+    for j in range(18):
+        t=j/18
+        a=-pi*.5+bend*(t-.34)+rnd(-.041,.041)
+        p=advance(p,a,66,22-18*t,.74+t*.36)
+        if j<1:continue
+        for side in (-1,1):
+            if rng.random()<(.11 if variant%2 else .19):continue
+            lift=rnd(.91,1.46)*(1.08-.45*t)
+            length=(657 if variant<2 else 559)*((1.-t)**.61)*rnd(.64,1.21)
+            shoots.append((p,a+side*lift,side,length,rnd(.87,1.27)*(.84+.23*t)))
+    rng.shuffle(shoots)
+    for origin,angle,side,length,k in shoots:
+        q=origin
+        steps=max(2,round(length/79))
+        curve=rnd(-.41,.04)*side
+        for j in range(steps):
+            a=angle+curve*j/steps+rnd(-.085,.085)
+            q=advance(q,a,length/steps,9-6*j/steps,k)
+            if j==0 and steps>3:continue
+            for turn in (-1,1):
+                if rng.random()<.22:continue
+                extent=rnd(105,194)*(.87+.23*j/steps)
+                needle(pic,*q,a+turn*rnd(.28,.99),extent*rnd(.57,.97),extent,k*rnd(.79,1.19))
+        needle(pic,*q,a,rnd(138,188),rnd(177,249),k*1.1)
+    needle(pic,*p,-pi*.5+bend*.63,196,264,1.23)
+
 def spray(i):
     pic=np.zeros((1560,2080,4),'u1')
-    evergreen=i<4
     maple=i<6
     curve=rnd(-.86,.86)
     def grow(p,a,length,width,level,b,seed):
@@ -94,24 +131,26 @@ def spray(i):
                 rot=a+side*rnd(.52,1.12)*(1.22-.42*s)
                 if level==0 and j<1:continue
                 if level==0:
-                    branch=(447 if evergreen else 502)*(1-(.81 if evergreen else .63)*s)*rnd(.82,1.16)
+                    # Some shoots terminate early. Keep windows to the sky
+                    # inside a maple silhouette, even after downsampling.
+                    if rng.random()<.076:continue
+                    branch=526*(1-.56*s)*rnd(.44,1.29)
                     forks.append((q,rot,branch,width*.41,1,scale,side))
                 elif level==1 and j>0:
-                    branch=(165 if evergreen else 165)*(1-.4*s)*rnd(.72,1.21)
+                    if rng.random()<.34:continue
+                    branch=187*(1-.4*s)*rnd(.62,1.32)
                     forks.append((q,rot,branch,width*.38,2,scale,side))
-                elif level==2 and not evergreen:
-                    if rng.random()<.37:continue
-                    extent=rnd(25,60) if maple else rnd(28,63)
+                elif level==2:
+                    if rng.random()<.49:continue
+                    extent=rnd(29,61) if maple else rnd(27,62)
                     blade(pic,*q,rot,extent,extent*rnd(.41,.89),scale*rnd(.79,1.27),maple)
-                elif level==2 and evergreen and j in (0,2,4) and rng.random()<.64:
-                    needle(pic,*q,rot,rnd(70,124),rnd(76,128),scale*rnd(.85,1.26))
             p=q
         rng.shuffle(forks)
         for fork in forks:grow(*fork)
-        if level==2 and evergreen:needle(pic,*p,a,rnd(106,128),rnd(112,158),b*1.16)
-    grow((1040,1504),-pi/2-curve*.15,795,19,0,1,1)
-    if i in (1,3,5,7):
-        grow((1040,1386),-pi/2+rnd(-.18,.18),610,11,0,1.015,1)
+    if i<4:evergreen(pic,i)
+    else:grow((1040,1504),-pi/2-curve*.15,795,19,0,1,1)
+    if i in (5,7):
+        grow((1040,1342),-pi/2+rnd(-.26,.26),411,9,1,1.015,1)
     y,x=np.where(pic[:,:,3]>40)
     w=min(1039,max(1040-x.min(),x.max()-1040)+19)
     pic=pic[max(y.min()-18,0):1522,1040-w:1040+w]

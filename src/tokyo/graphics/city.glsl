@@ -161,12 +161,21 @@ void main(){
   bool tree=t==60||t==61||t==83||t==85||t==87||t==88;
   if(tree){
     float d=max(.01,length(cameraPosition-w));
-    float filterScale=t==85?1.17:t==83?1.31:1.16;
+    float filterScale=t==85?1.31:t==83?1.47:1.16;
     vec2 dx=dFdx(vSt)*filterScale,dy=dFdy(vSt)*filterScale;
+    // At grazing angles a footprint can span several neighbouring cells.
+    // Once smaller than a pixel a twig must not pick up the solid bark.
+    float footprint=max(dot(dx,dx),dot(dy,dy));
+    if(t==83){
+      float limit=min(1.,.079*inversesqrt(max(.0000001,footprint)));
+      dx*=limit;
+      dy*=limit;
+    }
     vec4 plant=t>=87?textureGrad(uWild,vSt,dx,dy):t>82?textureGrad(uGrove,vSt,dx,dy):textureGrad(uCanopy,vSt,dx,dy);
-    float cut=t==85?.367:t==83?.414:t==88?.297:.354;
-    float width=max(.42+.24*smoothstep(8.,61.,d),fwidth(plant.a)*1.22);
+    float cut=t==85?.377:t==83?.388:t==88?.297:.354;
+    float width=max(.51+.218*smoothstep(8.,61.,d),fwidth(plant.a)*1.26);
     float coverage=sat((plant.a-cut)/width+.5)*density;
+    if(t==83)coverage*=1.-.89*smoothstep(.011,.156,footprint);
     if(t==85){
       float border=min(1.-abs(vNorm.x),min(1.-vNorm.z,vNorm.z)*2.);
       coverage*=smoothstep(.0,.043+.263*smoothstep(314.,1520.,d),border);

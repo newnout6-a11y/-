@@ -24,7 +24,12 @@ vec3 antialias(vec2 uv){
   float lo=min(x,min(min(l,r),min(u,v)));
   float hi=max(x,max(max(l,r),max(u,v)));
   float range=hi-lo;
-  if(range<max(.023,hi*.149))return clamp(c+(c-(a+b+d+e)*.25)*.193,0.,1.);
+  vec3 local=(a+b+d+e)*.25;
+  float sub=abs((l+r+u+v)*.25-x)/max(.0001,range);
+  // A lone lit needle or a glint between branches has no reliable edge
+  // tangent. Avoid sharpening it and reconstruct from the four neighbours.
+  float peak=smoothstep(.32,.91,sub);
+  if(range<max(.021,hi*.133))return clamp(c+(c-local)*(.147-.49*peak),0.,1.);
   vec2 axis=vec2(u-v,r-l);
   axis*=pixel/max(.0001,max(abs(axis.x),abs(axis.y)));
   vec3 nearColor=(texture2D(picture,uv+axis*.525).rgb+texture2D(picture,uv-axis*.525).rgb)*.5;
@@ -32,10 +37,9 @@ vec3 antialias(vec2 uv){
   vec3 blend=nearColor*.56+distant*.44;
   float target=luminance(blend);
   if(target>hi||target<lo)blend=nearColor;
-  float sub=abs((l+r+u+v)*.25-x)/range;
-  vec3 local=(a+b+d+e)*.25;
   vec3 filtered=mix(c,blend,.617);
-  return mix(filtered,local,.19*smoothstep(.29,.93,sub));
+  float edge=max(abs(u-v),abs(r-l))/range;
+  return mix(filtered,local,.117+peak*(.54-.22*edge));
 }
 void main(){
   vec2 p=st-.5;

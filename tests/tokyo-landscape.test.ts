@@ -6,6 +6,7 @@ import {Course} from '../src/tokyo/course'
 import {standLevels} from '../src/tokyo/graphics/standLevels'
 import {decodeLandscape} from '../src/tokyo/graphics/landscape'
 import {lights,passLight,sunPosition} from '../src/tokyo/graphics/light'
+import sheets from '../src/tokyo/media/world/grove.json'
 import type {Scenery} from '../src/tokyo/graphics/assets'
 import {angle,lap,lapLength,ribbon} from '../src/tokyo/hakone'
 import {along,baseEdge,closestSight,inTunnel,parking,roadEdge,rollingBridge,sights,tunnel} from '../src/tokyo/tour'
@@ -197,4 +198,45 @@ test('Forest and roadside assets contain indexed geometry and valid species for 
     }
     assert.equal(at,library.length)
   }
+})
+
+test('tree trunks stay registered through the detail fade and every crown fits its baked tile',async()=>{
+  const data=await binary('grove')
+  const count=data.readUInt32LE(4)
+  assert.equal(count,2*sheets.length)
+  let cursor=8
+  for(let i=0;i<sheets.length;i++){
+    const [u,v,U,V,height,aspect]=sheets[i]
+    assert.ok(u>=2/3&&u<U&&U<=1&&v>=0&&v<V&&V<=1)
+    for(const [x,y,X,Y] of sheets.slice(0,i))assert.ok(X<u||x>U||Y<v||y>V)
+    const trunk:number[][]=[]
+    for(const detail of [0,1]){
+      const vertices=data.readUInt32LE(cursor),indices=data.readUInt32LE(cursor+4)
+      cursor+=8
+      const value=(vertex:number,field:number)=>data.readFloatLE(cursor+40*vertex+4*field)
+      // The first point of every trunk ring is independent of the
+      // number of radial segments. It should coincide exactly at both LODs.
+      const stride=detail?7:11
+      for(let ring=0;ring<(i<3?8:10);ring++){
+        const j=ring*stride
+        assert.equal(value(j,9),84)
+        const xyz=[0,1,2].map(k=>value(j,k))
+        if(!detail)trunk.push(xyz)
+        else assert.deepEqual(xyz,trunk[ring])
+      }
+      let top=0,left=0
+      for(let j=0;j<vertices;j++){
+        top=Math.max(top,value(j,1))
+        left=Math.max(left,Math.abs(value(j,0)))
+        const type=value(j,9),x=value(j,6)
+        assert.ok(type===83?x<.5:type===84&&x>=.5&&x<2/3)
+      }
+      if(!detail){
+        close(top,1)
+        assert.ok(left*2<=height*aspect)
+      }else assert.ok(Math.abs(top-1)<.04)
+      cursor+=40*vertices+indices*2
+    }
+  }
+  assert.equal(cursor,data.length)
 })
