@@ -5,8 +5,10 @@ async function startup({page,screen,url,snap}){
   const {width,height}=page.viewportSize()
   const portrait=height>=width
   const covers=[]
+  const physics=[]
   page.on('request',request=>{
     if(/\/hakone-(tall-)?[\w-]+\.webp$/.test(request.url()))covers.push(request.url())
+    if(/\/rapier-[\w-]+\.wasm$/.test(request.url()))physics.push(request.url())
   })
   await page.addInitScript(()=>{
     localStorage.setItem('tokyo.lang','en')
@@ -40,6 +42,8 @@ async function startup({page,screen,url,snap}){
     await snap(portrait?'preparing':'landscape')
   }finally{release()}
   await screen('menu')
+  const module=await page.locator('link[rel="preload"][href*="/rapier-"]').evaluate(el=>el.href)
+  assert.deepEqual(physics,[module],'wasm-bindgen reuses the early fetch')
   await page.waitForSelector('#arrival',{state:'detached'})
   const steps=await page.evaluate(()=>window.stages)
   const total=steps[0][1]

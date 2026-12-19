@@ -4,6 +4,7 @@ import { resolve,relative,isAbsolute } from 'node:path'
 import sources from '../../art/tokyo/sources.json' with {type:'json'}
 import recordings from '../../src/tokyo/media/sound/recordings.json' with {type:'json'}
 import {mark} from '../../src/tokyo/icons.ts'
+import {physics} from './physics.ts'
 
 const models=Object.entries(sources).filter(([n])=>n!=='skyline').map(([,s])=>
   [s.title+' by '+s.author,s.source].join('\n')).join('\n\n')
@@ -47,7 +48,7 @@ export default defineConfig(({command,mode})=>{
   build:{outDir,emptyOutDir:true,assetsInlineLimit:0,
     rollupOptions:{output:{assetFileNames:asset=>asset.names[0]?.endsWith('.bin')?'assets/[name]-[hash].data':'assets/[name]-[hash][extname]'}},
     chunkSizeWarningLimit:1100,target:'es2022'},
-  plugins:[{name:'tokyo-notices',
+  plugins:[physics,{name:'tokyo-notices',
   transformIndexHtml:{order:'pre',handler(html){return html.replace('<!--touge-mark-->',mark)}},
   generateBundle(){
     this.emitFile({type:'asset',fileName:'credits.txt',source:attribution})
