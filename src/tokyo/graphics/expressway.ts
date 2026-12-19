@@ -1,12 +1,13 @@
 import { lap } from '../hakone'
 import { Course } from '../course'
 import { Batch } from './batch'
-import type { Materials } from './batch'
+import type { Materials,PackedBatch } from './batch'
 import { Group, BufferGeometry, Mesh, Points } from 'three'
 import { gantry,motorway,panorama } from './metropolis'
 import type {Caldera} from './terrain'
 import {RoadTrees} from './grove'
-import { ridge } from './forest'
+import { makeSection } from './forest'
+import {Approach,neighbours,passWindow} from './approach'
 import type {Guardrails} from '../physics/guardrails'
 import {guardTile} from './guardrails'
 
@@ -24,21 +25,26 @@ export class Expressway {
   private revision=0
   private landmark:Group
   private trees?:RoadTrees
+  private approach?:Approach
   private last=-10000
   constructor(private course:Course,private mat:Materials,private land?:Caldera){
     const b=new Batch()
-    if(land)this.trees=new RoadTrees(this.group,this.mat,land.trees)
+    if(land){
+      this.approach=new Approach(land)
+      this.trees=new RoadTrees(this.group,this.mat,land.trees,this.approach)
+    }
     if(course.id==='night')panorama(b,course)
     gantry(b,course,course.spec.length,true)
     this.landmark=b.make(mat)
     this.group.add(this.landmark)
     this.update(0,true)
   }
-  private installRails(i:number){
+  private installRails(i:number,intact?:PackedBatch){
     const old=this.rails.get(i)
     if(old)dispose(old)
-    const g=guardTile(this.course,i*100,this.damage).make(this.mat)
-    g.name=this.damage?.version(i*100)?'damaged guardrail':'guardrail'
+    const damaged=this.damage?.version(i*100)
+    const g=intact&&!damaged?Batch.mount(intact,this.mat):guardTile(this.course,i*100,this.damage).make(this.mat)
+    g.name=damaged?'damaged guardrail':'guardrail'
     this.rails.set(i,g)
     this.sections.get(i)!.add(g)
   }
@@ -64,10 +70,14 @@ export class Expressway {
     if(this.last===key){this.trees?.refresh(s);return}
     this.last=key
     this.landmark.visible=!free&&(s<440||s>this.course.spec.length-450)
-    const first=loop?tile-4:Math.max(-3,tile-(showroom?3:2))
-    const last=tile+4
-    const wanted=new Set<number>()
-    for(let i=first;i<=last;i++)wanted.add(loop?lap(i*100)/100:i)
+    const wanted=new Set<number>(loop?passWindow(tile):undefined)
+    if(!loop){
+      const first=Math.max(-3,tile-(showroom?3:2))
+      for(let i=first;i<=tile+4;i++)wanted.add(i)
+    }
+    // Retain the outgoing span until the next boundary. A brief reverse or
+    // rebound across the seam must not rebuild and re-upload either side.
+    if(loop)for(const start of neighbours(tile))if(this.sections.has(start/100))wanted.add(start/100)
     for(const [index,g] of this.sections){
       if(!wanted.has(index)){
         dispose(g);this.sections.delete(index);this.rails.delete(index)
@@ -76,18 +86,28 @@ export class Expressway {
     }
     for(const i of wanted){
       if(this.sections.has(i)) continue
-      const b=new Batch(),start=i*100
+      const start=i*100
       const {course}=this
-      if(course.id==='pass')ridge(b,course,start,this.land!,this.trees!)
-      else motorway(b,course,start)
-      const g=b.make(this.mat)
+      let g:Group,rail:PackedBatch|undefined
+      if(course.id==='pass'){
+        const section=this.approach!.take(start)??makeSection(course,start,this.land!)
+        g=Batch.mount(section.ground,this.mat)
+        rail=section.rail
+        for(let j=0;j<4;j++)this.trees!.set(start+j*25,section.seeds[j],section.objects[j])
+      }else{
+        const b=new Batch()
+        motorway(b,course,start)
+        g=b.make(this.mat)
+      }
       this.group.add(g)
       this.sections.set(i,g)
-      this.installRails(i)
+      this.installRails(i,rail)
     }
+    this.approach?.anticipate(tile,this.sections)
     this.trees?.refresh(s)
   }
   dispose(){
+    this.approach?.dispose()
     this.trees?.clear()
     this.sections.forEach(dispose)
     this.sections.clear()

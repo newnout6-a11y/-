@@ -1,17 +1,19 @@
 import {attractions} from './locations'
+import {guardTile} from './guardrails'
 import {lanterns} from './lanterns'
 import {roadside,verge} from './infrastructure'
 import type {Caldera} from './terrain'
-import type {RoadTrees,Seed,Specimen} from './grove'
+import type {Seed,Specimen} from './stand'
 import {baseEdge,roadEdge,parking,closestSight,along} from '../tour'
 import {lap} from '../hakone'
 import {shoulder} from '../physics/guardrails'
-import { Batch,point,type Point } from './batch'
+import { Batch,point,type Point,type PackedBatch } from './batch'
 import { Course, random, clamp, smooth } from '../course'
 import sheets from '../media/world/canopy.json'
 
+export type Hillside=Pick<Caldera,'height'|'workshop'|'props'>
 const {sin,cos,PI}=Math
-function drop(course:Course,land:Caldera,s:number,side:number,x:number) {
+function drop(course:Course,land:Hillside,s:number,side:number,x:number) {
   const u=Math.max(0,x-roadEdge(s,side)),pt=course.at(s,side*x)
   const h=land.height(pt.x,pt.z)-pt.y
   return -.043+smooth((u-.34)/3.53)*(h+.043)+.176*smooth((u-2.2)/2.39)-.64*smooth((u-7)/5.5)
@@ -34,7 +36,7 @@ function brush(b:Batch,p:Point,id:number,h:number,a:number,tint:number,rnd:()=>n
       tint,61,1,1,lum,[u,V,U,V,U,v,u,v])
   }
 }
-function foliage(b:Batch,course:Course,ground:Caldera,s:number,side:number,rand:()=>number,seeds:Seed[],objects:Specimen[]){
+function foliage(b:Batch,course:Course,ground:Hillside,s:number,side:number,rand:()=>number,seeds:Seed[],objects:Specimen[]){
   const edge=roadEdge(s,side)
   const land=(width:number,lift=0)=>{
     const w=width+edge-baseEdge+shoulder(s,side)
@@ -156,7 +158,7 @@ function foliage(b:Batch,course:Course,ground:Caldera,s:number,side:number,rand:
     brush(b,land(w,-.117),id,h,rand()*PI,0x95b16b,rand)
   }
 }
-function terrain(b:Batch,course:Course,ground:Caldera,s:number,side:number){
+function terrain(b:Batch,course:Course,ground:Hillside,s:number,side:number){
   const bands=[baseEdge-.045,5.53,6.19,7.32,8.51,9.91,11.7,13.21,15.27,18.14]
   const layer=(u:number,z:number)=>point(course.at(u,(z+parking(u,side))*side),drop(course,ground,u,side,z+parking(u,side)))
   const meadow=smooth((s-6050)/89)*smooth((8070-s)/140)
@@ -236,7 +238,7 @@ function utilities(b:Batch,course:Course,s:number){
     for(let i=0;i<8;i++)b.bar(wire(i/8),wire((i+1)/8),.022,0x383531)
   }
 }
-export function ridge(b:Batch,course:Course,start:number,ground:Caldera,grove:RoadTrees){
+function ridge(b:Batch,course:Course,start:number,ground:Hillside){
   const seeds:Seed[][]=[[],[],[],[]]
   const objects:Specimen[][]=[[],[],[],[]]
   const rand=random(71312+start*137)
@@ -268,5 +270,12 @@ export function ridge(b:Batch,course:Course,start:number,ground:Caldera,grove:Ro
     }
   }
   attractions(b,course,start,ground,seeds,objects)
-  for(let i=0;i<4;i++)grove.set(start+i*25,seeds[i],objects[i])
+  return {seeds,objects}
+}
+
+export type Section={ground:PackedBatch;rail:PackedBatch;seeds:Seed[][];objects:Specimen[][]}
+export function makeSection(course:Course,start:number,land:Hillside):Section{
+  const b=new Batch()
+  const plants=ridge(b,course,start,land)
+  return {ground:b.pack(),rail:guardTile(course,start).pack(),...plants}
 }

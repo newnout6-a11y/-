@@ -1,8 +1,10 @@
-import {BufferAttribute, BufferGeometry, Group, Mesh} from 'three'
+import {BufferGeometry, Group, Mesh} from 'three'
 import {lap,ribbon} from '../hakone'
 import {standLevels} from './standLevels'
-import type {Materials, Point} from './batch'
-import sheets from '../media/world/grove.json'
+import type {Approach} from './approach'
+import {geometry,type Materials,type Shape} from './batch'
+import {Stand,makeStand,type Model,type Seed,type Specimen} from './stand'
+export type {Seed,Specimen} from './stand'
 import templates from '../media/world/grove.bin?url'
 import scans from '../media/world/wild.bin?url'
 import stands from '../media/world/woodland.bin?url'
@@ -16,105 +18,8 @@ export async function binary(source:string){
   return new Response(raw).arrayBuffer()
 }
 
-type Model={vertices:Float32Array;indices:Uint16Array}
-export type Specimen={p:Point;scale:Point;angle:number;id:number;shade:number}
-export type Seed={p:Point;h:number;angle:number;species:number;color:number;light:number;sun:number}
 const palette=[0xebe2c2,0xd4d9bd,0xdce9d6,0xfdedb2,0xd8cba2,0xf3e1a1,
   0xffab57,0xfda74a,0xf48045,0xffde65]
-
-// Use exactly-sized buffers, avoiding transient arrays of hundreds of
-// thousands of JS numbers at each change of forest segment.
-class Stand {
-  readonly geometry=new BufferGeometry()
-  readonly pos:Float32Array
-  readonly n:Float32Array
-  readonly uv:Float32Array
-  readonly shade:Float32Array
-  readonly indices:Uint32Array|Uint16Array
-  offset=0
-  index=0
-  constructor(vertices:number,indices:number,private tier=0){
-    this.pos=new Float32Array(vertices*3)
-    this.n=new Float32Array(vertices*3)
-    this.uv=new Float32Array(vertices*2)
-    this.shade=new Float32Array(vertices*4)
-    this.indices=vertices>65535?new Uint32Array(indices):new Uint16Array(indices)
-    this.geometry.setAttribute('position',new BufferAttribute(this.pos,3))
-    this.geometry.setAttribute('normal',new BufferAttribute(this.n,3))
-    this.geometry.setAttribute('uv',new BufferAttribute(this.uv,2))
-    this.geometry.setAttribute('tint',new BufferAttribute(this.shade,4))
-    this.geometry.setIndex(new BufferAttribute(this.indices,1))
-  }
-  scan({vertices:v,indices:idx}:Model,{p,scale,angle,id,shade}:Specimen){
-    const c=Math.cos(angle),s=Math.sin(angle)
-    const [w,h,d]=scale
-    const base=this.offset
-    for(let i=0;i<v.length;i+=9){
-      const k=this.offset++
-      this.pos[3*k]=p[0]+v[i]*c*w-v[i+2]*s*d
-      this.pos[3*k+1]=p[1]+v[i+1]*h
-      this.pos[3*k+2]=p[2]+v[i]*s*w+v[i+2]*c*d
-      this.n[3*k]=v[i+3]*c/w-v[i+5]*s/d
-      this.n[3*k+1]=v[i+4]/h
-      this.n[3*k+2]=v[i+3]*s/w+v[i+5]*c/d
-      this.uv[2*k]=v[i+6]
-      this.uv[2*k+1]=v[i+7]
-      const light=shade*v[i+8]
-      this.shade[4*k]=light*.984
-      this.shade[4*k+1]=light
-      this.shade[4*k+2]=light*.941
-      this.shade[4*k+3]=(id<7?86:87)+this.tier
-    }
-    for(let i=0;i<idx.length;i++)this.indices[this.index++]=base+idx[i]
-  }
-  // Far views carry a signed horizontal displacement for cylindrical
-  // alignment in the vertex shader. Roots remain fixed in world space.
-  far(x:number,y:number,z:number,h:number,species:number,color:number,light:number,sun:number,shape:number){
-    const [u,v,U,V,scale,aspect]=sheets[species]
-    const span=h*scale
-    const width=.5*span*aspect*(.773+shape*.468)
-    const min=y+(h-span)*.5-.21
-    const j=this.offset
-    const r=(color>>16)*light/255,g=(color>>8&255)*light/255,b=(color&255)*light/255
-    for(let i=0;i<4;i++){
-      const k=j+i
-      const right=(i===1||i===2)
-      const upper=i>=2
-      this.pos[3*k]=x;this.pos[3*k+1]=min+(upper?span:0);this.pos[3*k+2]=z
-      this.n[3*k]=right?width:-width;this.n[3*k+1]=sun;this.n[3*k+2]=upper?1:0
-      this.uv[2*k]=(right!==(shape>.5))?U:u
-      this.uv[2*k+1]=upper?v:V
-      this.shade[4*k]=r;this.shade[4*k+1]=g;this.shade[4*k+2]=b;this.shade[4*k+3]=85+this.tier
-    }
-    const l=this.index
-    this.indices[l]=j;this.indices[l+1]=j+1;this.indices[l+2]=j+2
-    this.indices[l+3]=j;this.indices[l+4]=j+2;this.indices[l+5]=j+3
-    this.index+=6;this.offset+=4
-  }
-  near({vertices:v,indices:idx}:Model,{p,h,angle,color,light,sun}:Seed){
-    const c=Math.cos(angle),s=Math.sin(angle)
-    const r=(color>>16)/255,g=(color>>8&255)/255,b=(color&255)/255
-    const width=h*(1.+.147*Math.sin(angle*7.319))
-    const base=this.offset
-    for(let i=0;i<v.length;i+=10){
-      const k=this.offset++
-      this.pos[3*k]=p[0]+(v[i]*c-v[i+2]*s)*width
-      this.pos[3*k+1]=p[1]+v[i+1]*h
-      this.pos[3*k+2]=p[2]+(v[i]*s+v[i+2]*c)*width
-      this.n[3*k]=v[i+3]*c-v[i+5]*s
-      this.n[3*k+1]=v[i+4]
-      this.n[3*k+2]=v[i+3]*s+v[i+5]*c
-      this.uv[2*k]=v[i+6]
-      this.uv[2*k+1]=v[i+7]
-      const f=light*(.78+.22*sun)*v[i+8],bark=v[i+9]===84
-      this.shade[4*k]=f*(bark?.93:r)
-      this.shade[4*k+1]=f*(bark?.87:g)
-      this.shade[4*k+2]=f*(bark?.82:b)
-      this.shade[4*k+3]=v[i+9]+this.tier
-    }
-    for(let i=0;i<idx.length;i++)this.indices[this.index++]=base+idx[i]
-  }
-}
 
 export class Nursery {
   readonly hills:BufferGeometry[]=[]
@@ -161,64 +66,86 @@ export class Nursery {
         stand.far(x,y,z,forest.getUint8(j+6)*.1,forest.getUint8(j+7),palette[forest.getUint8(j+8)],
           forest.getUint8(j+9)*.005,forest.getUint8(j+10)/255,forest.getUint8(j+11)/255)
       }
-      this.hills.push(stand.geometry)
+      this.hills.push(geometry(stand))
       first=end
     }
   }
-  batch(seeds:Seed[],objects:Specimen[],detail:number){
-    const model=(tree:Seed)=>this.models[2*tree.species+detail]
-    const vertices=seeds.reduce((a,p)=>a+(detail===2?4:model(p).vertices.length/10),0)
-    const indices=seeds.reduce((a,p)=>a+(detail===2?6:model(p).indices.length),0)
-    const scans=objects.filter(p=>detail<2||p.id<=6)
-    const scan=(p:Specimen)=>this.specimens[2*p.id+Math.min(detail,1)]
-    const stand=new Stand(vertices+scans.reduce((a,p)=>a+scan(p).vertices.length/9,0),
-      indices+scans.reduce((a,p)=>a+scan(p).indices.length,0),(detail+1)*.125)
-    for(const p of scans)stand.scan(scan(p),p)
-    for(const tree of seeds){
-      if(detail===2)stand.far(...tree.p,tree.h,tree.species,tree.color,tree.light,tree.sun,tree.angle/(Math.PI*2))
-      else stand.near(model(tree),tree)
-    }
-    return stand.geometry
-  }
 }
 
-type Patch={seeds:Seed[];objects:Specimen[];meshes:(Mesh|undefined)[];active:number;radius:number}
+type Patch={
+  seeds:Seed[];objects:Specimen[];meshes:Mesh[][];active:number;radius:number;staged:number
+  pending:({value?:Shape[]}|undefined)[];reserve:number
+}
 export class RoadTrees {
   private sections=new Map<number,Patch>()
-  constructor(private root:Group,private mat:Materials,private trees:Nursery){}
+  constructor(private root:Group,private mat:Materials,private trees:Nursery,private approach:Approach){}
   set(s:number,seeds:Seed[],objects:Specimen[]){
     if(!seeds.length&&!objects.length)return
     const centre=ribbon[lap(s+12)]
     let radius=0
     for(const {p} of [...seeds,...objects])radius=Math.max(radius,Math.hypot(p[0]-centre.x,p[2]-centre.z))
-    this.sections.set(s,{seeds,objects,meshes:[],active:0,radius:radius+7})
+    this.sections.set(s,{seeds,objects,meshes:[[],[],[]],active:0,radius:radius+7,pending:[],reserve:0,staged:0})
   }
   release(s:number){
     const p=this.sections.get(s)
-    if(p)for(const mesh of p.meshes)if(mesh){mesh.geometry.dispose();mesh.removeFromParent()}
+    if(p)for(const meshes of p.meshes)this.drop(meshes)
     this.sections.delete(s)
+  }
+  private drop(meshes:Mesh[]){
+    for(const mesh of meshes){mesh.geometry.dispose();mesh.removeFromParent()}
+    meshes.length=0
+  }
+  private attach(meshes:Mesh[],data:Shape,mask:number){
+    const mesh=new Mesh(geometry(data),this.mat.solid)
+    mesh.layers.mask=mask
+    meshes.push(mesh)
+    this.root.add(mesh)
   }
   refresh(s:number){
     const eye=ribbon[Math.floor(lap(s))]
+    let next:Mesh[]|undefined,shape:Shape|undefined,closest=Infinity
     for(const [start,patch] of this.sections){
       const centre=ribbon[lap(start+12)]
       const d=Math.hypot(centre.x-eye.x,centre.z-eye.z)
+      // First prepare the data off-thread. Then transfer at most one part
+      // per frame before the distance fade starts. A jump or a missing
+      // worker always gets the full visible geometry on the current frame.
       const active=standLevels(d,patch.radius,patch.active)
-      if(patch.active===active)continue
-      patch.active=active
+      const staged=standLevels(d,patch.radius+19,patch.staged)&3
+      const reserve=standLevels(d,patch.radius+34,patch.reserve)&3
+      const changed=active^patch.active
+      patch.reserve=reserve;patch.active=active;patch.staged=staged
       for(let i=0;i<3;i++){
-        const mesh=patch.meshes[i]
-        if(!(active&(1<<i))){
-          if(mesh){mesh.geometry.dispose();mesh.removeFromParent();patch.meshes[i]=undefined}
-        }else if(!mesh){
+        const mask=1<<i,meshes=patch.meshes[i]
+        if(active&mask){
+          if(!(changed&mask))continue
           if(i===2&&!patch.seeds.length&&!patch.objects.some(p=>p.id<=6))continue
-          const draw=new Mesh(this.trees.batch(patch.seeds,patch.objects,i),this.mat.solid)
-          draw.layers.enable(i<2?1:3)
-          patch.meshes[i]=draw
-          this.root.add(draw)
+          const parts=patch.pending[i]?.value??makeStand(this.trees,patch.seeds,patch.objects,i)
+          patch.pending[i]={value:parts}
+          const layers=1|(1<<(i<2?1:3))
+          for(const mesh of meshes)mesh.layers.mask=layers
+          while(meshes.length<parts.length)this.attach(meshes,parts[meshes.length],layers)
+          continue
+        }
+        if(meshes.length){
+          if(!(staged&mask))this.drop(meshes)
+          else if(changed&mask)for(const mesh of meshes)mesh.layers.set(9)
+        }
+        if(!(reserve&mask)){
+          patch.pending[i]=undefined
+          continue
+        }
+        const job=patch.pending[i]??=this.approach.grow({seeds:patch.seeds,objects:patch.objects,detail:i})
+        if(!(staged&mask)||!job.value||meshes.length>=job.value.length)continue
+        const gap=d-patch.radius-(i===0?64:196)
+        if(gap<closest){
+          closest=gap
+          next=meshes
+          shape=job.value[meshes.length]
         }
       }
     }
+    if(next&&shape)this.attach(next,shape,1<<9)
   }
   clear(){for(const s of this.sections.keys())this.release(s)}
 }

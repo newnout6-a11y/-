@@ -1,7 +1,7 @@
 import {BufferAttribute,BufferGeometry,Group,Mesh,type ShaderMaterial} from 'three'
 import {Batch,type Materials} from './batch'
 import {binary,Nursery} from './grove'
-import {clamp} from '../course'
+import {sampleHeight,type Elevation} from './elevation'
 import {PropLibrary} from './props'
 import irradiance from '../media/world/workshop.bin?url'
 import decorations from '../media/world/props.bin?url'
@@ -9,11 +9,7 @@ import source from '../media/world/caldera.bin?url'
 
 export const lakeLevel=-81.85
 export class Caldera {
-  private elevation:Int16Array
-  private size:number
-  private x:number
-  private z:number
-  private step:number
+  readonly grid:Elevation
   readonly blocks:BufferGeometry[]=[]
   readonly ranges:BufferGeometry[]=[]
   constructor(raw:ArrayBuffer,readonly trees:Nursery,readonly props:PropLibrary,readonly workshop:Uint8Array){
@@ -21,10 +17,11 @@ export class Caldera {
     let at=0
     const u32=()=>{const value=view.getUint32(at,true);at+=4;return value}
     if(u32()!==0x32304754)throw new Error('Landscape version')
-    this.x=u32()|0;this.z=u32()|0;this.step=u32()
-    const n=this.size=u32(),near=u32(),distant=u32()
+    const x=u32()|0,z=u32()|0,step=u32()
+    const n=u32(),near=u32(),distant=u32()
     if(n<1||n>3073||near+distant>300)throw new Error('Landscape dimensions')
-    const heights=this.elevation=new Int16Array(n*n)
+    const heights=new Int16Array(n*n)
+    this.grid={x,z,step,size:n,heights}
     for(let j=0;j<n;j++){
       let h=0
       for(let i=0;i<n;i++){
@@ -65,12 +62,7 @@ export class Caldera {
     }
     if(at!==raw.byteLength)throw new Error('Landscape length')
   }
-  height(x:number,z:number){
-    const n=this.size,px=clamp((x-this.x)/this.step,0,n-1.001),pz=clamp((z-this.z)/this.step,0,n-1.001)
-    const ix=Math.floor(px),iz=Math.floor(pz),u=px-ix,v=pz-iz
-    const a=this.elevation,k=iz*n+ix
-    return ((a[k]*(1-u)+a[k+1]*u)*(1-v)+(a[k+n]*(1-u)+a[k+n+1]*u)*v)*.02
-  }
+  height(x:number,z:number){return sampleHeight(this.grid,x,z)}
   attach(parent:Group,materials:Materials){
     const group=new Group()
     const mesh=(block:BufferGeometry,m:ShaderMaterial)=>{

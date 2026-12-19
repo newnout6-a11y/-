@@ -1,9 +1,22 @@
-import { BufferGeometry, Float32BufferAttribute, Mesh, Points, Group, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Mesh, Points, Group, Vector3 } from 'three'
 import type { ItemMesh } from './props'
 import type { Materials } from './materials'
 export type { Materials } from './materials'
 
 export type Point=[number,number,number]
+export type Shape={
+  pos:Float32Array;n:Float32Array;uv:Float32Array;shade:Float32Array;indices:Uint16Array|Uint32Array
+}
+export type PackedBatch=Shape&{bulbs:Float32Array;radiance:Float32Array}
+export function geometry(shape:Shape){
+  const geo=new BufferGeometry()
+  geo.setAttribute('position',new BufferAttribute(shape.pos,3))
+  geo.setAttribute('normal',new BufferAttribute(shape.n,3))
+  geo.setAttribute('uv',new BufferAttribute(shape.uv,2))
+  geo.setAttribute('tint',new BufferAttribute(shape.shade,4))
+  geo.setIndex(new BufferAttribute(shape.indices,1))
+  return geo
+}
 export function point(p:{x:number,y:number,z:number},lift=0):Point {return [p.x,p.y+lift,p.z]}
 const up = new Vector3(0,1,0)
 const a=new Vector3(), b=new Vector3(), tangent=new Vector3(), bitangent=new Vector3()
@@ -106,23 +119,23 @@ export class Batch {
     this.face([x-dx,y-height*.5,z-dz],[x+dx,y-height*.5,z+dz],
       [x+dx,y+height*.5,z+dz],[x-dx,y+height*.5,z-dz],0xffffff,16+id,1,1,power)
   }
-  make(materials:Materials,moving=false){
+  pack():PackedBatch{
+    return {pos:new Float32Array(this.p),n:new Float32Array(this.n),uv:new Float32Array(this.uv),
+      shade:new Float32Array(this.color),indices:this.count>65535?new Uint32Array(this.index):new Uint16Array(this.index),
+      bulbs:new Float32Array(this.bulbs),radiance:new Float32Array(this.radiance)}
+  }
+  make(materials:Materials,moving=false){return Batch.mount(this.pack(),materials,moving)}
+  static mount(data:PackedBatch,materials:Materials,moving=false){
     const g=new Group()
-    if(this.p.length){
-      const geo=new BufferGeometry()
-      geo.setAttribute('position',new Float32BufferAttribute(this.p,3))
-      geo.setAttribute('normal',new Float32BufferAttribute(this.n,3))
-      geo.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
-      geo.setAttribute('tint',new Float32BufferAttribute(this.color,4))
-      geo.setIndex(this.index)
-      const mesh=new Mesh(geo,materials.solid)
+    if(data.pos.length){
+      const mesh=new Mesh(geometry(data),materials.solid)
       if(!moving)mesh.layers.enable(1)
       g.add(mesh)
     }
-    if(this.bulbs.length){
+    if(data.bulbs.length){
       const geo=new BufferGeometry()
-      geo.setAttribute('position',new Float32BufferAttribute(this.bulbs,3))
-      geo.setAttribute('bulb',new Float32BufferAttribute(this.radiance,4))
+      geo.setAttribute('position',new BufferAttribute(data.bulbs,3))
+      geo.setAttribute('bulb',new BufferAttribute(data.radiance,4))
       const dots=new Points(geo,materials.halos)
       dots.renderOrder=5
       g.add(dots)

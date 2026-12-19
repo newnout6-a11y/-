@@ -144,6 +144,9 @@ namespace Touge
             for(int i=0;i<count;i++){
                 int row=Header+i*Row;
                 var surface=Acquire(row);
+                // Layer 9 stages a dense stand on the GPU just outside the
+                // visible fade band. No camera should draw it yet.
+                if((int)frame[row+42]==(1<<9))continue;
                 var item=new Draw {
                     row=row,kind=(int)frame[row],layers=(int)frame[row+42],transform=M(row+4),
                     mesh=surface.mesh,bounds=surface.bounds
