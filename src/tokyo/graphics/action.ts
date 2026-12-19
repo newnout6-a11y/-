@@ -1,10 +1,9 @@
-import { AdditiveBlending, BufferGeometry, DynamicDrawUsage, BufferAttribute,
-  Group, Mesh, Points, ShaderMaterial, Vector3 } from 'three'
-import { Course,type Frame } from '../course'
-import { cars, civilians, type Vehicle } from '../cars'
+import { Group, Mesh, Points } from 'three'
+import { Course } from '../course'
+import { Atmospherics } from './smoke'
+import { civilians, type Vehicle } from '../cars'
 import type { Drive, Rival } from '../drive'
 import { Batch, type Materials } from './batch'
-import type { Light } from './light'
 import { vehicle, type CarAsset } from './assets'
 import { Automobile } from './automobile'
 import { still } from '../vehicle'
@@ -65,95 +64,6 @@ function arch(mat:Materials){
     }
   }
   return b.make(mat,true)
-}
-
-const maxParticles=260
-class Atmospherics {
-  readonly object
-  private count=0
-  private positions=new Float32Array(maxParticles*3)
-  private data=new Float32Array(maxParticles*4)
-  private shift=new Float32Array(maxParticles*3)
-  private prev=0
-  constructor(light:Light){
-    const geo=new BufferGeometry()
-    const xyz=new BufferAttribute(this.positions,3).setUsage(DynamicDrawUsage)
-    const fx=new BufferAttribute(this.data,4).setUsage(DynamicDrawUsage)
-    geo.setAttribute('position',xyz)
-    geo.setAttribute('effect',fx)
-    const mat=new ShaderMaterial({uniforms:light,transparent:true,blending:AdditiveBlending,depthWrite:false,
-      vertexShader:`
-      uniform float uPixels;
-      attribute vec4 effect;
-      varying vec4 particle;
-      void main(){
-        vec4 p=modelViewMatrix*vec4(position,1.);
-        gl_Position=projectionMatrix*p;
-        gl_PointSize=clamp(uPixels*.5*projectionMatrix[1][1]*effect.x/max(.1,-p.z),1.,188.);
-        particle=effect;
-        particle.y*=smoothstep(.58,2.05,-p.z);
-      }`,
-      fragmentShader:`
-       varying vec4 particle;
-       void main(){
-         vec2 uv=gl_PointCoord-.5;
-         float r=length(uv);
-         float heat=exp(-r*r*23.);
-         float alpha=pow(max(0.,1.-r*2.),1.8)*particle.y;
-         vec3 col=vec3(.47,.61,.73);
-         if(particle.z>1.5){
-           col=vec3(.98,.32,.045)+heat*vec3(.3,.5,.22);
-         }else if(particle.z>.5){
-           col=mix(vec3(.06,.44,1.),vec3(.91,1.,1.),heat);
-         }else{
-           alpha*=.37+.15*sin((uv.x+uv.y)*21.+particle.w*11.);
-         }
-         gl_FragColor=vec4(col,alpha);
-       }`
-    })
-    this.object=new Points(geo,mat)
-    this.object.frustumCulled=false;this.object.renderOrder=6
-  }
-  emit(p:Vector3,size:number,lifetime:number,type:number,dx:number,dy:number,dz:number){
-    const n=this.count++%maxParticles
-    p.toArray(this.positions,n*3)
-    this.data.set([size,lifetime,type,Math.random()],n*4)
-    this.shift.set([dx,dy,dz],n*3)
-  }
-  update(t:number,d:Drive,p:Frame){
-    const dt=Math.min(.066,t-this.prev)
-    this.prev=t
-    const yaw=p.heading+d.yaw
-    const c=Math.cos(yaw),s=Math.sin(yaw)
-    const local=(x:number,y:number,z:number)=>new Vector3(p.x+c*x-s*z,p.y+y,p.z+s*x+c*z)
-    for(let i=0;i<4;i++){
-      const w=d.motion.wheels[i]
-      if(w.heat<.16)continue
-      const x=(i%2?1:-1)*d.stats.axle[0]
-      const z=d.stats.axle[1]-(i<2?d.motion.tune.wheelbase:0)
-      this.emit(local(x,.105,z),.27+.38*w.heat,w.heat*.98,0,-s*3,.81,c*3)
-    }
-    if(d.boost>.16){
-      const [x,y,z]=cars[d.car].exhaust
-      for(let k=0;k<4;k++)this.emit(local(x,y,z+.09+k*.18),.46-.04*k,d.boost*1.38,1,-s*7,0,c*7)
-    }
-    if(d.impact>.28){
-      for(let i=0;i<9;i++)this.emit(local(d.motion.strikeSide,.34,-d.motion.strikeFront),.08,1,2,
-        (Math.random()-.5)*3-s*9,Math.random()*4,c*9)
-    }
-    for(let i=0;i<maxParticles;i++){
-      const a=i*4
-      if(this.data[a+1]<=0)continue
-      const type=this.data[a+2]
-      this.data[a+1]=Math.max(0,this.data[a+1]-dt*(type===0?1.25:type===1?8:2.95))
-      if(type===0)this.data[a]+=dt*2.06
-      if(type===2)this.shift[i*3+1]-=dt*10
-      for(let k=0;k<3;k++)this.positions[3*i+k]+=dt*this.shift[3*i+k]
-    }
-    this.object.geometry.attributes.position.needsUpdate=true
-    this.object.geometry.attributes.effect.needsUpdate=true
-  }
-  clear(){this.data.fill(0);this.prev=0}
 }
 
 const pose=(course:Course,g:Group,s:number,x:number,y:number)=>{
@@ -243,7 +153,7 @@ export class Action {
     this.world.sides.setDamage(d?.contacts.guards)
     this.objects.update(d)
     this.rubber.update(d)
-    this.atmosphere.object.visible=!!d
+    this.atmosphere.update(t,d)
     if(!d)return
     for(const v of d.vehicles){
       const z=v.distance-s
@@ -260,7 +170,6 @@ export class Action {
       pose(course,obj,g.s,g.x,.008)
       obj.scale.y=1
     }
-    this.atmosphere.update(t,d,course.at(s,d.offset))
   }
   dispose(){
     this.alive=false

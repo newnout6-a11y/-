@@ -37,7 +37,8 @@ void main(){
     p.yz=pitch*p.yz;n.yz=pitch*n.yz;
     p.y+=.39+lean.z;
   }
-  model=p;
+  // Optics and body trim use the authored coordinates before suspension travel.
+  model=position;
   dir=mat3(modelMatrix)*n;
   world=(modelMatrix*vec4(p,1.)).xyz;
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);

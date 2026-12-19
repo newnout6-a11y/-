@@ -34,7 +34,12 @@ float _Focal;
     #include "SharedShaders/composite.cginc"
 #else
     #include "SharedShaders/Air.cginc"
-    #if defined(TG_AUTO)
+    #if defined(TG_SMOKE)
+        #include "SharedShaders/Smoke.cginc"
+        float4 fragmentMain(Fragment i,bool frontFace:SV_IsFrontFace):SV_Target{
+            return puff(i.st,i.data,i.world,i.n.x);
+        }
+    #elif defined(TG_AUTO)
         float4 hubs;
         float4 lean;
         float2 wheelSteer;
@@ -66,18 +71,8 @@ float _Focal;
             float2 p=i.st-.5;
             float r=length(p);
             float k=pow(max(0.,1.-r*2.),4.)*.53+1.55*exp(-r*r*560.);
-            #if defined(TG_SMOKE)
-              float heat=exp(-r*r*23.);
-              float alpha=pow(max(0.,1.-r*2.),1.8)*i.data.y;
-              float3 col=float3(.24,.243,.242);
-              if(i.data.z>1.5)col=float3(.98,.32,.045)+heat*float3(.3,.5,.22);
-              else if(i.data.z>.5)col=lerp(float3(.38,.14,.062),float3(.92,.55,.21),heat);
-              else alpha*=.37+.15*sin((p.x+p.y)*21.+i.data.w*11.);
-              return float4(col*alpha,1.);
-            #else
-              k+=.123*exp(-abs(p.y)*178.-abs(p.x)*6.);
-              return float4(k*i.data.rgb,1.);
-            #endif
+            k+=.123*exp(-abs(p.y)*178.-abs(p.x)*6.);
+            return float4(k*i.data.rgb,1.);
           #endif
         }
     #endif
@@ -118,7 +113,8 @@ Fragment vertexMain(Vertex v){
             p.y+=.39+lean.z;
         }
     #endif
-    o.local=p;
+    // Keep material-space features such as headlamp rings on the body.
+    o.local=v.p;
     o.world=mul(_ObjectWorld,float4(p,1.)).xyz;
     o.n=mul((float3x3)_ObjectWorld,n);
     #if defined(TG_STATIC)
@@ -148,7 +144,7 @@ Fragment vertexMain(Vertex v){
         float size=0.;
         #if defined(TG_SMOKE)
             size=v.data.y>.001?v.data.x:0.;
-            o.data.y*=smoothstep(.58,2.05,o.pos.w);
+            o.data.y*=smoothstep(.74,2.16,o.pos.w);
         #elif defined(TG_LAMPS)
             float id=v.data.x;
             bool back=id==1.||id==3.;
@@ -164,6 +160,19 @@ Fragment vertexMain(Vertex v){
             if(v.data.w<0.)o.data.rgb*=smoothstep(.25,.4,sin(uTime*3.+p.y*.015));
         #endif
         float span=clamp(size*_Window.y*_Focal*.5/max(.05,o.pos.w),0.,256.);
+        #if defined(TG_SMOKE)
+            if(v.data.z>1.5&&v.data.z<2.5){
+                // Project spark velocity so the hot core and its tail align
+                // with the collision, including side and reverse views.
+                float4 tip=mul(_ViewClip,float4(o.world+v.n*.018,1.));
+                float2 ray=(tip.xy/max(.05,tip.w)-o.pos.xy/max(.05,o.pos.w))*_Window*.5;
+                float stretch=max(1.,length(ray));
+                float2 dir=ray/stretch;
+                float2 along=dir*(v.st.x-.5)*clamp(stretch,2.,44.);
+                float2 crosswise=float2(-dir.y,dir.x)*(v.st.y-.5)*max(1.6,span);
+                o.pos.xy+=(along+crosswise)*2./_Window*o.pos.w;
+            }else
+        #endif
         o.pos.xy+=(v.st-.5)*2.*span/_Window*o.pos.w;
         o.pos.z-=.003;
     #endif

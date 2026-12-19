@@ -16,6 +16,7 @@ export class TyreMarks {
   readonly object
   private cursor=0
   private drive?:Drive
+  private generation=0
   constructor(){
     const geometry=new BufferGeometry()
     geometry.setAttribute('position',this.points)
@@ -61,6 +62,10 @@ export class TyreMarks {
       for(const p of this.previous)p.density=0
     }
     if(!d)return
+    if(d.generation!==this.generation){
+      this.generation=d.generation
+      for(const p of this.previous)p.density=0
+    }
     const c=d.motion
     const p=d.course.at(d.distance,d.offset)
     const a=p.heading+d.yaw

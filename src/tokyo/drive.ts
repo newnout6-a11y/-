@@ -50,6 +50,7 @@ export class Drive {
   offset=0
   speed=0
   odometer=0
+  generation=0
   waiting=true
   sightseeing?:Sight
   discovered?:Sight
@@ -112,6 +113,7 @@ export class Drive {
     }
   }
   moveTo(s:number,x:number,yaw=0){
+    this.generation++
     this.contacts.dispose()
     this.events.length=0
     this.motion.set(s,x,yaw)

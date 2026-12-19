@@ -47,6 +47,7 @@ float sampleShadow(sampler2D map,float3 p){
     return step(p.z,dot(v,float2(1.,1./255.)));
 }
 `+portable('air'))
+make('Smoke',portable('smoke'))
 const params={
   city:'float4 shade=input.data;float3 vNorm=input.n,w=input.world;float2 vSt=input.st;',
   asphalt:'float2 road=input.st;float3 w=input.world,limits=input.n;',
@@ -67,7 +68,7 @@ const materialFolder=output+'Resources/'
 mkdirSync(materialFolder,{recursive:true})
 passes.forEach((tag,kind)=>{
   const transparent=kind===4||kind>=6
-  const blend=kind===4||kind===6?'Blend SrcAlpha OneMinusSrcAlpha':kind>=7&&kind<=9?'Blend One One':''
+  const blend=kind===4||kind===6||kind===8?'Blend SrcAlpha OneMinusSrcAlpha':kind===7||kind===9?'Blend One One':''
   writeFileSync(materialFolder+'Pass'+kind+'.shader',preamble+`Shader "Touge/${tag}${kind}" {
  SubShader {
   Pass {
