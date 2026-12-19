@@ -1,4 +1,5 @@
 import { BufferGeometry, Matrix4, Mesh, MeshBasicMaterial, Points, ShaderMaterial, Texture, Vector4 } from 'three'
+import { uploadMesh } from './mesh'
 import { Presentation, type Shot } from './stage'
 
 type UnityConfig={
@@ -18,37 +19,11 @@ const HEADER=112, ROW=56, LIMIT=768
 export const frameCapacity=HEADER+ROW*LIMIT
 const matrix=new Matrix4()
 const sun=new Vector4()
-const quad=[0,1,2,0,2,3]
-const unit=[0,0,1,0,1,1,0,1]
-
-export function uploadMesh(g:BufferGeometry,index:number,base:number,heap:Float32Array,ints:Uint32Array,points:boolean){
-  const fields=g.attributes
-  const {position:p,normal:n,uv}=fields
-  const data=fields.tint||fields.color||fields.bulb||fields.effect||fields.kind
-  const vertices=p.count, copies=points?4:1
-  for(let i=0;i<vertices;i++){
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-    const dx=n?.getX(i)??0,dy=n?.getY(i)??1,dz=n?.getZ(i)??0
-    const r=data?.getX(i)??0, green=data?.itemSize>1?data.getY(i):0
-    const b=data?.itemSize>2?data.getZ(i):0,a=data?.itemSize>3?data.getW(i):0
-    for(let j=0;j<copies;j++){
-      const k=base+12*(i*copies+j)
-      heap[k]=x;heap[k+1]=y;heap[k+2]=z
-      heap[k+3]=dx;heap[k+4]=dy;heap[k+5]=dz
-      heap[k+6]=points?unit[2*j]:uv?.getX(i)??0
-      heap[k+7]=points?unit[2*j+1]:uv?.getY(i)??0
-      heap[k+8]=r;heap[k+9]=green;heap[k+10]=b;heap[k+11]=a
-    }
-  }
-  if(points){
-    for(let i=0;i<vertices;i++)for(let j=0;j<6;j++)ints[index+6*i+j]=4*i+quad[j]
-  }else if(g.index)ints.set(g.index.array,index)
-  else for(let i=0;i<vertices;i++)ints[index+i]=i
-}
 
 export class UnityStage extends Presentation {
   private textures=new Map<number,TexImageSource>()
   private meshes=new Map<number,{g:BufferGeometry;points:boolean}>()
+  private references=new WeakMap<BufferGeometry,{g:BufferGeometry;points:boolean}>()
   private tick=0
   private consumed=0
   private lastDistance=0
@@ -166,10 +141,17 @@ export class UnityStage extends Presentation {
       if(count>=LIMIT)throw new Error('Too many road spans')
       const row=h+HEADER+count++*ROW
       const id=g.id+1
-      this.meshes.set(id,{g,points})
+      let ref=this.references.get(g)
+      if(!ref||ref.points!==points){
+        ref={g,points}
+        this.references.set(g,ref)
+      }
+      this.meshes.set(id,ref)
       const vertices=g.attributes.position.count
-      dst.fill(0,row,row+ROW)
-      dst.set([kind,id,vertices*(points?4:1),points?vertices*6:g.index?.count??vertices],row)
+      // Transport reads only the fields associated with this kind.
+      dst[row]=kind;dst[row+1]=id
+      dst[row+2]=vertices*(points?4:1)
+      dst[row+3]=points?vertices*6:g.index?.count??vertices
       obj.matrixWorld.toArray(dst,row+4)
       if(kind===3||kind===4){
         u.hubs.value.toArray(dst,row+20)

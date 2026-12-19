@@ -18,7 +18,9 @@ namespace Touge
         readonly Plane[] planes=new Plane[6];
         readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
         readonly CommandBuffer cmd=new CommandBuffer {name="TOUGE film"};
-        RenderTexture frameTarget,terrainShadow,carShadow,probe,highlights,lake;
+        RenderTexture frameTarget,terrainShadow,carShadow,probe,probeNext,highlights,lake;
+        Vector3 probeCentre;
+        int nextFace=6;
         Matrix4x4 lakeVp;
         float mirrorTime=-10;
         const float LakeLevel=-81.85f;
@@ -72,11 +74,12 @@ namespace Touge
             highlights=Buffer("Highlight field",Mathf.Max(1,w/4),Mathf.Max(1,h/4));
             if(q!=previousQuality){
                 previousQuality=q;
-                Drop(terrainShadow);Drop(carShadow);Drop(probe);
+                Drop(terrainShadow);Drop(carShadow);Drop(probe);Drop(probeNext);
                 int far=low?1024:ultra?3072:2048,near=low?384:ultra?1024:768,size=low?128:256;
                 terrainShadow=Buffer("Trees and structures",far,far);
                 carShadow=Buffer("Rolling contact",near,near);
                 probe=Buffer("Lacquer",size,size,1,true);
+                probeNext=Buffer("Next lacquer",size,size,1,true);
                 terrainShadow.filterMode=FilterMode.Point;
                 carShadow.filterMode=FilterMode.Point;
             }
@@ -119,20 +122,7 @@ namespace Touge
         static Vector3 Abs(Vector3 a)=>new Vector3(Mathf.Abs(a.x),Mathf.Abs(a.y),Mathf.Abs(a.z));
         void Paint(Draw draw){
             int k=draw.kind,row=draw.row;
-            if(k==World){
-                var bounds=draw.mesh.bounds;
-                if((draw.layers&10)==0){
-                    // Moving sets (cars, railway, cones) have local bounds.
-                    var box=draw.transform;
-                    var e=bounds.extents;
-                    var v=box.MultiplyVector(new Vector3(e.x,0,0));
-                    var u=box.MultiplyVector(new Vector3(0,e.y,0));
-                    var w=box.MultiplyVector(new Vector3(0,0,e.z));
-                    bounds.center=box.MultiplyPoint3x4(bounds.center);
-                    bounds.extents=Abs(v)+Abs(u)+Abs(w);
-                }
-                if(!GeometryUtility.TestPlanesAABB(planes,bounds))return;
-            }
+            if(k==World&&!GeometryUtility.TestPlanesAABB(planes,draw.bounds))return;
             props.Clear();
             props.SetMatrix("_ObjectWorld",draw.transform);
             if(k==Body||k==Glass){
@@ -155,7 +145,14 @@ namespace Touge
         Matrix4x4 Shadow(Vector3 centre,int layers,RenderTexture target,float width,float height,float depth){
             Vector3 sun=V(44);
             Vector3 eye=centre+sun*(.63f*depth);
-            var vp=Matrix4x4.Ortho(-width,width,-height,height,.15f,depth)*View(eye,-sun,Vector3.up);
+            var view=View(eye,-sun,Vector3.up);
+            if(target==terrainShadow){
+                // Pin the sample lattice to the world across infrequent updates.
+                float dx=2f*width/target.width,dy=2f*height/target.height;
+                view.m03=Mathf.Round(view.m03/dx)*dx;
+                view.m13=Mathf.Round(view.m13/dy)*dy;
+            }
+            var vp=Matrix4x4.Ortho(-width,width,-height,height,.15f,depth)*view;
             Begin(target,Color.white);
             Project(vp,eye);
             foreach(var draw in draws)if((draw.layers&layers)!=0)Paint(draw);
@@ -182,18 +179,30 @@ namespace Touge
         void Environment(bool refresh){
             float t=frame[2];
             bool parked=frame[7]>.98f;
-            if(refresh||t-probeTime>(parked?3.25f:frame[3]<.75f?.61f:.225f)){
+            if(refresh||(nextFace==6&&(t<probeTime||t-probeTime>(parked?3.25f:frame[3]<.75f?.61f:.225f)))){
                 probeTime=t;
-                Vector3 p=V(36);
-                p.y+=1.25f;
+                probeCentre=V(36);
+                probeCentre.y+=1.25f;
+                nextFace=0;
+            }
+            if(nextFace<6){
+                // All six faces use one origin. Keep sampling the previous complete
+                // cube until its replacement is ready, including the roughness mips.
+                int end=refresh?6:nextFace+1;
                 var proj=Matrix4x4.Perspective(90,1,.36f,82000);
-                for(int i=0;i<6;i++){
+                for(int i=nextFace;i<end;i++){
                     Vector3 up=i==2?Vector3.forward:i==3?Vector3.back:Vector3.down;
-                    Begin(probe,Color.black,i);
-                    Project(proj*View(p,directions[i],up),p);
+                    Begin(probeNext,Color.black,i);
+                    Project(proj*View(probeCentre,directions[i],up),probeCentre);
                     foreach(var draw in draws)if(draw.kind<=Road)Paint(draw);
                 }
-                cmd.GenerateMips(probe);
+                nextFace=end;
+                if(nextFace==6){
+                    cmd.GenerateMips(probeNext);
+                    var previous=probe;
+                    probe=probeNext;
+                    probeNext=previous;
+                }
             }
             cmd.SetGlobalTexture("uProbe",probe);
             cmd.SetGlobalFloat("uProbeWeight",.94f);
@@ -278,10 +287,10 @@ namespace Touge
         void OnDestroy(){
             if(lens)lens.RemoveCommandBuffer(CameraEvent.AfterEverything,cmd);
             cmd.Dispose();
-            foreach(var pair in surfaces)Destroy(pair.Value.mesh);
+            foreach(var pair in surfaces)pair.Value.Release();
             foreach(var pair in pictures)Destroy(pair.Value.texture);
             foreach(var m in passes)if(m)Destroy(m);
-            Drop(terrainShadow);Drop(carShadow);Drop(frameTarget);Drop(probe);Drop(highlights);Drop(lake);
+            Drop(terrainShadow);Drop(carShadow);Drop(frameTarget);Drop(probe);Drop(probeNext);Drop(highlights);Drop(lake);
             if(quad)Destroy(quad);
         }
     }

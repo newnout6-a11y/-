@@ -8,7 +8,8 @@ mergeInto(LibraryManager.library, {
     window.__touge.rendered();
   },
   TougeCopy: function(id, vertices, indices) {
-    window.__touge.mesh(id,vertices>>>2,indices>>>2,HEAPF32,HEAPU32);
+    // Null is the native signal that the dynamic index buffer is resident.
+    window.__touge.mesh(id,vertices>>>2,indices ? indices>>>2 : -1,HEAPF32,HEAPU32);
   },
   TougeSize: function(id) {
     var source=window.__touge.getImage(id);

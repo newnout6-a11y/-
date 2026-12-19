@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -16,12 +17,18 @@ namespace Touge
         readonly Dictionary<int,Surface> surfaces=new Dictionary<int,Surface>();
         readonly Dictionary<int,Picture> pictures=new Dictionary<int,Picture>();
         readonly List<int> expired=new List<int>();
-        readonly List<Draw> draws=new List<Draw>(128);
+        readonly List<Draw> draws=new List<Draw>(Limit);
         int stamp;
         sealed class Surface
         {
             internal Mesh mesh;
+            internal Bounds bounds;
+            internal NativeArray<float> stream;
             internal int last, version=-1;
+            internal void Release(){
+                if(stream.IsCreated)stream.Dispose();
+                UnityEngine.Object.Destroy(mesh);
+            }
         }
         sealed class Picture
         {
@@ -31,6 +38,7 @@ namespace Touge
         struct Draw
         {
             internal Mesh mesh;
+            internal Bounds bounds;
             internal Matrix4x4 transform;
             internal Texture texture;
             internal int kind, row, layers;
@@ -58,7 +66,11 @@ namespace Touge
             new VertexAttributeDescriptor(VertexAttribute.TexCoord1,VertexAttributeFormat.Float32,4)
         };
 
-        unsafe Mesh Acquire(int row)
+        // Smoke quads and the strip of skid marks always have the same indices.
+        // Only their vertices change, and neither goes through world culling.
+        const MeshUpdateFlags StreamFlags=MeshUpdateFlags.DontRecalculateBounds|
+            MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers;
+        unsafe Surface Acquire(int row)
         {
             int id=(int)frame[row+1],version=(int)frame[row+43];
             bool dynamicMesh=(int)frame[row]==Smoke||((int)frame[row]==Contact&&version>0);
@@ -69,8 +81,16 @@ namespace Touge
                 if (dynamicMesh) asset.mesh.MarkDynamic();
             }
             asset.last=stamp;
-            if (asset.version==version) return asset.mesh;
+            if (asset.version==version) return asset;
             int vertices=(int)frame[row+2],indices=(int)frame[row+3];
+            if (asset.stream.IsCreated) {
+                var stream=asset.stream;
+                if(stream.Length!=vertices*12)throw new InvalidOperationException("Dynamic surface changed size");
+                TougeCopy(id,(IntPtr)NativeArrayUnsafeUtility.GetUnsafePtr(stream),IntPtr.Zero);
+                asset.mesh.SetVertexBufferData(stream,0,0,stream.Length,0,StreamFlags);
+                asset.version=version;
+                return asset;
+            }
             var data=Mesh.AllocateWritableMeshData(1);
             var source=data[0];
             source.SetVertexBufferParams(vertices,layout);
@@ -82,9 +102,11 @@ namespace Touge
             source.SetSubMesh(0,new SubMeshDescriptor(0,indices),MeshUpdateFlags.DontValidateIndices);
             Mesh.ApplyAndDisposeWritableMeshData(data,asset.mesh,MeshUpdateFlags.DontValidateIndices);
             asset.mesh.RecalculateBounds();
-            if (!dynamicMesh) asset.mesh.UploadMeshData(true);
+            asset.bounds=asset.mesh.bounds;
+            if (dynamicMesh) asset.stream=new NativeArray<float>(vertices*12,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
+            else asset.mesh.UploadMeshData(true);
             asset.version=version;
-            return asset.mesh;
+            return asset;
         }
 
         Texture Image(int id, int channel=-1)
@@ -121,10 +143,21 @@ namespace Touge
             if(count>Limit||count<1)throw new InvalidOperationException("Empty view");
             for(int i=0;i<count;i++){
                 int row=Header+i*Row;
+                var surface=Acquire(row);
                 var item=new Draw {
                     row=row,kind=(int)frame[row],layers=(int)frame[row+42],transform=M(row+4),
-                    mesh=Acquire(row),texture=Image((int)frame[row+40])
+                    mesh=surface.mesh,bounds=surface.bounds
                 };
+                if(item.kind==Body||item.kind==Glass||item.kind==Plate)item.texture=Image((int)frame[row+40]);
+                if(item.kind==World&&(item.layers&10)==0){
+                    // Cones, traffic and trains use local bounds. Transform once for all cameras.
+                    var box=item.transform;
+                    var e=item.bounds.extents;
+                    item.bounds.center=box.MultiplyPoint3x4(item.bounds.center);
+                    item.bounds.extents=Abs(box.MultiplyVector(new Vector3(e.x,0,0)))+
+                        Abs(box.MultiplyVector(new Vector3(0,e.y,0)))+
+                        Abs(box.MultiplyVector(new Vector3(0,0,e.z)));
+                }
                 draws.Add(item);
             }
             if((stamp&15)==0)Prune();
@@ -135,7 +168,7 @@ namespace Touge
             // retain an entire track as the driver progresses or changes route.
             expired.Clear();
             foreach(var pair in surfaces)if(stamp-pair.Value.last>18)expired.Add(pair.Key);
-            foreach(int id in expired){Destroy(surfaces[id].mesh);surfaces.Remove(id);}
+            foreach(int id in expired){surfaces[id].Release();surfaces.Remove(id);}
             expired.Clear();
             foreach(var pair in pictures)if(stamp-pair.Value.last>18)expired.Add(pair.Key);
             foreach(int id in expired){Destroy(pictures[id].texture);pictures.Remove(id);}
