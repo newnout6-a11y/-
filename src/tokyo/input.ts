@@ -57,6 +57,7 @@ export class Input {
   private keys=new DrivingKeys()
   private gamepadButtons=new Set<number>()
   private drag?:{x:number;y:number;ip:number}
+  private mouse?:number
   private signal=0
   private until=0
   touch=navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches
@@ -87,7 +88,11 @@ export class Input {
         el.classList.add('on')
         this.keys.press('pointer'+e.pointerId,el.dataset.hold)
       }else if(target.id==='game'){
-        if(e.button===2&&document.body.dataset.view==='drive'){
+        if(e.pointerType==='mouse'&&(e.button===0||e.button===2)){
+          target.setPointerCapture(e.pointerId)
+          this.mouse=e.pointerId
+          this.mouseButtons(e)
+        }else if(e.button===2&&document.body.dataset.view==='drive'){
           e.preventDefault()
           target.setPointerCapture(e.pointerId)
           this.keys.press('pointer'+e.pointerId,'slide')
@@ -98,12 +103,20 @@ export class Input {
       }
     },true)
     const release=(e:PointerEvent)=>{
+      // Chrome may drop capture between the first mouseup of a chord
+      // and the last. The other button is still physically down.
+      if(e.type==='lostpointercapture'&&e.pointerId===this.mouse&&(e.buttons&3)){
+        this.mouseButtons(e)
+        return
+      }
+      if(e.pointerId===this.mouse)this.mouse=undefined
       const key=this.keys.release('pointer'+e.pointerId)
       if(key&&!this.keys.down(key))document.querySelector('[data-hold="'+key+'"]')?.classList.remove('on')
       if(e.pointerId===this.drag?.ip)this.drag=undefined
     }
     for(const type of ['pointerup','pointercancel','lostpointercapture'] as const)window.addEventListener(type,release,true)
     window.addEventListener('pointermove',e=>{
+      if(e.pointerId===this.mouse)this.mouseButtons(e)
       if(this.drag&&this.drag.ip===e.pointerId){
         this.spin((e.clientX-this.drag.x)*5.7/window.innerWidth,(e.clientY-this.drag.y)*1.1/window.innerHeight,0)
         this.drag.x=e.clientX;this.drag.y=e.clientY
@@ -118,8 +131,17 @@ export class Input {
     window.addEventListener('contextmenu',e=>e.preventDefault())
     document.addEventListener('dragstart',e=>e.preventDefault())
   }
+  // After the first mouse button, a chord changes the pointer's button
+  // mask without another pointerdown or pointerup. Keep both holds alive.
+  private mouseButtons(e:PointerEvent){
+    const key='pointer'+e.pointerId
+    if(e.buttons&2&&document.body.dataset.view==='drive')this.keys.press(key,'slide')
+    else this.keys.release(key)
+    if(e.buttons&1)this.drag??={x:e.clientX,y:e.clientY,ip:e.pointerId}
+    else if(this.drag?.ip===e.pointerId)this.drag=undefined
+  }
   clear(){
-    this.keys.clear();this.drag=undefined
+    this.keys.clear();this.drag=undefined;this.mouse=undefined
     this.signal=0;this.rear=false
     document.querySelectorAll('[data-hold].on').forEach(n=>n.classList.remove('on'))
   }

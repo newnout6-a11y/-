@@ -46,11 +46,35 @@ await playtest('controls-check',async context=>{
   await page.waitForFunction(()=>window.__touge.snapshot.pose.brake>.9)
   await page.mouse.up({button:'right'})
   await k.up('KeyW')
+  // A mouse reports a second simultaneous button as a pointermove. Releasing
+  // one button must not release the other or leave the handbrake latched.
+  for(const rightFirst of [false,true]){
+    const m=page.mouse
+    await k.press('KeyX')
+    await page.waitForFunction(()=>window.__touge.snapshot.speed===0&&window.__touge.snapshot.orbit===0)
+    await m.move(410,330)
+    await m.down({button:rightFirst?'right':'left'})
+    await m.down({button:rightFirst?'left':'right'})
+    await m.move(610,345,{steps:7})
+    await page.waitForFunction(()=>{
+      const q=window.__touge.snapshot
+      return q.pose.brake>.9&&q.orbit>.47
+    },undefined,{timeout:1500})
+    await m.up({button:rightFirst?'left':'right'})
+    await m.move(701,323,{steps:5})
+    await page.waitForFunction(right=>{
+      const q=window.__touge.snapshot
+      const expected=5.7*(right?200:291)/innerWidth
+      return (right?q.pose.brake>.9:q.pose.brake<.1)&&Math.abs(q.orbit-expected)<.012
+    },rightFirst,{timeout:1200})
+    await m.up({button:rightFirst?'right':'left'})
+    await page.waitForFunction(()=>window.__touge.snapshot.pose.brake<.1)
+  }
   await k.press('KeyT')
   assert.equal(await page.locator('#speed').isVisible(),false)
   await k.press('KeyT')
   assert.equal(await page.locator('#speed').isVisible(),true)
-  console.log('Four keys, orbit, wheel zoom, auto return, J, right click and HUD passed')
+  console.log('Four keys, orbit, zoom, auto return, J, simultaneous mouse buttons and HUD passed')
 })
 
 await playtest('multitouch-check',async context=>{
