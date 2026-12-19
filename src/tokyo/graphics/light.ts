@@ -7,7 +7,7 @@ export function rgb(c:number,level=1){
 }
 
 export function sunPosition(id:Route){
-  const [a,h]=(id==='pass'?[28.8,5.1]:id==='night'?[-126,10.02]:[114,47.99]).map(v=>v*Math.PI/180)
+  const [a,h]=(id==='pass'?[28.8,5.1]:id==='night'?[-124,4.31]:[116,51.88]).map(v=>v*Math.PI/180)
   return new Vector3(Math.sin(a)*Math.cos(h),Math.sin(h),Math.cos(a)*Math.cos(h))
 }
 
@@ -19,11 +19,11 @@ export function lights(id:Route, assets:Scenery) {
     uWear:{value:assets.wear},uAggregate:{value:assets.aggregate},uGround:{value:assets.ground},
     uRelief:{value:assets.relief},uCanopy:{value:assets.canopy},uPanel:{value:assets.prefecture},uGrove:{value:assets.grove},
     uTopo:{value:assets.exposure},uWild:{value:assets.wild},uBuilding:{value:assets.buildings},uProps:{value:assets.props},
-    uHaze:{value:pass?new Vector3(.256,.305,.382):city?new Vector3(.46,.512,.594):new Vector3(.58,.694,.796)},
+    uHaze:{value:pass?new Vector3(.256,.305,.382):city?new Vector3(.096,.128,.191):new Vector3(.365,.503,.654)},
     uSun:{value:sunPosition(id)},uDawn:{value:0},
-    uDirect:{value:pass?new Vector3(1.88,1.18,.674):city?new Vector3(1.56,1.23,.97):new Vector3(1.74,1.62,1.42)},
-    uAmbient:{value:pass?new Vector3(.412,.484,.616):city?new Vector3(.466,.548,.68):new Vector3(.51,.607,.735)},
-    uHero:{value:new Vector4()}, uLamps:{value:new Vector4(1,0,0,0)},
+    uDirect:{value:pass?new Vector3(1.88,1.18,.674):city?new Vector3(.77,.343,.157):new Vector3(1.79,1.614,1.382)},
+    uAmbient:{value:pass?new Vector3(.412,.484,.616):city?new Vector3(.168,.236,.386):new Vector3(.396,.511,.627)},
+    uHero:{value:new Vector4()}, uLamps:{value:new Vector4(1,0,0,0)},uLaneFrame:{value:new Vector4()},
     uPixels:{value:720},uProbe:{value:null as Texture|null},uProbeWeight:{value:0},uSpeed:{value:0},
     uPreviousProbe:{value:null as Texture|null},uProbeHistory:{value:0},
     uSunMap:{value:null as Texture|null},uCarMap:{value:null as Texture|null},

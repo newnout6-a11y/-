@@ -4,6 +4,8 @@ import { Batch } from './batch'
 import type { Materials,PackedBatch } from './batch'
 import { Group, BufferGeometry, Mesh, Points } from 'three'
 import { gantry,motorway,panorama } from './metropolis'
+import {suspension,seaLevel} from './landmarks'
+import {portBlocks,wheelBase} from './port'
 import type {Caldera} from './terrain'
 import {RoadTrees} from './grove'
 import { makeSection } from './forest'
@@ -26,6 +28,7 @@ export class Expressway {
   private landmark:Group
   private trees?:RoadTrees
   private approach?:Approach
+  private harbour?:Group
   private last=-10000
   constructor(private course:Course,private mat:Materials,private land?:Caldera){
     const b=new Batch()
@@ -37,6 +40,19 @@ export class Expressway {
     gantry(b,course,course.spec.length,true)
     this.landmark=b.make(mat)
     this.group.add(this.landmark)
+    if(course.id==='bay'){
+      const sea=new Batch()
+      sea.face([-2900,seaLevel,2800],[2900,seaLevel,2800],[2900,seaLevel,-5700],[-2900,seaLevel,-5700],0xffffff,49)
+      const water=sea.make(mat,true)
+      water.traverse(o=>{if(o instanceof Mesh)o.layers.enable(5)})
+      this.harbour=new Group()
+      const bridge=new Batch()
+      suspension(bridge,course)
+      wheelBase(bridge)
+      this.harbour.add(water,bridge.make(mat))
+      for(const coast of portBlocks(course))this.harbour.add(coast.make(mat))
+      this.group.add(this.harbour)
+    }
     this.update(0,true)
   }
   private installRails(i:number,intact?:PackedBatch){
@@ -70,10 +86,14 @@ export class Expressway {
     if(this.last===key){this.trees?.refresh(s);return}
     this.last=key
     this.landmark.visible=!free&&(s<440||s>this.course.spec.length-450)
+    const bay=this.course.id==='bay'
     const wanted=new Set<number>(loop?passWindow(tile):undefined)
     if(!loop){
-      const first=Math.max(-3,tile-(showroom?3:2))
-      for(let i=first;i<=tile+4;i++)wanted.add(i)
+      const first=Math.max(-3,tile-(bay?6:showroom?3:2))
+      // Beyond the road the course sampler clamps to a single point.
+      // Do not pile the last few spans of bridge and lamps on top of it.
+      const last=Math.min(tile+(bay?9:4),Math.ceil(this.course.pavementEnd/100)-1)
+      for(let i=first;i<=last;i++)wanted.add(i)
     }
     // Retain the outgoing span until the next boundary. A brief reverse or
     // rebound across the seam must not rebuild and re-upload either side.
@@ -109,6 +129,7 @@ export class Expressway {
   dispose(){
     this.approach?.dispose()
     this.trees?.clear()
+    if(this.harbour)dispose(this.harbour)
     this.sections.forEach(dispose)
     this.sections.clear()
     this.rails.clear()

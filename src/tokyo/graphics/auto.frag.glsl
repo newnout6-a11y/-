@@ -46,6 +46,14 @@ void main(){
   float sun=sat(dot(n,uSun))*shadow;
   float underground=insideBore(world);
   vec3 env=mix(daylight(n,shadow),tunnelLights(world)*(.74+.31*n.y),underground);
+  vec3 urbanGlint=vec3(0.);
+  if(uPhase==0){
+    vec2 axis=vec2(cos(uLaneFrame.z),sin(uLaneFrame.z));
+    vec2 at=world.xz-uLaneFrame.xy;
+    vec2 road=vec2(dot(axis,at),uLaneFrame.w+dot(vec2(axis.y,-axis.x),at));
+    vec3 lamp=carriageLight(road,axis,n,v,type==1?102.:61.,urbanGlint);
+    env+=lamp*.76+vec3(.031,.037,.052);
+  }
   float workshop=inGarage(world);
   if(workshop>0.)env=mix(env,garageLight(world,n),workshop);
   sun*=1.-max(underground,workshop);
@@ -211,5 +219,6 @@ void main(){
     if(type==16)c=tex*vec3(.031,.032,.033);
     c=(c*env+.006*env+.005*edge)*ao;
   }
+  if(uPhase==0)c+=urbanGlint*ao*(type==1?1.88-satin*1.72:window?.77:.119);
   gl_FragColor=vec4(outputLight(aerial(c,world)),alpha);
 }

@@ -89,7 +89,7 @@ export function markup(state:Stats) {
     case 'error':
       return `<section class="loading"><h2>${t('Не удалось загрузить трассу','Track unavailable')}</h2><p>${state.message}</p>${bid('retry-load',t('Повторить','Retry'),'primary',icon('retry'))}</section>`
     case 'menu':
-      return `<section class="home">
+      return `<section class="home ${route}">
         ${top}
         <h1 class="wordmark" aria-label="${fullTitle}">${mark}</h1>
         <div class="menu-bar">

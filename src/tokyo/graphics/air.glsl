@@ -4,6 +4,7 @@ uniform int uPhase,uCasting;
 uniform float uTime,uQuality,uDawn;
 uniform vec3 uHaze,uSun,uAmbient,uDirect;
 uniform vec4 uHero,uLamps;
+uniform vec4 uLaneFrame;
 uniform sampler2D uSky,uTopo;
 uniform highp sampler2DShadow uSunMap,uCarMap;
 uniform mat4 uSunMatrix,uCarMatrix;
@@ -19,6 +20,7 @@ vec2 polar(vec3 d){
   if(uPhase==1){
     p.x+=sin(uTime*.013)*.0031*smoothstep(.084,.37,d.y);
   }
+  if(uPhase==0)p.y-=.064*smoothstep(-.09,.025,d.y);
   return p;
 }
 vec3 skyLod(vec3 d,float mip){
@@ -31,7 +33,13 @@ vec3 skyLod(vec3 d,float mip){
     a=uDawn>=1.?b:mix(a,b,uDawn);
   }
   a=a*a;
-  return a*a*16.;
+  vec3 skyColor=a*a*16.;
+  if(uPhase==0){
+    float dusk=pow(sat(dot(d,uSun)),6.);
+    vec3 falloff=mix(vec3(.059,.092,.173),vec3(.284,.09,.048),dusk);
+    skyColor*=falloff;
+  }else if(uPhase==2)skyColor*=vec3(.708,.851,1.086);
+  return skyColor;
 }
 vec3 sky(vec3 d){
   vec3 c=skyLod(d,0.);
@@ -45,14 +53,15 @@ vec3 sky(vec3 d){
     c*=mix(vec3(1.),tint,uDawn);
     c+=vec3(.622,.257,.065)*pow(light,36.)*direct*uDawn;
   }else{
-    float fog=1.-smoothstep(-.043,.09,d.y);
-    c=mix(c,uHaze*1.68,fog*.9);
+    float fog=1.-smoothstep(-.021,.083,d.y);
+    c=mix(c,uHaze,fog*.87);
+    if(uPhase==0)c+=vec3(1.49,.448,.084)*pow(light,288.);
   }
   return c;
 }
 float mist(float distanceToEye){
   float d=max(0.,distanceToEye-7.);
-  return 1.-exp(-d*(uPhase==1?.00137:.00176));
+  return 1.-exp(-d*(uPhase==1?.00137:uPhase==0?.00211:.000673));
 }
 vec3 aerial(vec3 base,vec3 world){
   vec3 d=world-cameraPosition;
@@ -60,8 +69,9 @@ vec3 aerial(vec3 base,vec3 world){
   float m=uPhase==1?1.-exp(-max(0.,l-6.)*(.00036+.00032*exp(-l*.003))):mist(l);
   vec3 haze=uPhase==1?vec3(.247,.32,.405):uHaze;
   float g=pow(sat(dot(d/max(.01,l),uSun)),8.);
-  haze+=uPhase==1?vec3(.476,.254,.097)*g:vec3(.235,.177,.118)*g;
-  if(uPhase!=1)m=max(m,smoothstep(360.,665.,l));
+  haze+=uPhase==1?vec3(.476,.254,.097)*g:uPhase==0?vec3(.542,.197,.065)*g:vec3(.195,.162,.117)*g;
+  if(uPhase==0)m=max(m,smoothstep(275.,534.,l));
+  if(uPhase==2)m=max(m,smoothstep(614.,1180.,l));
   return mix(base,haze,m);
 }
 float shadowEdge(vec3 p){
@@ -117,6 +127,29 @@ float carVisibility(vec3 p,vec3 n){
 vec3 daylight(vec3 n,float sun){
   float up=n.y*.5+.5;
   return mix(vec3(.089,.078,.065),uAmbient,up)+uDirect*(sun*max(.0,dot(n,uSun)));
+}
+// Paired, warm road luminaires on the Shuto expressway. Reconstruct a local
+// fixture from the same 30 m spacing as the poles. Work in road space so
+// the pool of light and the reflection line up as the camera turns.
+vec3 carriageLight(vec2 uv,vec2 right,vec3 n,vec3 view,float gloss,out vec3 glint){
+  float ds=15.-mod(uv.y+15.,30.);
+  float fade=1.-smoothstep(10.,15.,abs(ds));
+  vec3 diffuse=vec3(0.);
+  glint=vec3(0.);
+  for(int i=0;i<2;i++){
+    float across=(i==0?-5.9:5.9)-uv.x;
+    vec2 offset=across*right+ds*vec2(right.y,-right.x);
+    vec3 l=vec3(offset.x,7.73,offset.y);
+    float dist=dot(l,l);
+    l*=inversesqrt(dist);
+    vec3 glow=i==0?vec3(.888,.954,1.04):vec3(1.08,.837,.599);
+    vec3 intensity=glow*(fade*4930./(dist*dist));
+    float key=sat(dot(l,n));
+    diffuse+=intensity*key;
+    float specular=pow(sat(dot(n,normalize(l+view))),gloss);
+    glint+=intensity*specular*key;
+  }
+  return diffuse;
 }
 // Local bore coordinates for camera-independent lighting on the moving
 // car, its reflection and its surroundings. Positive x advances into Nagao.

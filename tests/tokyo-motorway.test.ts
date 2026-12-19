@@ -4,6 +4,9 @@ import {Box3,Mesh,Triangle,Vector3} from 'three'
 import {Course,type Frame} from '../src/tokyo/course'
 import {Batch,type Materials} from '../src/tokyo/graphics/batch'
 import {gantry,motorway,panorama} from '../src/tokyo/graphics/metropolis'
+import {suspension,firstTower,secondTower,anchorage,landing,cableHeight,seaLevel} from '../src/tokyo/graphics/landmarks'
+import {portBlocks,wheelBase} from '../src/tokyo/graphics/port'
+import {rail,Line} from '../src/tokyo/graphics/railway'
 
 // Project each triangle that could cross the road into short swept clearance
 // boxes. Looking at the vertices alone misses the side wall of a large office.
@@ -15,6 +18,8 @@ function corridor(track:Course){
     const p=track.at(s)
     nodes.push({...p,s,c:Math.cos(p.heading),l:Math.sin(p.heading)})
   }
+  const floor=Math.min(...nodes.map(p=>p.y))
+  const ceiling=Math.max(...nodes.map(p=>p.y))+4.5
   const triangle=new Triangle(),local=new Triangle(),bounds=new Box3()
   const errors=new Map<string,string>()
   const a=[triangle.a,triangle.b,triangle.c],b=[local.a,local.b,local.c]
@@ -25,7 +30,7 @@ function corridor(track:Course){
       for(let j=0;j<3;j++)a[j].fromBufferAttribute(position,index!.getX(i+j))
       bounds.setFromPoints(a)
       const {min,max}=bounds
-      if(min.y>14||max.y< -9)continue
+      if(min.y>ceiling||max.y<floor)continue
       let lo=0,hi=nodes.length
       while(lo<hi){
         const mid=(lo+hi)>>1
@@ -54,11 +59,44 @@ for(const id of ['night','bay'] as const)test(id+' scenery clears every driving 
   const fixed=new Batch()
   gantry(fixed,road,road.spec.length,true)
   if(id==='night')panorama(fixed,road)
+  else {
+    suspension(fixed,road)
+    wheelBase(fixed)
+    for(const district of portBlocks(road))measure(district,'waterfront')
+  }
   measure(fixed,'overview')
-  for(let s=-300;s<road.spec.length+500;s+=100){
+  for(let s=-300;s<road.pavementEnd;s+=100){
     const span=new Batch()
     motorway(span,road,s)
     measure(span,String(s))
   }
   assert.equal(errors.size,0,JSON.stringify([...errors].slice(0,12)))
+})
+
+test('the suspension span clears the bridge deck and its anchorages touch down off the lanes',()=>{
+  const bay=new Course('bay')
+  assert.equal(secondTower-firstTower,570)
+  assert.equal(landing-anchorage,798)
+  assert.ok(Math.abs(cableHeight(firstTower)-seaLevel-124)<1)
+  for(let s=anchorage;s<=landing;s++){
+    assert.equal(bay.at(s).heading,0)
+    assert.ok(cableHeight(s)>bay.at(s).y+1)
+  }
+  for(let s=0;s<=bay.extent;s++){
+    assert.ok(Math.abs(bay.at(s).pitch)<.055)
+    assert.ok(Math.abs(bay.at(s).bend)<.009)
+  }
+})
+
+test('each carriage travels along its own constant-length track through the Shuto bends',()=>{
+  const road=new Course('night'),line=new Line(road)
+  for(let s=-150;s<road.extent+270;s+=1.5){
+    const distance=line.distance(s)
+    const mid=line.at(distance),a=line.at(distance-9.165),b=line.at(distance+9.165)
+    assert.ok(Math.abs(mid.x-rail(road,s).x)<.0001)
+    const length=Math.hypot(a.x-b.x,a.z-b.z,a.y-b.y)
+    assert.ok(length>18.27&&length<18.35,s+' m, length '+length)
+    const p=road.at(s)
+    assert.ok(Math.hypot(mid.x-p.x,mid.z-p.z)>15)
+  }
 })

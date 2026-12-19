@@ -1,6 +1,7 @@
 import { Course,random } from '../course'
 import { Batch,point,type Point } from './batch'
 import { causeway } from './landmarks'
+import {viaduct} from './railway'
 
 const tau=2*Math.PI
 const concrete=0xa6adbb
@@ -59,8 +60,8 @@ function lantern(b:Batch,course:Course,s:number,side:number){
   const warm=side===1 || course.id==='pass'
   b.box(em,1.13,.064,.334,warm?0xffe9c0:0xe0f4ff,base.heading,glow,1,1.12)
   if(course.id!=='bay'){
-    b.lamp([em[0],em[1]-.08,em[2]],warm?0xffab5b:0x6ebdff,9,course.id==='night'?.79:.25)
-    b.lamp([em[0],em[1]-.07,em[2]],warm?0xffcc85:0xcdeaff,2.75,.85)
+    b.lamp([em[0],em[1]-.08,em[2]],warm?0xffcd82:0xc6defb,7.1,.338)
+    b.lamp([em[0],em[1]-.07,em[2]],warm?0xffdfae:0xe2efff,2.24,.628)
   }
 }
 
@@ -175,31 +176,19 @@ function tokyo(b:Batch,course:Course,start:number,rand:()=>number){
         const p=course.at(s,side*(23+w*.5+rand()*9))
         const h=27+rand()**2*48
         office(b,rand,p.x,p.y-19,p.z,w,h,d,true,angle)
-        if(rand()<.83){
-          const q=course.at(s-4,side*(16.9+rand()*2.6))
+        if(rand()<.55&&s>42){
+          const q=course.at(s-4,side*(24.9+rand()*2.6))
           const size=6.5+rand()*7
-          lightbox(b,point(q,size*.48+rand()*4),angle+.41*side,size,(rand()*16)|0)
-          for(const y of [1,size*.86])b.bar(point(q,y),point(course.at(s-4,side*32),y),.13,steel)
+          const base=rand()*3.96-1.45
+          lightbox(b,point(q,size*.5+base),angle+.41*side,size,(rand()*16)|0)
+          for(const y of [base+.38,base+size-.38])b.bar(point(q,y),point(course.at(s-4,side*36),y),.13,steel)
         }
       }
       const p=course.at(s,side*(65+rand()*42))
       if(s>0||side<0)office(b,rand,p.x,p.y-27,p.z,22+rand()*9,32+rand()*73,22+rand()*12,false,angle)
     }
   }
-  // Parallel elevated transit line. Leave an open view toward the tower at the start.
-  if(start%600<=300){
-    for(let s=start;s<start+100;s+=10){
-      const w=22+4*Math.sin(s/84)
-      const h=1.7+1.35*Math.sin(s/90)
-      const t=course.at(s,w)
-      const p=(k:number,y:number)=>point(course.at(s+k,w),h+y)
-      b.bar(p(0,-1.25),p(10,-1.25),2.45,0x586273,9)
-      b.bar(p(0,0),p(10,0),.34,steel)
-      b.bar(p(0,.52),p(10,.52),.12,0xff9448,glow,.72)
-      b.bar(p(0,.84),p(10,.84),.065,steel)
-      if(s%30===0)b.box(point(t,h-10),1.82,18,1.65,concrete,t.heading,8)
-    }
-  }
+  viaduct(b,course,start)
 }
 
 function tower(b:Batch,x:number,y:number,z:number,size:number){
@@ -276,17 +265,12 @@ export function panorama(b:Batch,course:Course){
   }
   for(let i=0;i<13;i++){
     const p=course.at(-33-i*11,54+rand()*47)
-    const open=p.x<1.48*p.z && p.x>.25*p.z
-    office(b,rand,p.x,-18,p.z,13+rand()*8,open?22+rand()*8:26+rand()*24,11+rand()*8,true)
+    if(p.x<1.128*p.z&&p.x>.506*p.z)continue
+    office(b,rand,p.x,-18,p.z,13+rand()*8,26+rand()*24,11+rand()*8,true)
   }
-  tower(b,101,-7,142,46)
-  flyover(b,course,64,8.6,.36)
+  tower(b,118,-8.7,168,38.72)
+  flyover(b,course,165,9.5,.36)
   flyover(b,course,-110,11,-.49)
-  for(let i=0;i<5;i++){
-    const p:Point=[28,5.5,5+i*7.05]
-    lightbox(b,p,-Math.PI*.57,10,[6,1,2,4,9][i])
-    b.bar([28,-15,p[2]],[28,6,p[2]],.34,steel)
-  }
 }
 
 
@@ -297,7 +281,7 @@ export function motorway(b:Batch,course:Course,start:number){
     lantern(b,course,t,t%60===0?1:-1)
     if(course.id==='night')lantern(b,course,t,t%60===0?-1:1)
   }
-  if(start%300===0 && Math.abs(start+78-course.spec.length)>120)gantry(b,course,start+78)
+  if(start%300===0 && Math.abs(start+78-course.spec.length)>120&&(course.id!=='bay'||start>=600))gantry(b,course,start+78)
   if(course.id==='night')tokyo(b,course,start,rand)
-  else causeway(b,course,start,rand)
+  else causeway(b,course,start)
 }

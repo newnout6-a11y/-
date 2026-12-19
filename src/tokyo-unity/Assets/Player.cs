@@ -24,6 +24,7 @@ namespace Touge
         Matrix4x4 lakeVp;
         float mirrorTime=-10;
         const float LakeLevel=-81.85f;
+        const float HarbourLevel=-41f;
         Vector3 shadowOrigin;
         Matrix4x4 terrainMatrix;
         float probeTime=-10,probeSwap=-10,previousQuality=-1;
@@ -95,6 +96,7 @@ namespace Touge
             cmd.SetGlobalFloat("uDawn",frame[82]);
             cmd.SetGlobalFloat("_Focal",frame[80]);
             cmd.SetGlobalFloat("uRoadS",frame[6]);
+            cmd.SetGlobalVector("uLaneFrame",V(88));
             cmd.SetGlobalVector("_Window",V(8));
             cmd.SetGlobalVector("uTexel",new Vector4(1f/terrainShadow.width,1f/carShadow.width,0,0));
         }
@@ -216,27 +218,28 @@ namespace Touge
             cmd.SetGlobalFloat("uProbeHistory",history);
             cmd.SetGlobalFloat("uProbeWeight",.94f);
         }
-        // Reflect the view across Ashi. Project the saved texture with its own
+        // Reflect the view across Ashi or the bay. Project the saved texture with its own
         // matrix even between refreshes to keep the shoreline anchored.
         void Reflection(bool reset){
             Vector3 eye=V(32);
-            if(frame[1]!=1||frame[3]<.75f||eye.y> -32f||eye.y<LakeLevel)return;
+            bool bay=frame[1]==2;
+            if(frame[3]<.75f||frame[1]==0||(!bay&&(eye.y> -32f||eye.y<LakeLevel)))return;
             var vp=M(16);
             GeometryUtility.CalculateFrustumPlanes(vp,planes);
-            if(!GeometryUtility.TestPlanesAABB(planes,new Bounds(new Vector3(1044.5f,LakeLevel,-914.5f),
+            if(!bay&&!GeometryUtility.TestPlanesAABB(planes,new Bounds(new Vector3(1044.5f,LakeLevel,-914.5f),
                 new Vector3(1579f,.12f,1655f))))return;
             if(lake==null){
                 int w=Mathf.Clamp(frameTarget.width/3,192,768);
                 int h=Mathf.Clamp(frameTarget.height/3,128,540);
-                lake=Buffer("Ashi",w,h);
+                lake=Buffer("Water",w,h);
                 reset=true;
             }
             float t=frame[2];
-            float delay=frame[5]<.2f?.131f:frame[3]>1f?.032f:.056f;
+            float delay=frame[5]<.2f?.131f:bay?.099f:frame[3]>1f?.032f:.056f;
             if(reset||t-mirrorTime>=delay){
                 mirrorTime=t;
                 var mirror=Matrix4x4.identity;
-                mirror.m11=-1f;mirror.m13=LakeLevel*2;
+                mirror.m11=-1f;mirror.m13=(bay?HarbourLevel:LakeLevel)*2;
                 lakeVp=vp*mirror;
                 cmd.SetGlobalFloat("uMirror",-1f);
                 Begin(lake,Color.black);

@@ -10,7 +10,7 @@ export function pavement(course:Course, light:Light) {
   const loop=course.id==='pass'
   // Centre samples avoid affine shearing of paint markings through tighter bends.
   const cols=loop?5:lanes+1
-  for(let s=loop?0:-364;s<=(loop?course.extent:length+420);s+=loop?1:2){
+  for(let s=loop?0:-364;s<=course.pavementEnd;s+=loop?1:2){
     const shape=[course.edge(s,-1),course.edge(s,1),course.at(s+5).bend]
     for(let i=0;i<cols;i++){
       const lateral=loop?[-course.edge(s,-1)-.08,-half+.29,0,half-.29,course.edge(s,1)+.08][i]:(half+.08)*(i/lanes*2-1)

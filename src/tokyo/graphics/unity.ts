@@ -133,6 +133,7 @@ export class UnityStage extends Presentation {
     dst[h+84]=this.image(l.uWild.value)
     dst[h+85]=this.image(l.uBuilding.value)
     dst[h+86]=this.image(l.uProps.value)
+    l.uLaneFrame.value.toArray(dst,h+88)
     let count=0
     world.scene.traverseVisible(obj=>{
       if(!(obj instanceof Mesh)&&!(obj instanceof Points))return

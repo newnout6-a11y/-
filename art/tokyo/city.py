@@ -1,13 +1,12 @@
-"""Bake the road, skies, building interiors and neon shop/route signage.
-Run in the same Python environment as surfaces.py. All panels are original.
+"""Bake the road, building interiors and shop/route signage.
+Run outdoors.py sky separately for the three HDR skies.
 """
 from pathlib import Path
 from random import Random
 from functools import lru_cache
-import math
 import numpy as np
 import cv2
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / 'output/reboot/temp'
@@ -32,34 +31,6 @@ def pixels(x):
 def save(image, file, quality=90):
     image.save(OUT/(file+'.webp'), quality=quality, method=5)
     print(file, image.size)
-
-
-def skies():
-    # Encode graded sRGB skydomes separately from the high dynamic range
-    # panorama for indirect specular light (stored with a fourth-root curve).
-    def hdr(name):
-        return read(name+'.hdr')[:, :, ::-1].astype(np.float32)
-    for name, source, exposure, grade in [
-        ('night', 'industrial_sunset_02_puresky', .20, [.15, .32, .79]),
-        ('pass', 'belfast_sunset_puresky', .68, [1.24, .87, .83]),
-        ('bay', 'kloofendal_48d_partly_cloudy_puresky', 1.26, [.8, 1.06, 1.15])
-    ]:
-        data = hdr(source)
-        if name == 'night':
-            data = np.minimum(.78, data)
-        data = data * exposure
-        curve = data*(2.51*data+.03)/(data*(2.43*data+.59)+.14)
-        sky = (curve.clip(0,1)**.46) * grade
-        if name == 'night':
-            sky = sky * np.linspace(.18,1,1024).reshape(-1,1,1) + [.015,.034,.085]
-        elif name == 'pass':
-            sky = sky**[.85,1.19,1.15]
-        else:
-            sky = sky**[1.4,1.24,1.]
-        save(pixels(sky[:540]*255), name, 95)
-    for source, key, amount in [('shanghai_bund','city',1.9),('modern_buildings_night','studio',.26)]:
-        data = hdr(source)*amount
-        save(pixels(255*(data/12)**.25),key,93)
 
 
 def noise(res, k, amt):
@@ -212,10 +183,10 @@ def signs():
     for i,(text,bg,ink) in enumerate([
         ('東京自動車','#111937','#f6f1dd'),('ラーメン','#cc1b0f','#fff4dc'),
         ('未来科学','#077cb9','#ffffff'),('大黒駐車場','#ffe8be','#190e24'),
-        ('新宿ホテル','#2d113b','#ff3598'),('焼肉市場','#d72628','#fff3ca'),
-        ('夜間走行','#101934','#45e5ff'),('電気商会','#e8f5fc','#0966b7'),
-        ('大空不動産','#f1dcc5','#cd311f'),('ゲーム館','#17162e','#ff3652'),
-        ('寿司料理','#c42617','#fcfce3'),('カラオケ','#401090','#ffe340'),
+        ('新宿ホテル','#252535','#e8ce9a'),('焼肉市場','#a02e24','#fff3ca'),
+        ('夜間走行','#17394b','#d3e1d9'),('電気商会','#e8f5fc','#155477'),
+        ('大空不動産','#f1dcc5','#cd311f'),('ゲーム館','#222c3b','#f2b365'),
+        ('寿司料理','#a93c29','#fcfce3'),('カラオケ','#52333a','#ecddba'),
         ('東京銀行','#0a1d39','#e5faff'),('環状線','#058c76','#faffed'),
         ('書店本館','#e6dbd4','#17223f'),('渋谷温泉','#230c2d','#fb8b36')
     ]):
@@ -232,10 +203,10 @@ def signs():
     for i,(big,sub,bg,ink) in enumerate([
         ('高速道路','EXPRESSWAY','#052d31','#eeffff'),('走行注意','SLOW DOWN','#142230','#ff9227'),
         ('環状線','CIRCLE ROUTE','#00795c','#f3fffd'),('横浜','YOKOHAMA','#0058a6','#f6fffc'),
-        ('東京','TOKYO','#cc142f','#fff7dd'),('湾岸線','BAYSHORE','#034d3c','#ecfdfa'),
+        ('東京','TOKYO','#054437','#fffbe6'),('湾岸線','BAYSHORE','#034d3c','#ecfdfa'),
         ('箱根峠','HAKONE PASS','#02459a','#f6ffff'),('料金所','TOLL GATE','#00754b','#ecfff7'),
         ('夜間走行','MIDNIGHT','#14213e','#61eeff'),('東京急行','T O K Y O','#f6e5cf','#e14324'),
-        ('未来電気','HIKARI','#ff9c25','#1a1632'),('星空ホテル','HOTEL','#322047','#ff86c5'),
+        ('未来電気','HIKARI','#e2ad55','#1a1632'),('星空ホテル','HOTEL','#253844','#fff5cf'),
         ('大黒埠頭','DAIKOKU','#03133a','#fff6d6'),('東京通信','SIGNAL','#f83425','#fafff2'),
         ('自動車工場','MOTOR WORKS','#0a306b','#ffcc30'),('環状一号','ROUTE 01','#ededff','#121d50')
     ]):
@@ -260,7 +231,6 @@ def signs():
 
 
 if __name__=='__main__':
-    skies()
     tarmac()
     facades()
     signs()

@@ -289,6 +289,10 @@ export abstract class Presentation {
     const l=world.light
     const {x,y,z,heading}=q.place
     l.uHero.value.set(x,y,z,heading+q.yaw)
+    if(world.course.id==='night'){
+      const p=world.course.at(q.distance)
+      l.uLaneFrame.value.set(p.x,p.z,p.heading,q.distance)
+    }
     l.uLamps.value.set(q.headlights?1:.045,q.pose.brake,q.pose.signal,0)
     l.uTime.value=t;l.uRoadS.value=q.distance;l.uSpeed.value=q.speed
     l.uPixels.value=this.height

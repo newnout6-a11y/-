@@ -28,13 +28,23 @@ export function random(seed:number) {
 }
 const {sin,cos} = Math
 function direction(route:Route,s:number){
+  // The bridge deck is straight between its two anchorages. Beyond it the
+  // expressway turns around the docks, the ferries and the warehouse quays.
+  if(route==='bay'){
+    const shore=s-790
+    return smooth(shore/122)*(.442*sin(shore/177)+.17*sin(shore/92)+.165*cos(shore/314))
+  }
   const k=smooth((s-38)/105)
-  if(route==='bay') return k*(.49*sin(s/151)+.19*sin(s/74))
   return k*(.49*sin(s/119)+.16*sin(s/50))
 }
 function elevation(route:Route,s:number){
+  if(route==='bay'){
+    const rise=smooth((s+30)/420)*7.1
+    const descent=smooth((s-390)/785)*21.3
+    const shore=s-1175
+    return rise-descent+smooth(shore/157)*(3.91*sin(shore/165)+1.6*cos(shore/83))
+  }
   const k=smooth((s-65)/160)
-  if(route==='bay') return k*(4.5*sin(s/162)+2*cos(s/83))
   return k*(2.5*sin(s/125)+1.25*cos(s/52))
 }
 const before=480
@@ -57,6 +67,8 @@ export class Course {
       z-=2*cos(direction(id,s+1))
     }
   }
+  // The city roads continue beyond the finish so it stays in view on approach.
+  get pavementEnd(){return this.id==='pass'?this.extent:this.extent+420}
   edge(s:number,side:number){
     return this.id==='pass'?roadEdge(s,side):this.spec.half
   }

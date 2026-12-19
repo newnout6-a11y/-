@@ -44,6 +44,7 @@ header{left:var(--pad);right:auto;gap:1.2rem}
 .amount{display:inline-flex;align-items:center;gap:.32em;white-space:nowrap}
 .home{background:linear-gradient(to top,#10100ffc 0%,#100f0dd4 6%,#14120e78 15%,#19171517 23%,transparent 30%)}
 .wordmark{color:#1c1b19;filter:drop-shadow(0 1px 4px #fff5df3d);position:absolute;top:calc(var(--vertical) + .24rem);left:var(--pad);width:calc(16.4*var(--u))}
+.home.night .wordmark,.home.bay .wordmark{color:#fffdf7;filter:drop-shadow(0 1px 4px #15171988)}
 .mark{width:100%;display:block}
 .menu-bar{position:absolute;display:flex;align-items:center;justify-content:space-between;left:var(--pad);right:var(--pad);bottom:var(--vertical)}
 .primary,.secondary,.reward-btn{font-weight:670;min-height:max(42px,3.66rem);font-size:1.035rem;white-space:nowrap}

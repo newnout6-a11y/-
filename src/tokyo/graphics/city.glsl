@@ -137,13 +137,13 @@ vec3 fluid(vec2 uv){
 }
 void main(){
   int t=int(shade.a+.5);
-  if(uMirror<-.5&&w.y< -81.846)discard;
+  if(uMirror<-.5&&w.y<(uPhase==2?-40.996:-81.846))discard;
   if(t==80||t==81){
     vec3 terrain=landscape(w,normalize(vNorm),shade.rgb,vSt);
     gl_FragColor=vec4(outputLight(terrain),1.);
     return;
   }
-  if(t==82){
+  if(t==82||t==49){
     gl_FragColor=vec4(outputLight(reservoir(w)),1.);
     return;
   }
@@ -353,27 +353,35 @@ void main(){
     vec3 tex=textureGrad(uBlocks,uv,dFdx(vSt)*.247,dFdy(vSt)*.247).rgb;
     if(t<8){
       vec3 r=reflect(-eye,n);
-      vec3 refl=skyLod(normalize(r+vec3(.0,.076,.0)),2.);
+      vec3 refl=skyLod(normalize(r+vec3(.0,.021,.0)),2.);
       float edge=pow(1.-sat(dot(n,eye)),3.);
-      float window=smoothstep(.021,.13,tex.b);
-      float glass=window*(.12+.26*edge);
-      base*=vec3(.38,.43,.46)*(.16+.73*tex.r);
-      spec+=mix(vec3(.106,.148,.176),refl,smoothstep(-.1,.18,r.y))*glass;
-      base*=.48+.52*smoothstep(-10.,20.,w.y);
+      float window=smoothstep(.052,.28,tex.b);
+      float glass=window*(.153+.33*edge);
+      float plinth=smoothstep(-16.,46.,w.y);
+      vec3 tinted=base;
+      base*=vec3(.32,.354,.396)*(.43+.71*tex.r-.332*window);
+      spec+=mix(vec3(.031,.042,.061),refl,smoothstep(-.06,.423,r.y))*glass*(.42+.58*plinth);
+      base*=.573+.428*plinth;
+      if(uPhase==0){
+        float occupied=smoothstep(.25,.547,max(tex.g,tex.r));
+        spec+=linearize(tex)*tinted*(.089+.77*occupied)*vec3(1.19,.889,.672);
+        spec+=vec3(.028,.022,.011)*pow(plinth,3.);
+      }else{
+        spec+=linearize(tex)*.152;
+        base*=.775+.215*tinted;
+      }
     }else base*=tex*1.74;
   }else if(t>=16&&t<48){
     int k=t-16;
     vec2 uv=k<16?vec2((float(k)+.01+vSt.x*.98)/16.,vSt.y*.497+.001):
       vec2((float(k%4)+.006+vSt.x*.988)*.25,.5+(float((k-16)/4)+.01+vSt.y*.98)*.125);
     base*=linearize(texture2D(uSigns,uv).rgb);
-  }else if(t==49){
-    vec2 a=w.xz*vec2(.026,.148)+uTime*vec2(.007,.036);
-    vec3 ripple=tile(uRelief,1,a);
-    vec3 r=reflect(-eye,normalize(vec3((ripple.r-.5)*.6,1.,(ripple.g-.5)*.53)));
-    float edge=pow(1.-sat(eye.y),4.);
-    base=mix(vec3(.027,.169,.214),vec3(.11,.2,.27),edge);
-    spec+=skyLod(r,2.)*(.086+.49*edge);
-    spec+=uDirect*pow(sat(dot(r,uSun)),121.);
+    if(uPhase==0){
+      float warm=k<16?.487:k<24?.074:.16;
+      spec+=base*warm*vec3(1.032,.925,.797);
+    }
+  }else if(t==48){
+    if(uPhase==0)spec+=base*.914;
   }else if(t>=50&&t<=55){
     vec3 map=tile(uGround,t-50,vSt);
     vec3 norm=tile(uRelief,t-50,vSt)*2.-1.;

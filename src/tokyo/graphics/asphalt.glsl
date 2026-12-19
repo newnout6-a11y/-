@@ -73,6 +73,13 @@ void main(){
   vec3 r=reflect(-v,nor);
   float angle=1.-sat(dot(nor,v));
   vec3 col=base*daylight(nor,shadow);
+  if(uPhase==0){
+    vec2 right=normalize((dFdx(w.xz)*dFdy(s)-dFdy(w.xz)*dFdx(s))*sign(dFdx(x)*dFdy(s)-dFdy(x)*dFdx(s)));
+    vec3 reflection;
+    vec3 pool=carriageLight(road,right,nor,v,39.,reflection);
+    col+=base*pool*(.799+.45*noise);
+    col+=reflection*(.125+.116*grit.g);
+  }
   vec3 normalSpec=vec3(.021,.024,.03)*(.61+.47*grit.r)*(.42+.72*angle*angle);
   float light=pow(sat(dot(r,uSun)),22.);
   col+=uDirect*light*shadow*(.119+.042*noise)*(1.-paint*.44);

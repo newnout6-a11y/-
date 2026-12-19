@@ -6,7 +6,8 @@ import {startup} from '../loading'
 import type { Vehicle } from '../cars'
 import type { Route } from '../course'
 
-const urls = import.meta.glob(['../media/cars/*','../media/world/*'],{eager:true,query:'?url',import:'default'}) as Record<string,string>
+const urls = import.meta.glob(['../media/cars/*','../media/world/*.webp','!../media/world/*-card.webp'],
+  {eager:true,query:'?url',import:'default'}) as Record<string,string>
 const textures = new Map<string, Promise<Texture>>()
 const images = new TextureLoader()
 export function texture(name:string) {
@@ -20,8 +21,14 @@ export function texture(name:string) {
   return textures.get(name)!
 }
 export async function scenery(route:Route) {
-  const [land,maps]=await Promise.all([route==='pass'?highlands():undefined,Promise.all(
-    [route,'blocks','signs','tarmac','wear','aggregate','ground','relief','canopy','prefecture','grove','exposure','wild','buildings','props']
+  // Unity binds the full material table even when a pass won't sample it.
+  // Alias unused maps to the resident road texture to avoid allocating the
+  // forest, terrain and workshop on a fresh start in either city.
+  const mountain=route==='pass'
+  const countryside=(id:string)=>mountain?id:'wear'
+  const [land,maps]=await Promise.all([mountain?highlands():undefined,Promise.all(
+    [route,'blocks',mountain?'wear':'signs','tarmac','wear','aggregate',countryside('ground'),route==='night'?'wear':'relief',
+      ...['canopy','prefecture','grove','exposure','wild','buildings','props'].map(countryside)]
       .map(n=>texture('world/'+n)))])
   const [sky,blocks,signs,tarmac,wear,aggregate,ground,relief,canopy,prefecture,grove,exposure,wild,buildings,props]=maps
   return {land,sky,blocks,signs,tarmac,wear,aggregate,ground,relief,canopy,prefecture,grove,exposure,wild,buildings,props}
