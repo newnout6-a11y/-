@@ -29,7 +29,9 @@ await playtest('impacts-check',async({page,boot,press,screen,folder})=>{
       function frame(){
         const q=window.__touge.snapshot,s=q.distance,v=q.speed
         const look=Math.max(5.3,Math.min(18,v*.58))
-        const x=board?1.81+3.86*smooth((s+look-1)/27)-4.7*smooth((s+look-35)/18):road.lane(1)
+        // Keep the approach line up to the board at 37 m. Turning back
+        // before it makes the quicker rack steer clear of the impact.
+        const x=board?1.81+3.86*smooth((s+look-1)/27)-4.7*smooth((s+look-37)/18):road.lane(1)
         const here=q.place,there=road.at(s+look,x)
         const error=Math.atan2(there.x-here.x,here.z-there.z)-here.heading-q.yaw
         const omega=(q.yaw-last)/Math.max(.008,Math.abs(s-(record.lastS??0))/Math.max(v,.1))

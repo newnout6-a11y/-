@@ -29,6 +29,24 @@ function pad(id:CarId,speed:number,assisted=true){
   return {car,u,step,time:ticks*dt}
 }
 
+test('flooring the throttle from rest hooks up in every car, with either steering setting',()=>{
+  for(const id of fleet)for(const assist of [true,false]){
+    const {car:c,step}=pad(id,0,assist)
+    let spin=0,heat=0
+    for(let i=0;i<9/dt&&c.speed<100/3.6;i++){
+      step()
+      for(const wheel of c.wheels){
+        spin=max(spin,wheel.slipRatio)
+        heat=max(heat,wheel.heat)
+      }
+    }
+    const label=id+' assist='+assist
+    assert.ok(c.speed>=100/3.6,label+' failed to accelerate')
+    assert.ok(spin<.06&&heat<.1,label+' wheelspin '+spin+', heat '+heat)
+    assert.ok(abs(c.x)<.001&&abs(c.slide)<.001,label+' pulled sideways')
+  }
+})
+
 test('Skyline responds to a steering tap at 80 km/h and quickly takes opposite lock',()=>{
   const {car,u,step}=pad('r34',80/3.6)
   u.gas=.24
@@ -41,6 +59,23 @@ test('Skyline responds to a steering tap at 80 km/h and quickly takes opposite l
   u.steer=-1
   for(let i=0;i<10;i++)step()
   assert.ok(car.steer<0)
+})
+
+test('a fast change of line bites early and settles on the gas without a handbrake',()=>{
+  for(const id of fleet)for(const assist of [true,false])for(const kmh of [80,120]){
+    const {car:c,u,step}=pad(id,kmh/3.6,assist)
+    const label=id+' '+kmh+' assist='+assist
+    let peak=0
+    for(let i=0;i<300;i++){
+      u.steer=i<90?1:i<180?-1:0
+      step()
+      peak=max(peak,abs(c.slide))
+      if(i===71&&assist)assert.ok(c.x>1.4,label+' moved only '+c.x+' m in 600 ms')
+      if(i===89&&id==='r34'&&kmh===80)assert.ok(c.scrub<.12,'unloaded front wheel squeal')
+    }
+    assert.ok(peak<.11,label+' slid '+peak)
+    assert.ok(c.forward>kmh/3.6*.9&&abs(c.slide)<.02&&abs(c.omega)<.06,label+' exit')
+  }
 })
 
 test('fast turn-in remains available on throttle, without initiating a drift',()=>{
@@ -95,6 +130,108 @@ test('a short keyboard flick initiates a drift and releasing the wheel settles i
     }
     assert.ok(drift>5&&peak<.61,id+' '+kmh+' drift '+drift)
     assert.ok(c.forward>9&&abs(c.slide)<.03&&abs(c.omega)<.08,id+' '+kmh+' exit')
+  }
+})
+
+test('a single handbrake tap links opposite drifts on power or with a short lift',()=>{
+  for(const id of fleet)for(const kmh of [50,60,80,110])for(const side of [-1,1]){
+    // Include a handbrake tap that has already ended when steering begins.
+    for(const lead of [-14,0,15]){
+      const {car:c,u,step}=pad(id,kmh/3.6)
+      const label=[id,kmh,side,lead].join(' ')
+      const pull=max(0,lead),turn=max(0,-lead)
+      let first=0,second=0,last=0,change=Infinity,peak=0
+      for(let i=0;i<480;i++){
+        u.steer=i<turn?0:i<144?side:i<288?-side:0
+        u.handbrake=i>=pull&&i<pull+8
+        u.gas=side===1&&i>=138&&i<154?0:1
+        step()
+        const angle=c.slide*side
+        peak=max(peak,abs(angle))
+        if(c.forward>7&&c.speed>9&&max(c.wheels[2].heat,c.wheels[3].heat)>.08){
+          if(angle>.14){first+=dt;last=i}
+          if(angle<-.14){
+            if(!second)change=(i-last-1)*dt
+            second+=dt
+          }
+        }
+      }
+      assert.ok(first>.5&&second>.5&&change<.37,label+' slide times '+[first,change,second])
+      assert.ok(peak<.7&&abs(c.slide)<.03&&abs(c.omega)<.08,label+' recovery')
+    }
+  }
+})
+
+test('a straight handbrake tap cannot arm an unrelated turn or survive a reset',()=>{
+  for(const reset of [false,true]){
+    const {car:c,u,step}=pad('r34',65/3.6)
+    u.handbrake=true
+    for(let i=0;i<8;i++)step()
+    u.handbrake=false
+    if(reset){
+      c.set(-215,0)
+      c.forward=18
+      for(const wheel of c.wheels)wheel.reset(c.forward)
+    }else{
+      for(let i=0;i<24;i++)step()
+    }
+    u.steer=1
+    for(let i=0;i<120;i++){
+      step()
+      assert.ok(abs(c.slide)<.1&&c.wheels[2].speed>0&&c.wheels[3].speed>0)
+    }
+  }
+})
+
+test('throttle meters the angle and a short correction catches the slide without switching sides',()=>{
+  for(const id of fleet){
+    const hold=(gas:number)=>{
+      const {car:c,u,step}=pad(id,80/3.6)
+      u.steer=1
+      for(let i=0;i<192;i++){
+        u.gas=i<90?1:gas
+        u.handbrake=i<8
+        step()
+      }
+      const angle=c.slide
+      if(gas===1){
+        for(let i=0;i<160;i++){
+          u.steer=i<12?-1:0
+          step()
+          assert.ok(c.slide>-.07,id+' snapped into the other turn')
+        }
+        assert.ok(abs(c.slide)<.02&&abs(c.omega)<.06,id+' failed to straighten')
+      }
+      return angle
+    }
+    const full=hold(1),partial=hold(.55),lift=hold(0)
+    assert.ok(full>partial+.07&&partial>lift+.12,id+' throttle response '+[full,partial,lift])
+  }
+})
+
+test('the first right-left on Hakone banks one continuous drift with no second pull',()=>{
+  // Metres from the grid to turn-in and to the steering reversal.
+  const marks:Record<CarId,[number,number]>={
+    r34:[80,152],supra:[81,151],bmw:[82,151],mustang:[76,150],lada:[82,150],italia:[73,152]
+  }
+  for(const id of fleet){
+    const d=new Drive(mountain,id,45,true),u={...neutral(),gas:1}
+    const [entry,change]=marks[id]
+    let left=0,right=0
+    for(let i=0;i<15/dt&&d.distance<240;i++){
+      const s=d.distance
+      u.steer=s<entry?0:s<change?1:s<194?-1:0
+      u.handbrake=s>=entry&&s<entry+3
+      d.tick(u)
+      if(d.sliding){
+        if(d.slip>0)right+=d.speed*dt
+        else left+=d.speed*dt
+      }
+      assert.ok(!d.atRail,id+' rail at '+s)
+    }
+    assert.ok(d.distance>=240&&d.crashes===0&&d.speed>23,id+' exit')
+    assert.ok(right>50&&left>35&&d.bestClean===Math.round(right+left),id+' linked '+d.bestClean)
+    d.dispose()
   }
 })
 

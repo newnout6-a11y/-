@@ -205,8 +205,8 @@ export function markup(state:Stats) {
           [t('Круиз-контроль','Cruise control'),'F'],[t('Изменить скорость','Adjust cruise'),'− / +'],
           [t('Карта','Map'),'N'],[t('Фоторежим','Photo mode'),'Z'],[t('Сначала','Restart'),'R']])}
         <p>${prefs.assist?
-          t('Держи газ, на входе в поворот поверни руль и коротко нажми ручник. Чтобы выйти из заноса, отпусти руль и оставь газ. Помощь в вождении подхватит контрруль.',
-            'Stay on the gas, steer into the bend and tap the handbrake. Release steering to exit and keep the throttle on. Driving assist applies opposite lock.'):
+          t('На газу поверни и коротко нажми ручник. Сбавь газ, чтобы уменьшить угол. Для перекладки держи руль в другую сторону и добавь газ. Для выхода отпусти руль.',
+            'Steer on the gas and tap the handbrake. Ease off to reduce the angle. Hold the opposite direction and add gas to link the next bend. Release steering to exit.'):
           t('На 60–80 км/ч поверни и коротко нажми ручник. Когда задняя ось заскользит, поверни руль в сторону заноса и дозируй газ. Выпрями руль на выходе.',
             'At 60–80 km/h, turn in and tap the handbrake. As the rear slides, countersteer and balance the throttle. Unwind the steering on exit.')}</p>
         <p>${t('V открывает видео с устройства. Потяни за кадр, чтобы сдвинуть его. Ещё раз V ставит видео на паузу.','V opens a video from your device. Drag the picture to move it. Press V again to pause the video.')}</p>

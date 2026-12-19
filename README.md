@@ -4,10 +4,13 @@ Double-click `Play Tokyo.cmd` on Windows to open the local game. Keep the server
 window open. The default address is [127.0.0.1:5317](http://127.0.0.1:5317/).
 Use the same browser and address to keep your garage and personal bests.
 
-Choose **Free drift** for the 9.3 km Hakone loop. Hold W, steer right with D
-at the first bend and tap Space as you turn in. With driving assist on, release
-D and stay on the gas to straighten out. If your keyboard drops the third
-key, use the right mouse button or J for the handbrake.
+Choose **Free drift** for the 9.3 km Hakone loop. Hold W and use A or D for
+ordinary turns. To drift, tap Space as you turn in. Ease off the gas to
+reduce the angle. With driving assist on, a short tap of the opposite key
+catches the slide. To link two bends, hold the opposite key and get back on
+the gas as the car changes direction. Release steering to straighten out.
+If your keyboard drops the third key, use the right mouse button or J for
+the handbrake.
 
 | In the car | Controls |
 | --- | --- |

@@ -1,6 +1,6 @@
 import {clamp} from '../course'
 
-const {abs,atan2,hypot,max,min,sign,sqrt}=Math
+const {abs,atan2,hypot,max,sign,sqrt}=Math
 
 // Speeds are m/s at the tread (omega * radius). Torque divided by radius
 // and rotational inertia divided by radius squared then have units N and kg.
@@ -35,9 +35,12 @@ function gain(r2:number,sliding:number){
 export function patch(w:Wheel,h:number,vx:number,vy:number,drive:number,brake:number,
                       inertia:number,mu:number,peakAngle:number,sliding:number){
   const ref=max(1.6,abs(vx))
-  const slipScale=.116*ref
+  // The driven tread reaches peak traction at less slip than a tyre
+  // under braking. Keep the braking peak in step with the ABS threshold.
   const alpha=atan2(vy,ref)
   const y=alpha/peakAngle
+  const traction=drive*vx>0&&!brake?max(0,1-abs(y)):0
+  const slipScale=(.116-.036*traction)*ref
   const yy=y*y
   const limit=w.load*mu
   const response=h/inertia
@@ -73,8 +76,10 @@ export function patch(w:Wheel,h:number,vx:number,vy:number,drive:number,brake:nu
   w.slipRatio=(w.speed-vx)/ref
   w.slipAngle=alpha
   w.distance+=w.speed*h
-  // Power lost to sliding, scaled per unit weight for audio and tyre smoke.
-  w.heat=min(1,max(0,((w.speed-vx)*w.fx-vy*w.fy)/max(w.load,50)-1.05)/8)
+  // Rolling deformation below the peak should not sound or smoke like
+  // a burnout. Fade out an unloaded inner wheel below 1.4 kN as well.
+  const loss=((w.speed-vx)*w.fx-vy*w.fy)/max(w.load,1400)
+  w.heat=clamp((loss-1.05)/8,0,1)*clamp((x*x+yy-.75)/1.25,0,1)
 }
 
 /** Transfer a limited amount of the available torque from the faster half
