@@ -6,6 +6,20 @@
 .tour-book{display:grid;gap:.47em;margin-bottom:.67em}
 .tour-book span{display:flex;justify-content:center;align-items:center;gap:.45em}
 .tour-book b,.tour-book .ic{color:var(--ice)}
+.results .objective span{display:inline-flex;align-items:center;gap:.37em}
+.results .objective.met span,.hud #mission.met{color:#a8edbf}
+.results .objective strong{white-space:nowrap}
+.results .objective .ic{width:1.16em;height:1.16em}
+.hud #mission.met::before{content:"✓  "}
+@media(max-height:370px){
+ .results .line{padding:.48rem .1rem}
+ .results .receipt{gap:.55rem}
+ .results .prize{font-size:2.05rem}
+}
+@media(orientation:portrait) and (max-height:615px){
+ .results .line{padding:.47rem .1rem}
+ .results .receipt,.results .continue{gap:.55rem}
+}
 .tour-book p{margin-top:.38em;font-size:max(12px,.9rem);font-weight:480}
 @media (max-width:1020px),(max-aspect-ratio:3/2){
  .home .quick .link{display:grid;gap:.35em;justify-items:center;padding-inline:.27rem;font-size:max(.97rem,11px)}

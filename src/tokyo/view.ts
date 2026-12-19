@@ -2,7 +2,7 @@ import { type CarId, cars, finishes, wheels, fleet } from './cars'
 import {along,type Sight} from './tour'
 import {guidePage} from './guide'
 import {direction,distanceLabel,itinerary,type Guide} from './navigation'
-import { courses, type Route, clamp } from './course'
+import { courses, type Route, clamp, closePassGoal, driftGoal, trialLength } from './course'
 import type { Language } from './platform'
 import { type Profile, type Prize } from './profile'
 import { icon, type Icon, credit, mark } from './icons'
@@ -21,8 +21,8 @@ export const chrono=(seconds:number)=>{
 }
 export const hex=(n:number)=>'#'+n.toString(16).padStart(6,'0')
 const labels={
-  night:['Шашки','Сюто C1','Проведи 5 близких обгонов','Traffic','Shuto C1','Make 5 close passes'],
-  pass:['Дрифт','Перевал Хаконе','Проедь 350 м в заносе','Drift','Hakone pass','Drift for 350 m'],
+  night:['Шашки','Сюто C1','Проведи '+closePassGoal+' близких обгонов','Traffic','Shuto C1','Make '+closePassGoal+' close passes'],
+  pass:['Дрифт','Перевал Хаконе','Проедь '+driftGoal+' м в заносе','Drift','Hakone pass','Drift for '+driftGoal+' m'],
   bay:['Гонка','Токийский залив','Финишируй первым','Sprint','Tokyo Bay','Finish first'],
 }
 const tip:Record<Incident,[string,string]>={
@@ -103,7 +103,7 @@ export function markup(state:Stats) {
           <div class="launch">
             <button data-act="play" class="primary enter">
               <span><strong>${!owned?t('Тест-драйв','Test drive'):p.tour?t('Свободный дрифт','Free drift'):text(route,0)}</strong>
-              <small>${!owned?t('850 м без наград','850 m without rewards'):p.tour?t('Хаконе · 9,3 км без таймера','Hakone · 9.3 km without a timer'):text(route,1)+' · '+km(courses[route].length,ru)}</small></span>
+              <small>${!owned?trialLength+t(' м без наград',' m without rewards'):p.tour?t('Хаконе · 9,3 км без таймера','Hakone · 9.3 km without a timer'):text(route,1)+' · '+km(courses[route].length,ru)}</small></span>
               ${icon('arrow')}
             </button>
           </div>
@@ -123,7 +123,7 @@ export function markup(state:Stats) {
         <small>${t('Цена машины','Car price')}</small><strong>${cash(c.price)}</strong>
         <div class="progress"><i style="width:${Math.min(100,p.cash/c.price*100)}%"></i></div>
         <p>${p.cash<c.price?t('Осталось накопить ','Still needed ')+num(c.price-p.cash):t('Хватает на покупку','Ready to buy')}</p>
-        <p>${t('Можно бесплатно проехать первые 850 м. Без наград и списаний.','Try the first 850 m for free. No rewards or charges.')}</p>
+        <p>${t('Первые '+trialLength+' м бесплатно. Без наград и списаний.','Try the first '+trialLength+' m for free. No rewards or charges.')}</p>
       </div>`
       return `<section class="garage">
         ${header(t('Гараж','Garage'))}<div class="corner">${wallet}</div>
@@ -226,7 +226,7 @@ export function markup(state:Stats) {
         ${p.tour&&!trial?`<div class="tour-book">
           <span>${icon('path')}${t('Лучший занос','Best drift')} <b>${num(p.longestDrift)}${t(' м',' m')}</b></span>
           <span>${credit}${ledger}</span>
-          <p>${t('Выход без удара от 13 м даёт 1 ¢ за метр.','Drift 13 m or more and exit cleanly for 1 ¢ per metre.')}</p>
+          <p>${t('Проедь в заносе хотя бы 13 м и выйди без удара. За каждый метр получишь 1 ¢.','Drift 13 m or more and exit cleanly for 1 ¢ per metre.')}</p>
         </div>`:''}
         ${start('resume',t('Продолжить','Resume'))}
         ${p.tour&&!trial?bid('routes',t('Карта Хаконе','Hakone map'),'secondary',icon('map')):''}
@@ -248,6 +248,12 @@ export function markup(state:Stats) {
       const progress=p.owned.length<fleet.length
       const target=cars[p.goal]
       const end=r.completed?t('Финиш','Finish'):t('Время вышло','Time up')
+      const metres=t(' м',' m')
+      const targetLabel=route==='pass'?t('В заносе','Drifting'):t('Близкие обгоны','Close passes')
+      const progressLabel=route==='pass'?num(r.drift)+' / '+driftGoal+metres:num(r.close)+' / '+closePassGoal
+      const objective=r.objective?t('Цель выполнена','Goal met'):
+        r.completed&&route==='pass'&&r.drift<driftGoal?
+        t('Не хватило ','Short by ')+num(driftGoal-r.drift)+metres:targetLabel
       const line=(k:string,v:string)=>`<div class="line"><span>${k}</span><strong>${v}</strong></div>`
       return `<section class="sheet results">
         <div class="receipt">
@@ -257,8 +263,10 @@ export function markup(state:Stats) {
         <div class="summary">
           ${line(t('Время','Time'),chrono(r.time)+(route==='bay'&&prize.record?' ★':''))}
           ${line(t('Очки','Score'),num(r.score)+(route==='night'&&prize.record?' ★':''))}
-          ${line(route==='pass'?t('Дрифт','Drift'):t('Близкие обгоны','Close passes'),route==='pass'?num(r.drift)+t(' м',' m')+(prize.record?' ★':''):num(r.close))}
-          ${route==='pass'?line(t('Лучший занос','Best drift'),num(r.bestDrift)+t(' м',' m')):''}
+          ${route==='bay'?line(targetLabel,num(r.close)):`<div class="line objective${r.objective?' met':''}">
+            <span>${r.objective?icon('check'):''}${objective}</span><strong>${progressLabel}</strong>
+          </div>`}
+          ${route==='pass'?line(t('Лучший занос','Best drift'),num(r.bestDrift)+metres):''}
           ${line(t('Макс. скорость','Top speed'),num(r.maxSpeed)+t(' км/ч',' km/h'))}
           ${prize.bonus?line(t('Бонус дня','Daily bonus'),'+ '+num(prize.bonus)):''}
           ${prize.extra?line(t('Бонус за видео','Video bonus'),'+ '+num(prize.earned)):''}
@@ -338,7 +346,7 @@ export class HUD {
     const ru=this.lang==='ru'
     const t=(a:string,b:string)=>ru?a:b
     const id=d.course.id, spec=d.course.spec
-    const limit=trial?850:spec.length
+    const limit=trial?trialLength:spec.length
     const set=(key:string,txt:string)=>{
       const n=this.nodes[key]
       if(n&&n.textContent!==txt)n.textContent=txt
@@ -365,7 +373,7 @@ export class HUD {
         status=t('До цели','Destination')+'   ·   '+distanceLabel(Math.round(plan.distance/10)*10,ru)
       }
       set('stat',trial?t('Тест-драйв','Test drive'):status)
-      set('mission',trial?num(Math.max(0,850-d.odometer))+t(' м',' m'):status?point?.name[ru?0:1]??'':'')
+      set('mission',trial?num(Math.ceil(Math.max(0,limit-d.odometer)))+t(' м',' m'):status?point?.name[ru?0:1]??'':'')
       set('limit',cruising?num(cruising*3.6):touch?'':'F')
       this.nodes.hold.classList.toggle('active',cruising>0)
       this.nodes.hold.setAttribute('aria-pressed',String(cruising>0))
@@ -381,13 +389,15 @@ export class HUD {
         lesson||(!touch&&d.odometer<22?t('Тяни мышью для обзора     Пробел   Ручник','Drag to look around     Space   Handbrake'):''))
       return
     }
-    set('dist',num(Math.max(0,limit-d.distance))+t(' м',' m'))
-    set('time',trial?'':chrono(d.remaining).slice(0,-3))
+    const travelled=trial?d.odometer:d.distance
+    set('dist',num(Math.ceil(Math.max(0,limit-travelled)))+t(' м',' m'))
+    set('time',trial?'':chrono(Math.ceil(d.remaining)).slice(0,-3))
     set('stat',trial?cars[d.car].model:id==='bay'?d.rank+' / 3':num(d.score))
     set('mission',trial?t('Без наград','No rewards'):id==='bay'?t('Финишируй первым','Finish first'):
-      id==='night'?num(d.close)+' / 5 '+t('близких обгонов','close passes'):
-      num(d.drift)+' / 350 '+t('м в заносе','m drift'))
-    pct('meter',d.distance/limit)
+      id==='night'?num(d.close)+' / '+closePassGoal+t(' близких обгонов',' close passes'):
+      num(d.driftMetres)+' / '+driftGoal+t(' м в заносе',' m drift'))
+    this.nodes.mission.classList.toggle('met',!trial&&id!=='bay'&&d.objective)
+    pct('meter',travelled/limit)
     pct('fuel',d.fuel)
     pct('rev',d.rpm/d.stats.rpm)
     const last=d.events.at(-1)
@@ -402,7 +412,7 @@ export class HUD {
     set('hint',warmup>.05?trial?t('Тест-драйв','Test drive'):labels[id][ru?0:3]:
       !touch&&d.time>2&&(Math.cos(d.yaw)<0||d.atRail&&d.speed<3)?t('X  ·  Вернуть машину','X  ·  Recover'):
       d.speed<3?t(touch?'Нажми на газ':'W  ·  Газ',touch?'Press gas':'W  ·  Gas'):
-      trial&&d.time<1.3?t('850 м без наград','850 m · no rewards'):
+      trial&&d.time<1.3?trialLength+t(' м без наград',' m · no rewards'):
       lesson?lesson:
       id==='bay'&&d.time<2.6?t('Между конусами — запас нитро','Drive between cones for nitro'):
       id==='night'&&d.time<2.6?t('Обгоняй рядом с машинами','Pass close to traffic'):

@@ -1,5 +1,6 @@
 import {lapLength} from './hakone'
 import {sights} from './tour'
+import {trialLength} from './course'
 import {icon,credit} from './icons'
 import {perStop,perSection,type Profile} from './profile'
 import {canStart,distanceLabel,itinerary,project,traceRoad,type Guide} from './navigation'
@@ -31,7 +32,7 @@ export function guidePage(g:Guide,p:Profile,ru:boolean,trial:boolean){
   const start=trial?t('Тест-драйв','Test drive'):here&&g.target===stop?t('Продолжить','Resume'):known?
     t(here?'Переместиться':'Поехать отсюда',here?'Travel here':'Start here'):
     t(here?'Проложить путь':'Поехать сюда',here?'Set destination':'Drive here')
-  const caption=trial?t('850 м на выбранной машине','850 m in the selected car'):
+  const caption=trial?trialLength+t(' м на выбранной машине',' m in the selected car'):
     seen?t('Остановка открыта','Stop unlocked'):stop.id==='pass'?
     t('Свободная езда','Free drive')+' · '+credit+perSection+t(' за 500 м',' per 500 m'):
     t('Остановись на парковке','Pull into the parking bay')+' · '+credit+'+'+perStop

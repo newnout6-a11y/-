@@ -9,6 +9,9 @@ export const courses = {
   bay: {length: 3560, lanes: 3, lane: 3.85, half: 6.55, duration: 105},
 } as const
 export type Route = keyof typeof courses
+export const driftGoal=350
+export const closePassGoal=5
+export const trialLength=850
 export type Frame = { x:number, y:number, z:number, heading:number, pitch:number, bend:number }
 export const clamp = (x:number, lo:number, hi:number) => Math.max(lo,Math.min(x,hi))
 export const damp = (value:number,target:number,speed:number,dt:number) =>

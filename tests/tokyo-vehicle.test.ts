@@ -33,6 +33,37 @@ test('A parked car can steer and signal without ever starting the outing',()=>{
   assert.equal(d.odometer,0)
 })
 
+test('timed drift shows the same whole metres for the HUD, the objective and the record',()=>{
+  for(const value of [349.999,350,373.6]){
+    const d=new Drive(pass,'r34')
+    run(d,.41,{steer:1,gas:1})
+    d.moveTo(pass.spec.length,0)
+    d.drift=d.bestDrift=value
+    assert.equal(d.driftMetres,Math.floor(value))
+    assert.equal(d.objective,value>=350)
+    run(d,dt,{gas:1})
+    assert.ok(d.done?.completed)
+    assert.equal(d.done!.objective,value>=350)
+    assert.equal(d.done!.drift,Math.floor(value))
+    assert.equal(d.done!.bestDrift,Math.floor(value))
+    d.dispose()
+  }
+})
+
+test('the time limit cuts off a last partial tick, including attempts in reverse',()=>{
+  const d=new Drive(pass,'r34')
+  run(d,.4,{steer:1,gas:1})
+  d.moveTo(-13,0)
+  d.drift=361
+  d.time=pass.spec.duration-.002
+  run(d,dt,{gas:1})
+  assert.equal(d.done?.time,pass.spec.duration)
+  assert.equal(d.done?.completed,false)
+  assert.equal(d.done?.distance,0)
+  assert.equal(d.done?.objective,false)
+  d.dispose()
+})
+
 for(const id of fleet){
   test(id+' starts manually, coasts, stops and reverses intentionally on grades',()=>{
     const d=new Drive(pass,id,23,true)

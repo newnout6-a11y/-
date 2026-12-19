@@ -1,5 +1,5 @@
 import { cars,fleet,stock,type CarId } from './cars'
-import { Course,courses,damp,clamp,smooth,type Route } from './course'
+import { Course,courses,damp,clamp,smooth,trialLength,type Route } from './course'
 import type { Drive } from './drive'
 import {beginLoading,startup,allRequested,endLoading} from './loading'
 import {canStart,itinerary,openGuide,stopPosition,type Departure} from './navigation'
@@ -168,7 +168,10 @@ export class Game {
     this.hud=undefined
     document.body.dataset.view=screen
     ui.innerHTML=markup(this.state)
-    if(screen==='drive')this.hud=new HUD(ui,this.state.lang,this.p.longestDrift<25&&this.p.records.pass.drift<50)
+    if(screen==='drive'&&this.drive){
+      this.hud=new HUD(ui,this.state.lang,this.p.longestDrift<25&&this.p.records.pass.drift<50)
+      this.hud.update(this.drive,this.state.trial,this.entry,this.state.touch)
+    }
     this.sound()
     this.platform.gameplay(screen==='drive'&&this.entry<=0)
   }
@@ -565,7 +568,7 @@ export class Game {
         d.tick(input)
         this.input.consumed()
         this.acc-=dt
-        if(d.done||s.trial&&d.odometer>=850){this.complete();break}
+        if(d.done||s.trial&&d.odometer>=trialLength){this.complete();break}
       }
       this.deposit()
       const e=d.events.at(-1)

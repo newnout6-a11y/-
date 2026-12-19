@@ -1,5 +1,5 @@
 import {cars,type CarId} from './cars'
-import {Course,clamp,damp,type Route} from './course'
+import {Course,clamp,damp,closePassGoal,driftGoal,type Route} from './course'
 import {VehicleDynamics,still} from './vehicle'
 import {along,closestSight,parkedAt,type Sight} from './tour'
 import {Contacts} from './physics/contacts'
@@ -164,8 +164,11 @@ export class Drive {
       (this.free?abs(car.progress):car.progress)>this.speed*.45
   }
   get nextZone(){return this.gates[this.nextGate]}
+  // Show only metres already earned. Rounding 349.6 to 350 would show a
+  // completed objective but leave the player without the daily bonus.
+  get driftMetres(){return Math.floor(this.drift)}
   get objective(){
-    return this.course.id==='night'?this.close>=5:this.course.id==='pass'?this.drift>=350:this.rank===1
+    return this.course.id==='night'?this.close>=closePassGoal:this.course.id==='pass'?this.driftMetres>=driftGoal:this.rank===1
   }
   private notice(key:Incident,qty=0){
     this.events.push({key,qty,at:this.time})
@@ -257,7 +260,7 @@ export class Drive {
       if(zone.collected){this.collected++;this.add('gate',260,.24)}
       this.nextGate++
     }
-    if(this.time>=this.course.spec.duration||this.distance>=this.course.spec.length)this.end()
+    if(this.remaining<1e-9||this.distance>=this.course.spec.length)this.end()
   }
   private driftScore(metres:number,step:number){
     // Link a brief transition to the opposite lock, but discard the open
@@ -339,7 +342,11 @@ export class Drive {
       if(input.gas>=.02||this.free&&input.brake>.05)this.waiting=false
       else input={...input,gas:0,brake:0}
     }
-    if(!this.waiting)this.time+=step
+    if(!this.waiting){
+      if(!this.free)step=min(step,this.remaining)
+      if(step<=0){this.end();return}
+      this.time+=step
+    }
     this.blink+=step
     if(!this.waiting&&(abs(input.steer)>.1||input.brake>.12||input.nitro))this.controlTime+=step
     this.grace-=step;this.boostWait-=step
@@ -375,9 +382,9 @@ export class Drive {
   private end(){
     const completed=this.distance>=this.course.spec.length
     this.notice(completed?'finish':'lost')
-    this.done={route:this.course.id,car:this.car,completed,distance:Math.round(this.distance),time:this.time,
-      score:Math.round(this.score),close:this.close,overtakes:this.passes,drift:Math.round(this.drift),
-      bestDrift:Math.round(this.bestDrift),place:this.rank,gates:this.collected,combo:this.bestCombo,
+    this.done={route:this.course.id,car:this.car,completed,distance:Math.max(0,Math.round(this.distance)),time:this.time,
+      score:Math.round(this.score),close:this.close,overtakes:this.passes,drift:this.driftMetres,
+      bestDrift:Math.floor(this.bestDrift),place:this.rank,gates:this.collected,combo:this.bestCombo,
       crashes:this.crashes,active:this.active,maxSpeed:Math.round(this.maxSpeed),objective:this.objective&&completed&&this.active}
   }
 }
