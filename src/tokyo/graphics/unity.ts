@@ -59,6 +59,9 @@ export class UnityStage extends Presentation {
     })
   }
   rendered(){
+    // OnPostRender runs before Unity submits the final camera commands.
+    // Read once the player has returned, still in this animation frame.
+    if(this.shutter)queueMicrotask(()=>this.shutter?.(this.canvas))
     if(this.presented){
       this.presented()
       this.presented=undefined
@@ -125,6 +128,7 @@ export class UnityStage extends Presentation {
     const {lane,half,lanes,length:finish}=world.course.spec
     dst.set([lane,half,lanes,q.free?-200:finish],h+76)
     dst[h+80]=camera.projectionMatrix.elements[5]
+    dst[h+81]=this.shutter?1:0
     dst[h+84]=this.image(l.uWild.value)
     dst[h+85]=this.image(l.uBuilding.value)
     dst[h+86]=this.image(l.uProps.value)

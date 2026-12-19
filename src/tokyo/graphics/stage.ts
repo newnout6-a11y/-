@@ -105,6 +105,25 @@ export abstract class Presentation {
   abstract draw(t:number,q:Shot):void
   ready(){return Promise.resolve()}
   present(){return Promise.resolve()}
+  protected shutter?:(canvas:HTMLCanvasElement)=>void
+  // Read the game canvas only on the requested frame, before WebGL discards
+  // its back buffer. No persistent readback and no overlays in the image.
+  photograph(){
+    return new Promise<Blob>((resolve,reject)=>{
+      if(this.shutter){reject(new Error('Camera busy'));return}
+      const deadline=window.setTimeout(()=>{
+        this.shutter=undefined
+        reject(new Error('Frame not available'))
+      },5000)
+      this.shutter=canvas=>{
+        this.shutter=undefined
+        clearTimeout(deadline)
+        try{
+          canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Cannot encode photo')),'image/jpeg',.97)
+        }catch(error){reject(error)}
+      }
+    })
+  }
   async load(course:Course,id:CarId,livery:Livery){
     const token=++this.request
     const [textures]=await Promise.all([scenery(course.id),vehicle(id)])
@@ -382,6 +401,7 @@ export class Stage extends Presentation {
     r.setRenderTarget(null)
     mesh.material=this.finish
     r.render(this.flat,this.ortho)
+    this.shutter?.(r.domElement)
     mesh.material=mats
   }
 }

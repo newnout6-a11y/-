@@ -7,7 +7,7 @@ const bindings:Record<string,string>={
   ShiftLeft:'boost',ShiftRight:'boost'
 }
 const hot=new Set([...Object.keys(bindings),'KeyF','KeyT','KeyX','KeyQ','KeyE','KeyC','KeyL','KeyV',
-  'KeyH','KeyR','KeyM','Enter','Escape','KeyP','KeyN','Equal','Minus','NumpadAdd','NumpadSubtract'])
+  'KeyH','KeyR','KeyM','Enter','Escape','KeyP','KeyN','KeyZ','Equal','Minus','NumpadAdd','NumpadSubtract'])
 export function trigger(value:number){
   return clamp((value-.06)/.94,0,1)
 }
@@ -110,7 +110,8 @@ export class Input {
       }
     },true)
     window.addEventListener('wheel',e=>{
-      if(document.body.dataset.view!=='drive'||(e.target as HTMLElement).id!=='game'||e.ctrlKey||e.metaKey)return
+      const view=document.body.dataset.view
+      if((view!=='drive'&&view!=='photo')||(e.target as HTMLElement).id!=='game'||e.ctrlKey||e.metaKey)return
       e.preventDefault()
       this.spin(0,0,clamp(e.deltaY*(e.deltaMode===0?.006:.2),-1,1))
     },{passive:false,capture:true})

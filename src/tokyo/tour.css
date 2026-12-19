@@ -21,6 +21,22 @@
  .results .receipt,.results .continue{gap:.55rem}
 }
 .tour-book p{margin-top:.38em;font-size:max(12px,.9rem);font-weight:480}
+body[data-view=photo] #game{cursor:grab}
+body[data-view=photo] #game:active{cursor:grabbing}
+.viewfinder header small{color:white;text-shadow:0 1px 4px #000,0 1px 12px #0009}
+.viewfinder header i{padding:0 .4em;opacity:.72}
+.photo-tools{position:absolute;bottom:max(4dvh,env(safe-area-inset-bottom));left:var(--pad);right:var(--pad);
+ display:flex;align-items:center;justify-content:center;gap:min(1.15vw,.85rem)}
+.photo-tools button{min-height:40px;height:3.28rem;font-size:max(12px,1rem)}
+.photo-tools .square{min-width:40px;font-size:max(18px,1.45rem)}
+.photo-tools .primary{min-width:0;padding:.5em 1.25em}
+.photo-tools .primary:disabled{filter:saturate(.25)}
+.photo-tools .secondary{padding:.5em 1.22em}
+@media(max-width:410px){
+ .photo-tools{left:4px;right:4px;gap:4px}
+ .photo-tools :is(.primary,.secondary){padding:.42em .7em;font-size:11px}
+ .photo-tools .square{width:37px;min-width:37px}
+}
 @media (max-width:1020px),(max-aspect-ratio:3/2){
  .home .quick .link{display:grid;gap:.35em;justify-items:center;padding-inline:.27rem;font-size:max(.97rem,11px)}
  .home .quick{gap:.57rem}

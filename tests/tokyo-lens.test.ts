@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Quaternion,Vector3} from 'three'
-import {blocksDriver,eyePoint,firstPhoto,portraitBoom} from '../src/tokyo/lens'
+import {adjustPhoto,blocksDriver,driftPhoto,eyePoint,firstPhoto,portraitBoom} from '../src/tokyo/lens'
 import {Course} from '../src/tokyo/course'
 import {sights} from '../src/tokyo/tour'
 import {stopPosition} from '../src/tokyo/navigation'
@@ -68,6 +68,29 @@ test('the nine pull-in compositions keep the camera inside the guardrail',()=>{
       const p=track.at(k)
       const lateral=(e.x-p.x)*Math.cos(p.heading)+(e.z-p.z)*Math.sin(p.heading)
       assert.ok(Math.abs(lateral)<=track.edge(k,Math.sign(lateral))-.23,stop.id+' angle '+a)
+    }
+  }
+})
+
+test('a freeze frame shows the outside tyre, respects manual framing and never drops inside a door',()=>{
+  assert.ok(driftPhoto(.37,0,0).angle<0)
+  assert.ok(driftPhoto(-.37,0,0).angle>0)
+  const frame=driftPhoto(.25,.08,.73)
+  assert.ok(Math.abs(frame.angle-.81)<1e-6)
+  const down=adjustPhoto(frame,40,-3,-30)
+  const high=adjustPhoto(frame,-40,3,30)
+  for(const photo of [down,high])assert.ok(Math.abs(photo.angle)<=Math.PI)
+  assert.equal(down.fov,19)
+  assert.equal(high.fov,82)
+  assert.equal(down.height,.52)
+  assert.equal(high.height,6.8)
+  assert.equal(frame.fov,42)
+  const track=new Course('pass')
+  for(const s of [45,99,754,942,3101,6795])for(const side of [-1,1]){
+    const p=track.at(s,(track.edge(s,side)-1)*side)
+    for(let i=0;i<64;i++){
+      const a=eyePoint(track,s,p,i*Math.PI/32,frame.radius,down.height)
+      assert.ok(Math.hypot(a.x-p.x,a.y-p.y-.7,a.z-p.z)>3,'camera clips at '+s)
     }
   }
 })

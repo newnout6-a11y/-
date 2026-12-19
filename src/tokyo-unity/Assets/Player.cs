@@ -273,15 +273,15 @@ namespace Touge
                 Reflection(reset);
                 Scene();
                 hasImage=true;
-                if(!reported)readyToPresent=true;
+                if(!reported||frame[81]!=0)readyToPresent=true;
             }
             if(hasImage)Film();
         }
         void OnPostRender(){
             if(!readyToPresent)return;
             readyToPresent=false;
+            if(!reported)Debug.Log($"TOUGE_FRAME {draws.Count} draws, {pictures.Count} maps, {Screen.width}x{Screen.height}");
             reported=true;
-            Debug.Log($"TOUGE_FRAME {draws.Count} draws, {pictures.Count} maps, {Screen.width}x{Screen.height}");
             TougePresent();
         }
         void OnDestroy(){

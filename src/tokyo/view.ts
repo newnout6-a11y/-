@@ -12,7 +12,7 @@ import recordings from './media/sound/recordings.json'
 import {firstBend} from './coaching'
 import type { Channel } from './acoustics'
 
-export type Screen='menu'|'garage'|'routes'|'options'|'controls'|'credits'|'drive'|'pause'|'result'|'loading'|'trial'|'error'
+export type Screen='menu'|'garage'|'routes'|'options'|'controls'|'credits'|'drive'|'pause'|'photo'|'result'|'loading'|'trial'|'error'
 const numbers = new Intl.NumberFormat('ru-RU')
 export const num=(n:number)=>numbers.format(Math.round(n))
 export const chrono=(seconds:number)=>{
@@ -203,7 +203,7 @@ export function markup(state:Stats) {
             [t('Оглядеться','Look around'),t('Тяни по экрану','Drag')],[t('Дистанция камеры','Zoom'),t('Колесо мыши','Mouse wheel')],
             [t('Ручник в свободной езде','Free drive handbrake'),'Shift'],
           [t('Круиз-контроль','Cruise control'),'F'],[t('Изменить скорость','Adjust cruise'),'− / +'],
-          [t('Карта','Map'),'N'],[t('Сначала','Restart'),'R']])}
+          [t('Карта','Map'),'N'],[t('Фоторежим','Photo mode'),'Z'],[t('Сначала','Restart'),'R']])}
         <p>${t('Вход в занос — на 60–80 км/ч поверни и на миг зажми ручник. Отпусти его, лови машину рулём в обратную сторону и дозируй газ.','At 60–80 km/h turn in, briefly pull the handbrake, then release it. Countersteer and modulate the throttle.')}</p>
         <p>${t('V открывает видео с устройства. Потяни за кадр, чтобы сдвинуть его. Ещё раз V ставит видео на паузу.','V opens a video from your device. Drag the picture to move it. Press V again to pause the video.')}</p>
         <p>${t('Для заднего хода остановись, отпусти тормоз и нажми его снова.','For reverse, stop and release the brake, then hold it again.')}</p>
@@ -232,10 +232,24 @@ export function markup(state:Stats) {
         ${p.tour&&!trial?bid('routes',t('Карта Хаконе','Hakone map'),'secondary',icon('map')):''}
         ${bid('recover',t('Вернуть на дорогу','Return to road'),'secondary',icon('retry'))}
         ${p.tour?'':bid('retry',t('Заново','Restart'),'secondary',icon('retry'))}
-        ${bid('clip',state.clip?t('Сменить видео','Change video'):t('Видео с устройства','Video from device'),'secondary clip-name',icon('ad'),state.touch?'':'<kbd>V</kbd>')}
+        <div class="pair">
+          ${bid('photo',t('Фото','Photo'),'secondary clip-name',icon('camera'),state.touch?'':'<kbd>Z</kbd>')}
+          ${bid('clip',state.clip?t('Сменить видео','Change video'):t('Моё видео','My video'),'secondary clip-name',icon('ad'),state.touch?'':'<kbd>V</kbd>')}
+        </div>
         <div class="pair">${bid('settings',t('Настройки','Settings'),'secondary',icon('settings'))}${menu}</div>
       </div>${temp}</section>`
     }
+    case 'photo':
+      return `<section class="viewfinder">
+        <header>${back}<small>${c.make} ${c.model} <i>/</i> ${text(route,1)}</small></header>
+        <div class="photo-tools">
+          ${key('reset-photo',t('Исходный ракурс','Reset view'),'retry')}
+          ${bid('compose',t('Ракурс','Angle'),'secondary')}
+          <button class="square" data-act="wider" aria-label="${t('Отдалить','Zoom out')}">−</button>
+          <button class="square" data-act="closer" aria-label="${t('Приблизить','Zoom in')}">+</button>
+          ${bid('shutter',t('Сохранить','Save'),'primary',icon('camera'))}
+        </div>${temp}
+      </section>`
     case 'trial':
       return `<section class="overlay"><div class="dialog">
         <small>${t('Тест-драйв завершён','Test drive complete')}</small><h2>${c.make} ${c.model}</h2>

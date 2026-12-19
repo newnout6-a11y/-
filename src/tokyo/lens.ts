@@ -51,6 +51,16 @@ export function portraitBoom(aspect:number,manual:number,far:boolean){
 /** Angles are relative to the road, so a parked car can be photographed in
  * either direction. FOV always describes the short side in landscape. */
 export type Photo={angle:number;height:number;radius:number;focus:number;fov:number}
+export function driftPhoto(yaw:number,follow:number,orbit:number):Photo{
+  // Keep the near side of the sliding car visible, leaving room for its wake.
+  const slip=angle(yaw-follow)
+  const side=Math.abs(orbit)>.05?orbit:slip<0?.27:-.27
+  return {angle:angle(follow+side),height:1.36,radius:7.3,focus:1.03,fov:42}
+}
+export function adjustPhoto(shot:Photo,dx:number,dy:number,zoom:number):Photo{
+  return {...shot,angle:angle(shot.angle+dx),height:clamp(shot.height+dy*6.1,.52,6.8),
+    fov:clamp(shot.fov*Math.exp(.14*zoom),19,82)}
+}
 export function firstPhoto(course:Course,s:number,x:number,yaw:number):Photo{
   const point=closestSight(s)
   const portrait=course.id==='pass'&&Math.abs(along(s,point.s))<31&&x*point.side>4
@@ -82,7 +92,13 @@ export function eyePoint(road:Course,s:number,p:Frame,angle:number,radius:number
   const lateral=(x-a.x)*dx+(z-a.z)*dz
   const limit=road.edge(station,Math.sign(lateral))-.282
   const correction=clamp(lateral,-limit,limit)-lateral
-  return {x:x+dx*correction,y:a.y+height,z:z+dz*correction}
+  const eyeX=x+dx*correction,eyeZ=z+dz*correction
+  // Turning the camera to the outside at the verge can put the clipped
+  // eye inside the door. Rise smoothly above the car on that part of the arc.
+  const range=Math.hypot(eyeX-p.x,eyeZ-p.z)
+  const weight=clamp(1-range/5.3,0,1)
+  const rise=weight*weight*(3-2*weight)*5.65
+  return {x:eyeX,y:a.y+height+rise,z:eyeZ}
 }
 
 const local=new Quaternion(),sightline=new Ray(),hit=new Vector3(),body=new Box3()

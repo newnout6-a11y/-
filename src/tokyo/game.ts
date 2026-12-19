@@ -7,7 +7,7 @@ import {sights,type Sight} from './tour'
 import { Garage } from './profile'
 import { initialize,Platform } from './platform'
 import { Input } from './input'
-import { LookAround } from './lens'
+import { LookAround,firstPhoto,driftPhoto,adjustPhoto } from './lens'
 import { Sound } from './sound'
 import { ClipPlayer } from './clip'
 import { allowOtherAudio,channels,type Channel } from './acoustics'
@@ -41,6 +41,9 @@ export class Game {
   private state:Stats
   private drive?:Drive
   private mapFromDrive=false
+  private photoFromDrive=false
+  private alternateAngle=false
+  private savingPhoto=false
   private elapsed=0
   private acc=0
   private last=0
@@ -64,6 +67,10 @@ export class Game {
     })
     this.input=new Input(key=>this.key(key),(dx,dy,zoom)=>{
       if(this.state.screen==='garage'||this.state.screen==='menu')this.orbit+=dx
+      if(this.state.screen==='photo'&&this.shot.photo){
+        this.shot.photo=adjustPhoto(this.shot.photo,dx,dy,zoom)
+        this.requested='photo'
+      }
       if(this.state.screen==='drive'&&!this.switching){
         if(this.p.prefs.view===2)this.p.prefs.view=0
         this.look.turn(dx,dy,zoom)
@@ -92,7 +99,10 @@ export class Game {
       this.sound()
     })
     ui.addEventListener('change',()=>this.garage.save())
-    window.addEventListener('resize',()=>this.stage?.resize())
+    window.addEventListener('resize',()=>{
+      this.stage?.resize()
+      if(this.state.screen==='photo')this.requested='photo'
+    })
     window.addEventListener('pagehide',()=>this.suspend())
     window.addEventListener('pageshow',()=>this.restore())
     window.addEventListener('blur',()=>{this.input.clear();if(this.state.screen==='drive')this.pause()})
@@ -138,7 +148,7 @@ export class Game {
   }
   private sound(){
     const p=this.p.prefs
-    this.audio.set(p,this.platform.blocked||document.hidden||this.lost||this.state.screen==='pause'||
+    this.audio.set(p,this.platform.blocked||document.hidden||this.lost||this.state.screen==='pause'||this.state.screen==='photo'||
       this.state.screen==='routes'&&!!this.drive||
       (this.state.screen==='options'||this.state.screen==='controls'||this.state.screen==='credits')&&this.previous==='pause')
   }
@@ -292,6 +302,55 @@ export class Game {
     this.input.clear()
     this.show('drive')
   }
+  private composePhoto(swap=false){
+    const d=this.drive!
+    this.alternateAngle=swap&&!this.alternateAngle
+    const scenic=d.stopped?!this.alternateAngle:this.alternateAngle
+    this.shot.photo=scenic?firstPhoto(d.course,d.distance,d.offset,d.yaw):
+      driftPhoto(d.yaw,d.motion.travelYaw,this.shot.orbit)
+    this.requested='photo'
+  }
+  private enterPhoto(){
+    if(!this.drive)return
+    this.photoFromDrive=this.state.screen==='drive'
+    this.pause()
+    this.input.clear()
+    this.composePhoto()
+    this.show('photo')
+  }
+  private leavePhoto(){
+    this.shot.photo=undefined
+    this.input.clear()
+    this.requested='back'
+    this.show('pause')
+    if(this.photoFromDrive)this.resume()
+  }
+  private async takePhoto(){
+    if(this.savingPhoto)return
+    this.savingPhoto=true
+    const session=this.drive
+    const print=ui.querySelector<HTMLButtonElement>('[data-act="shutter"]')!
+    print.disabled=true
+    try{
+      const blob=await this.stage.photograph()
+      if(this.state.screen!=='photo'||!print.isConnected||session!==this.drive)return
+      const a=document.createElement('a')
+      const url=URL.createObjectURL(blob)
+      const q=this.shot
+      a.href=url
+      a.download='TOUGE-'+this.state.car+'-'+Math.round(q.distance)+'m-'+Date.now()+'.jpg'
+      window.setTimeout(()=>URL.revokeObjectURL(url),30000)
+      a.click()
+      this.p.photos++
+      this.garage.save()
+      print.animate([{filter:'brightness(2)'},{filter:'none'}],{duration:370})
+    }catch{
+      if(print.isConnected)this.message(this.state.lang==='ru'?'Не удалось сохранить кадр':'Could not save photo')
+    }finally{
+      this.savingPhoto=false
+      print.disabled=false
+    }
+  }
   private guide(events=false){
     if(this.drive&&(!this.drive.free||this.state.trial))return
     this.mapFromDrive=this.state.screen==='drive'
@@ -344,6 +403,16 @@ export class Game {
   private key(key:string){
     const screen=this.state.screen
     if(this.platform.blocked||this.switching)return
+    if(screen==='photo'){
+      if(key==='KeyZ'||key==='Escape'||key==='KeyP')return this.handle('back')
+      if(key==='Enter')return this.handle('shutter')
+      if(key==='KeyC')return this.handle('compose')
+      if(key==='KeyR')return this.handle('reset-photo')
+      if(key==='Equal'||key==='NumpadAdd')return this.handle('closer')
+      if(key==='Minus'||key==='NumpadSubtract')return this.handle('wider')
+      return
+    }
+    if(key==='KeyZ'&&(screen==='pause'||screen==='drive'))return this.handle('photo')
     if(key==='KeyM')return this.handle('sound')
     if(key==='Escape'||key==='KeyP'){
       if(screen==='drive')this.handle('pause')
@@ -460,6 +529,14 @@ export class Game {
     }
     if(action==='pause')return this.pause()
     if(action==='resume')return this.resume()
+    if(action==='photo'&&(mode==='drive'||mode==='pause'))return this.enterPhoto()
+    if(mode==='photo'){
+      if(action==='back')return this.leavePhoto()
+      if(action==='shutter')return this.takePhoto()
+      if(action==='compose'||action==='reset-photo')return this.composePhoto(action==='compose')
+      if(action==='closer'||action==='wider')this.shot.photo=adjustPhoto(this.shot.photo!,0,0,action==='closer'?-1:1)
+      return
+    }
     if(action==='clip'&&(mode==='drive'||mode==='pause')){
       this.pause()
       this.clip.choose(p.tour)
@@ -612,7 +689,7 @@ export class Game {
   private loop=(now:number)=>{
     const delta=this.last?clamp((now-this.last)*.001,0,.116):0
     this.last=now
-    const frozen=['pause','result','trial','credits','controls','options','routes','error'].includes(this.state.screen)
+    const frozen=['pause','photo','result','trial','credits','controls','options','routes','error'].includes(this.state.screen)
     if(!this.lost&&!document.hidden&&!this.platform.blocked&&this.stage?.world&&this.action){
       if(!frozen&&!this.switching){
         this.elapsed+=delta
