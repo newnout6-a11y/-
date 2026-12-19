@@ -52,6 +52,8 @@ await playtest('clip-check',async({page,boot,press,screen,snap})=>{
   await buttons.nth(2).click()
   assert.ok((await video.boundingBox()).width>initial.width)
   await page.setViewportSize({width:390,height:844})
+  // Wait for the resize listener and WebGL canvas to see the new viewport.
+  await page.waitForFunction(()=>document.querySelector('#game').width===390)
   const phone=await video.boundingBox()
   assert.ok(phone.x>0&&phone.y>0&&phone.x+phone.width<390&&phone.y+phone.height<844)
   await page.keyboard.down('KeyW')
