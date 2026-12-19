@@ -1,4 +1,4 @@
-import {angle,lap,lapLength,ribbon} from './hakone'
+import {angle,gridOffset,lap,lapLength,ribbon} from './hakone'
 import {along,baseEdge,closestSight,sights,type Sight} from './tour'
 import type {Drive} from './drive'
 
@@ -31,7 +31,7 @@ export function itinerary(to:Sight,position?:Departure){
   const sign=position?direction(position.yaw):along(to.s,from)<0?-1:1
   const gap=along(to.s,from)
   const distance=Math.abs(gap)<29?0:lap((to.s-from)*sign)
-  const departure=position??{s:0,x:1.81,yaw:sign<0?Math.PI:0}
+  const departure=position??{s:0,x:gridOffset,yaw:sign<0?Math.PI:0}
   return {departure,sign,distance}
 }
 

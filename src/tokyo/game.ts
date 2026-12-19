@@ -1,6 +1,7 @@
 import { cars,fleet,stock,type CarId } from './cars'
 import { Course,courses,damp,clamp,smooth,trialLength,type Route } from './course'
 import type { Drive } from './drive'
+import {gridOffset} from './hakone'
 import {beginLoading,startup,allRequested,endLoading} from './loading'
 import {canStart,itinerary,openGuide,stopPosition,type Departure} from './navigation'
 import {sights,type Sight} from './tour'
@@ -661,7 +662,7 @@ export class Game {
     if(d){
       shot.showroom=clamp(this.entry/1.13,0,1)
       shot.distance=d.distance
-      const park=d.course.id==='pass'?1.81:0
+      const park=d.course.id==='pass'?gridOffset:0
       shot.place=d.course.at(d.distance,d.offset+(park-d.offset)*smooth(shot.showroom))
       shot.yaw=d.yaw
       shot.free=d.free

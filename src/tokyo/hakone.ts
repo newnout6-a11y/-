@@ -48,6 +48,8 @@ for(let i=0;i<size;i++){
 }
 perimeter+=distance(samples[samples.length-1],samples[0])
 export const lapLength=Math.round(perimeter/100)*100
+// Both events start on the same strip of asphalt as the parked car.
+export const gridOffset=1.81
 export function lap(s:number){
   const at=s-Math.floor(s/lapLength)*lapLength
   // Reversing over the origin can round a sub-picometre remainder up to

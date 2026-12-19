@@ -1,6 +1,7 @@
 import {cars,type CarId} from './cars'
 import {Course,clamp,damp,closePassGoal,driftGoal,type Route} from './course'
 import {VehicleDynamics,still} from './vehicle'
+import {gridOffset} from './hakone'
 import {along,closestSight,parkedAt,type Sight} from './tour'
 import {Contacts} from './physics/contacts'
 import {coneSpan,roadClosure,type Prop,type Zone} from './physics/objects'
@@ -108,7 +109,7 @@ export class Drive {
     this.vehicles=free?[]:traffic(course,car,seed)
     this.gates=free?[]:zones(course,seed)
     this.contacts=new Contacts(course,this.gates,(p,dv)=>this.hitObject(p,dv))
-    this.moveTo(0,free?1.81:this.offset)
+    this.moveTo(0,course.id==='pass'?gridOffset:this.offset)
     for(const v of this.vehicles){
       if(!this.rowCount.has(v.row))this.rowCount.set(v.row,[])
       this.rowCount.get(v.row)!.push(v)

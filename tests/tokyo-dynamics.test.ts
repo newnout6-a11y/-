@@ -101,7 +101,7 @@ test('a short keyboard flick initiates a drift and releasing the wheel settles i
 test('the first Hakone corner can be linked on a digital throttle in free drive and the timed event',()=>{
   for(const free of [false,true]){
     const d=new Drive(mountain,'r34',45,free),u={...neutral(),gas:1}
-    const start=free?75:72
+    const start=75
     for(let i=0;i<1200&&d.distance<178;i++){
       u.steer=+(d.distance>start&&d.distance<start+30)
       u.handbrake=d.distance>start+2&&d.distance<start+8

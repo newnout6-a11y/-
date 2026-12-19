@@ -1,7 +1,7 @@
 import { BackSide, CubeCamera, Group, LinearMipmapLinearFilter, Mesh,
   NoBlending, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial,
   SphereGeometry, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget } from 'three'
-import { angle as wrapAngle } from '../hakone'
+import { angle as wrapAngle,gridOffset } from '../hakone'
 import { cars,type CarId,type Livery } from '../cars'
 import { Course,clamp,smooth,damp,type Frame } from '../course'
 import { scenery,vehicle,type Scenery } from './assets'
@@ -237,7 +237,7 @@ export abstract class Presentation {
     const baseRadius=9.96+.134*Math.sin(t*.22)
     // Shorten the lens before the photographer would step through a rail.
     const lateral=Math.sin(angle+swing)
-    const room=this.world.course.edge(0,-Math.sign(lateral))-.23+(this.world.course.id==='pass'?Math.sign(lateral)*1.81:0)
+    const room=this.world.course.edge(0,-Math.sign(lateral))-.23+(this.world.course.id==='pass'?Math.sign(lateral)*gridOffset:0)
     const radius=Math.min(baseRadius,room/Math.max(.04,Math.abs(lateral)))
     eye.copy(centre).addScaledVector(front,radius*Math.cos(angle+swing))
     eye.addScaledVector(axis,-radius*Math.sin(angle+swing))
@@ -415,6 +415,6 @@ export class Stage extends Presentation {
   }
 }
 export function parked(course:Course,garage=false):Shot{
-  return {place:garage?bayPose(course):course.at(0,course.id==='pass'?1.81:0),distance:garage?service.s:0,yaw:0,pose:{...still},speed:0,boost:0,showroom:1,orbit:0,
+  return {place:garage?bayPose(course):course.at(0,course.id==='pass'?gridOffset:0),distance:garage?service.s:0,yaw:0,pose:{...still},speed:0,boost:0,showroom:1,orbit:0,
     garage,view:0,impact:0,headlights:course.id==='night'}
 }
